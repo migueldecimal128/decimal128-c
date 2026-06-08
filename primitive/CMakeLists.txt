@@ -4,6 +4,10 @@
 # (clang/gcc); dwords are signed int64_t (D29), cast to unsigned where needed.
 add_library(primitive
     src/verify.c
+    src/u256add.c
+    src/u256mul.c
+    src/tables.c
+    src/mulpow10.c
 )
 target_include_directories(primitive PUBLIC include)
 target_compile_options(primitive PRIVATE -Wall -Wextra)
@@ -16,7 +20,7 @@ find_path(GMP_INCLUDE_DIR gmp.h HINTS /opt/homebrew/opt/gmp/include /usr/local/o
 find_library(GMP_LIBRARY NAMES gmp HINTS /opt/homebrew/opt/gmp/lib /usr/local/opt/gmp/lib)
 
 # GMP-oracle tests (link primitive for impossible/, gmp for the oracle).
-foreach(t test_tier0 test_u128)
+foreach(t test_tier0 test_u128 test_u256add test_u256mul test_tables test_mulpow10)
     add_executable(${t} tests/${t}.c)
     target_link_libraries(${t} PRIVATE primitive ${GMP_LIBRARY})
     target_include_directories(${t} PRIVATE ${GMP_INCLUDE_DIR})
@@ -29,3 +33,11 @@ add_executable(test_residue tests/test_residue.c)
 target_link_libraries(test_residue PRIVATE primitive)
 target_compile_definitions(test_residue PRIVATE VERIFY_ENABLED=1)
 add_test(NAME test_residue COMMAND test_residue)
+
+# Fork-based death tests: each trap runs in a child checked for abnormal exit.
+foreach(t test_u256add_trap test_u256mul_trap test_mulpow10_trap)
+    add_executable(${t} tests/${t}.c)
+    target_link_libraries(${t} PRIVATE primitive)
+    target_compile_definitions(${t} PRIVATE VERIFY_ENABLED=1)
+    add_test(NAME ${t} COMMAND ${t})
+endforeach()

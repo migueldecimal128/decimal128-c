@@ -4,18 +4,27 @@
 
 #include <stdint.h>
 
+#include "u128.h" // u128_pack
+
 // U256 - a pure 256-bit arithmetic magnitude (XPlatformCoreArchitecture
 // Section 4.2). A struct of four signed int64_t dwords, dw0 least significant
-// (D23/D28). Minimal for now; arithmetic arrives with the U256 families.
-//
-// C and Swift return U256 by value in registers (§5.1). Bodies pack the limbs
-// into unsigned __int128 halves and unpack; the compiler is expected to fuse
-// the pack/unpack to nothing.
+// (D23/D28). C and Swift work on the two 128-bit halves (lo = dw0,dw1;
+// hi = dw2,dw3) via the native unsigned __int128 extension (§8.2).
 typedef struct {
     int64_t dw0;
     int64_t dw1;
     int64_t dw2;
     int64_t dw3;
 } U256;
+
+// Build a U256 from its two 128-bit halves.
+static inline U256 u256_from_halves(unsigned __int128 lo, unsigned __int128 hi) {
+    U256 r = {
+        .dw0 = (int64_t)(uint64_t)lo,
+        .dw1 = (int64_t)(uint64_t)(lo >> 64),
+        .dw2 = (int64_t)(uint64_t)hi,
+        .dw3 = (int64_t)(uint64_t)(hi >> 64)};
+    return r;
+}
 
 #endif
