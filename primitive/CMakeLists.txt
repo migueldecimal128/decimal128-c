@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: MIT
+
+# The primitive arithmetic layer. Bodies use the unsigned __int128 extension
+# (clang/gcc); dwords are signed int64_t (D29), cast to unsigned where needed.
+add_library(primitive
+    src/verify.c
+)
+target_include_directories(primitive PUBLIC include)
+target_compile_options(primitive PRIVATE -Wall -Wextra)
+target_compile_definitions(primitive PRIVATE VERIFY_ENABLED=1)
+
+# --- tests ---
+# GMP is the test-only big-integer oracle (libgmp), linked only into the test
+# targets. HINTS cover Homebrew on Apple Silicon and Intel.
+find_path(GMP_INCLUDE_DIR gmp.h HINTS /opt/homebrew/opt/gmp/include /usr/local/opt/gmp/include)
+find_library(GMP_LIBRARY NAMES gmp HINTS /opt/homebrew/opt/gmp/lib /usr/local/opt/gmp/lib)
+
+# GMP-oracle tests (link primitive for impossible/, gmp for the oracle).
+foreach(t test_tier0 test_u128)
+    add_executable(${t} tests/${t}.c)
+    target_link_libraries(${t} PRIVATE primitive ${GMP_LIBRARY})
+    target_include_directories(${t} PRIVATE ${GMP_INCLUDE_DIR})
+    target_compile_definitions(${t} PRIVATE VERIFY_ENABLED=1)
+    add_test(NAME ${t} COMMAND ${t})
+endforeach()
+
+# No-GMP tests (still link primitive for impossible).
+add_executable(test_residue tests/test_residue.c)
+target_link_libraries(test_residue PRIVATE primitive)
+target_compile_definitions(test_residue PRIVATE VERIFY_ENABLED=1)
+add_test(NAME test_residue COMMAND test_residue)
