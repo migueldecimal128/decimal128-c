@@ -11,6 +11,7 @@
 #include "RosettaDectestSkips.h"
 #include "RosettaIntelSkips.h"
 #include "RosettaRender.h"
+#include "RosettaSiblings.h"
 
 static const char *sourceName(Source s) {
     switch (s) {
@@ -42,16 +43,23 @@ RosettaOutcome rrun_run(const RosettaCase *cases, int n) {
                 out.skipped += 1;
             } else {
                 Verdict v = rcmp_reconcile(tc, &dr.observed, &dr.expected, &ctx);
-                // Ladder-sibling consistency (§8) is source-independent and still
-                // unported -- it is an additive cross-check, so its absence cannot
-                // mask a corpus mismatch. To be added once for all sources.
-                if (v.pass) {
+                // Ladder-sibling consistency (§8, source-independent): for
+                // D128-returning ops, the no-flag-sink _rnd/_tte/quiet siblings
+                // must be bit-identical to the _ctx result. Additive -- it cannot
+                // mask a corpus mismatch, only surface a forwarding/rounding bug.
+                char sibDetail[256];
+                int sibFails = 0;
+                if (dr.observed.kind == RV_DEC) {
+                    sibFails = rsib_check(tc, dr.observed.dec, sibDetail, sizeof sibDetail);
+                }
+                if (v.pass && sibFails == 0) {
                     out.passed += 1;
                 } else {
                     out.failed += 1;
                     if (printed < FAILURE_CAP) {
+                        const char *detail = v.pass ? sibDetail : v.detail;
                         fprintf(stderr, "[%s] %s: %s\n  %s\n",
-                                sourceName(tc->source), op_name(tc->canonicalOp), tc->text, v.detail);
+                                sourceName(tc->source), op_name(tc->canonicalOp), tc->text, detail);
                         printed += 1;
                     }
                 }

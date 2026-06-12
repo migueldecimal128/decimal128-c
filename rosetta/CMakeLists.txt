@@ -21,6 +21,7 @@ add_library(rosetta
     src/RosettaDectestSkips.c
     src/RosettaDispatch.c
     src/RosettaCompare.c
+    src/RosettaSiblings.c
     src/RosettaRunner.c
 )
 target_include_directories(rosetta PUBLIC include)
