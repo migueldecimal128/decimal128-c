@@ -5,6 +5,7 @@
 
 #include "Comparison754.h"
 #include "D128.h"
+#include "D128ArithAddSub.h"
 #include "D128ArithCompare.h"
 #include "RosettaCanonicalOp.h"
 #include "RosettaDialect.h"
@@ -68,6 +69,17 @@ static DispatchResult cmpResult(const RosettaCase *tc, Comparison754 observed) {
     return dr;
 }
 
+// A D128-returning binary arm. Intel NaN-payload normalize on the expected
+// value is deferred (only the intel source needs it); native/dectest decode the
+// expected result string directly.
+static DispatchResult decBinary(const RosettaCase *tc, D128 observed) {
+    DispatchResult dr;
+    dr.supported = true;
+    dr.observed = rv_dec(observed);
+    dr.expected = rv_dec(rd_decodeExpectedDec(tc->resultStr, tc->source));
+    return dr;
+}
+
 DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
     switch (tc->canonicalOp) {
     // Unary predicates -> Bool (quiet, no ctx). These are the arms Phase B Core
@@ -123,6 +135,20 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
         return boolResult(tc, d128_isNotGreaterSignaling_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
     case OP_d128_isNotLessSignaling_ctx:
         return boolResult(tc, d128_isNotLessSignaling_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
+
+    // D128-returning arithmetic (ctx). Phase D. Operands are decoded into
+    // ordered locals (not inline args) because dectest accumulates parse flags
+    // in operand order, and C leaves call-argument evaluation order unspecified.
+    case OP_d128_add_ctx: {
+        D128 x = op(tc, ctx, 0);
+        D128 y = op(tc, ctx, 1);
+        return decBinary(tc, d128_add_ctx(x, y, ctx));
+    }
+    case OP_d128_subtract_ctx: {
+        D128 x = op(tc, ctx, 0);
+        D128 y = op(tc, ctx, 1);
+        return decBinary(tc, d128_subtract_ctx(x, y, ctx));
+    }
 
     // Tri-state compare -> Comparison754 (ctx). Phase D compare.
     case OP_d128_compare_ctx:

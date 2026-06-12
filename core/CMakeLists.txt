@@ -18,6 +18,7 @@ add_library(core
     src/D128Parse.c
     src/BExpMinMax.c
     src/D128ArithCompare.c
+    src/D128ArithAddSub.c
 )
 target_include_directories(core PUBLIC include)
 target_link_libraries(core PUBLIC primitive)
