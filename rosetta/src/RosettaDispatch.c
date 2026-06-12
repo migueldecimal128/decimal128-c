@@ -10,6 +10,7 @@
 #include "D128ArithDiv.h"
 #include "D128ArithFma.h"
 #include "D128ArithMul.h"
+#include "D128ToIntegral.h"
 #include "RosettaCanonicalOp.h"
 #include "RosettaDialect.h"
 #include "RosettaText.h"
@@ -76,6 +77,15 @@ static DispatchResult cmpResult(const RosettaCase *tc, Comparison754 observed) {
 // value is deferred (only the intel source needs it); native/dectest decode the
 // expected result string directly.
 static DispatchResult decBinary(const RosettaCase *tc, D128 observed) {
+    DispatchResult dr;
+    dr.supported = true;
+    dr.observed = rv_dec(observed);
+    dr.expected = rv_dec(rd_decodeExpectedDec(tc->resultStr, tc->source));
+    return dr;
+}
+
+// A D128-returning unary arm: expected is the decoded result string.
+static DispatchResult decUnary(const RosettaCase *tc, D128 observed) {
     DispatchResult dr;
     dr.supported = true;
     dr.observed = rv_dec(observed);
@@ -167,6 +177,37 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
         D128 y = op(tc, ctx, 1);
         D128 z = op(tc, ctx, 2);
         return decBinary(tc, d128_fma_ctx(x, y, z, ctx));
+    }
+
+    // Round-to-integral -> D128 (ctx). Phase D tail.
+    case OP_d128_roundToIntegralSignalInexact:
+        return decUnary(tc, d128_roundToIntegralSignalInexact(op0(tc, ctx), ctx));
+    case OP_d128_round_integral_nearest_even:
+        return decUnary(tc, d128_roundToIntegralTiesToEven_ctx(op0(tc, ctx), ctx));
+    case OP_d128_round_integral_nearest_away:
+        return decUnary(tc, d128_roundToIntegralTiesToAway_ctx(op0(tc, ctx), ctx));
+    case OP_d128_round_integral_zero:
+        return decUnary(tc, d128_roundToIntegralTowardZero_ctx(op0(tc, ctx), ctx));
+    case OP_d128_round_integral_positive:
+        return decUnary(tc, d128_roundToIntegralTowardPositive_ctx(op0(tc, ctx), ctx));
+    case OP_d128_round_integral_negative:
+        return decUnary(tc, d128_roundToIntegralTowardNegative_ctx(op0(tc, ctx), ctx));
+
+    // divideInteger / remainder -> D128 (ctx). Phase D tail.
+    case OP_d128_divideInteger_ctx: {
+        D128 x = op(tc, ctx, 0);
+        D128 y = op(tc, ctx, 1);
+        return decBinary(tc, d128_divideInteger_ctx(x, y, ctx));
+    }
+    case OP_d128_remainderTrunc_ctx: {
+        D128 x = op(tc, ctx, 0);
+        D128 y = op(tc, ctx, 1);
+        return decBinary(tc, d128_remainderTrunc_ctx(x, y, ctx));
+    }
+    case OP_d128_remainderNear_ctx: {
+        D128 x = op(tc, ctx, 0);
+        D128 y = op(tc, ctx, 1);
+        return decBinary(tc, d128_remainderNear_ctx(x, y, ctx));
     }
 
     // Tri-state compare -> Comparison754 (ctx). Phase D compare.

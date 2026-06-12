@@ -8,13 +8,24 @@
 
 // IEEE 754 decimal128 divide. d128_divide_rnd_ctxnull is the general body; the
 // _tte/_rnd/_ctx forms are thin specializations.
-//
-// NOTE: divideInteger and the remainder operations are deferred -- they build
-// on fma + roundToIntegral, which land with those arms.
 
 D128 d128_divide_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
 D128 d128_divide_tte(D128 x, D128 y);
 D128 d128_divide_rnd(D128 x, D128 y, Round rnd);
 D128 d128_divide_ctx(D128 x, D128 y, Context *ctx);
+
+// divideInteger / remainder never round (the result is exact or NaN/Inf), so
+// there is no _rnd/_tte rung. _ctxnull is the general body.
+D128 d128_divideInteger(D128 x, D128 y);
+D128 d128_divideInteger_ctx(D128 x, D128 y, Context *ctx);
+D128 d128_divideInteger_ctxnull(D128 x, D128 y, Context *ctxnull);
+
+D128 d128_remainderTrunc(D128 x, D128 y);
+D128 d128_remainderTrunc_ctx(D128 x, D128 y, Context *ctx);
+D128 d128_remainderTrunc_ctxnull(D128 x, D128 y, Context *ctxnull);
+
+D128 d128_remainderNear(D128 x, D128 y);
+D128 d128_remainderNear_ctx(D128 x, D128 y, Context *ctx);
+D128 d128_remainderNear_ctxnull(D128 x, D128 y, Context *ctxnull);
 
 #endif

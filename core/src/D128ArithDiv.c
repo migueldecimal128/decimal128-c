@@ -3,12 +3,19 @@
 
 #include <stddef.h> // NULL
 
-#include "Finalize.h"   // finalize_128_ctx
-#include "MulPow10.h"   // mulPow10_256_128
-#include "U128Arith.h"  // fromLoHi_128_64x64
-#include "U128Strip.h"  // strip_s128sc_128, Stripped128StripCount
-#include "U256Div.h"    // u256DivResidue_128
+#include "D128ArithAddSub.h"      // d128_add_ctx, d128_subtract_ctx
+#include "D128ArithCompare.h"     // cmpMagFnzFnz
+#include "D128ArithFma.h"         // d128_fma_tte
+#include "D128NonComputational.h" // d128_negate
+#include "D128ToIntegral.h"       // d128_roundToIntegralTowardZeroSignalInexact
+#include "Finalize.h"             // finalize_128_ctx
+#include "MulPow10.h"             // mulPow10_256_128, mulPow10_128_128
+#include "U128Arith.h"            // fromLoHi_128_64x64
+#include "U128Strip.h"            // strip_s128sc_128, Stripped128StripCount
+#include "U256Div.h"              // u256DivResidue_128
 #include "Verify.h"
+
+static int imin(int a, int b) { return a < b ? a : b; }
 
 static D128 divFnzFnz_rnd_ctx(D128 x, D128 y, bool resultSign, Round rounding, Context *ctxnull) {
     int digitLenDelta = d128_digitLen(x) - d128_digitLen(y);
@@ -74,4 +81,194 @@ D128 d128_divide_rnd(D128 x, D128 y, Round rnd) {
 
 D128 d128_divide_ctx(D128 x, D128 y, Context *ctx) {
     return d128_divide_rnd_ctxnull(x, y, ctx->round, ctx);
+}
+
+// MARK: - divideInteger
+
+static D128 divIntFnzFnz_rnd_ctx(D128 x, D128 y, Context *ctxnull) {
+    D128 q1 = d128_divide_rnd_ctxnull(x, y, ROUND_TOWARD_ZERO, NULL); // quiet
+    verify("", d128_isFIN(q1));
+
+    // Round to integral toward zero: drops the fractional part, qExp >= 0.
+    D128 q2 = d128_roundToIntegralTowardZeroSignalInexact(q1, NULL);
+    verify("", d128_isFIN(q2));
+    verify("", d128_qExp(q2) >= 0);
+
+    if (d128_qExp(q2) == 0) {
+        return q2;
+    }
+    if (d128_isZER(q2)) {
+        return d128_zero(d128_signFlag(q2), 0);
+    }
+    int zQ = d128_qExp(q2);
+    int digitLen = d128_digitLen(q2);
+    int headroom = 34 - digitLen;
+    if (headroom < zQ) {
+        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_DIV_INT_OVERFLOWS_COEFFICIENT);
+    }
+    return decimalFNZ(d128_signFlag(q2), 0, mulPow10_128_128(q2.ubdLo64, d128_hi49(q2), zQ));
+}
+
+D128 d128_divideInteger_ctxnull(D128 x, D128 y, Context *ctxnull) {
+    if (bothFinite(x, y)) {
+        if (d128_isNotZER(x) && d128_isNotZER(y)) {
+            return divIntFnzFnz_rnd_ctx(x, y, ctxnull);
+        }
+        bool resultSign = d128_signFlag(x) != d128_signFlag(y);
+        if (d128_isZER(x) && d128_isZER(y)) {
+            return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_DIV_ZERO_BY_ZERO);
+        }
+        if (d128_isZER(x)) {
+            return d128_zero(resultSign, 0);
+        }
+        return ctxSignalDivByZero(ctxnull, resultSign);
+    }
+    if (d128_isNAN(x) || d128_isNAN(y)) {
+        return ctxNanOperand2(ctxnull, x, y);
+    }
+    bool resultSign = d128_signFlag(x) != d128_signFlag(y);
+    verify("", d128_isINF(x) || d128_isINF(y));
+    if (d128_isINF(x) && d128_isINF(y)) {
+        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_DIV_INF_BY_INF);
+    }
+    if (d128_isINF(x)) {
+        return d128_infinity(resultSign);
+    }
+    return d128_zero(resultSign, 0);
+}
+
+D128 d128_divideInteger(D128 x, D128 y) { return d128_divideInteger_ctxnull(x, y, NULL); }
+D128 d128_divideInteger_ctx(D128 x, D128 y, Context *ctx) {
+    return d128_divideInteger_ctxnull(x, y, ctx);
+}
+
+// MARK: - remainder
+
+// The truncated remainder plus the parity of the (pre-negation) truncated
+// quotient (used by remainderNear to break ties to even).
+typedef struct {
+    D128 r;
+    bool truncIsOdd;
+} RemTrunc;
+
+static RemTrunc remTruncFnzFnz(D128 x, D128 y, Context *ctxnull) {
+    // Scratch context: toward-zero rounding, isolated flags (intermediates must
+    // not propagate to the caller).
+    Flags fl = flags_make();
+    Context truncCtx = context_make(ROUND_TOWARD_ZERO, &fl);
+
+    D128 n1 = d128_divide_ctx(x, y, &truncCtx);
+
+    // Overflow: the true quotient exceeds decimal128 range, so divide saturated
+    // and n*y won't equal x. Signal invalid.
+    if (context_isOverflow(&truncCtx)) {
+        RemTrunc rt = {.r = ctxSignalInvalidOperationQNan(ctxnull,
+                                                          INVALID_CAUSE_DIV_INT_OVERFLOWS_COEFFICIENT),
+                       .truncIsOdd = false};
+        return rt;
+    }
+    verify("", d128_isFIN(n1));
+
+    D128 n;
+    if (d128_qExp(n1) < 0) {
+        n = d128_roundToIntegralTowardZeroSignalInexact(n1, &truncCtx);
+    } else {
+        n = n1;
+    }
+    verify("", d128_qExp(n) >= 0);
+
+    // Parity of the unsigned truncated quotient (n = u128 * 10^qExp): odd only
+    // when qExp == 0 and the low bit is set.
+    bool truncIsOdd;
+    if (d128_isZER(n) || d128_qExp(n) != 0) {
+        truncIsOdd = false;
+    } else {
+        truncIsOdd = (n.ubdLo64 & 1) != 0;
+    }
+
+    // r = x - n*y via a single-rounding quiet fma(-n, y, x) (exact, |r| < |y|).
+    D128 negN = d128_negate(n);
+    D128 r1 = d128_fma_tte(negN, y, x);
+
+    if (d128_isZER(r1)) {
+        RemTrunc rt = {.r = d128_zero(d128_signFlag(x), imin(d128_qExp(x), d128_qExp(y))),
+                       .truncIsOdd = truncIsOdd};
+        return rt;
+    }
+    RemTrunc rt = {.r = r1, .truncIsOdd = truncIsOdd};
+    return rt;
+}
+
+D128 d128_remainderTrunc_ctxnull(D128 x, D128 y, Context *ctxnull) {
+    if (bothFinite(x, y)) {
+        if (d128_isNotZER(x) && d128_isNotZER(y)) {
+            return remTruncFnzFnz(x, y, ctxnull).r;
+        }
+        if (d128_isZER(x) && d128_isNotZER(y)) {
+            return d128_zero(d128_signFlag(x), imin(d128_qExp(x), d128_qExp(y)));
+        }
+        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_DIV_BY_ZERO_IN_REMAINDER_OP);
+    }
+    if (d128_isNAN(x) || d128_isNAN(y)) {
+        return ctxNanOperand2(ctxnull, x, y);
+    }
+    if (d128_isINF(x)) {
+        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_INF_NUMERATOR_IN_REMAINDER_OP);
+    }
+    return x;
+}
+
+D128 d128_remainderTrunc(D128 x, D128 y) { return d128_remainderTrunc_ctxnull(x, y, NULL); }
+D128 d128_remainderTrunc_ctx(D128 x, D128 y, Context *ctx) {
+    return d128_remainderTrunc_ctxnull(x, y, ctx);
+}
+
+static D128 remainderNearFnzFnz(D128 x, D128 y, Context *ctxnull) {
+    RemTrunc rt = remTruncFnzFnz(x, y, ctxnull);
+    D128 r1 = rt.r;
+    if (!d128_isFIN(r1)) { return r1; }
+    if (d128_isZER(r1)) { return r1; }
+
+    // r2 = |y| - |r1| (r1 + y if r1 < 0, else r1 - y). Toward-zero scratch ctx
+    // with isolated flags.
+    Flags fl = flags_make();
+    Context truncCtx = context_make(ROUND_TOWARD_ZERO, &fl);
+    D128 r2;
+    if (d128_signFlag(r1)) {
+        r2 = d128_add_ctx(r1, y, &truncCtx);
+    } else {
+        r2 = d128_subtract_ctx(r1, y, &truncCtx);
+    }
+
+    // Pick the smaller-magnitude remainder; on a tie pick the even-quotient one
+    // (r2's quotient parity is opposite truncIsOdd).
+    int cmp = cmpMagFnzFnz(r1, r2);
+    if (cmp > 0 || (cmp == 0 && rt.truncIsOdd)) {
+        return r2;
+    }
+    return r1;
+}
+
+D128 d128_remainderNear_ctxnull(D128 x, D128 y, Context *ctxnull) {
+    if (bothFinite(x, y)) {
+        if (d128_isNotZER(x) && d128_isNotZER(y)) {
+            return remainderNearFnzFnz(x, y, ctxnull);
+        }
+        if (d128_isZER(x) && d128_isNotZER(y)) {
+            return d128_zero(d128_signFlag(x), imin(d128_qExp(x), d128_qExp(y)));
+        }
+        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_DIV_BY_ZERO_IN_REMAINDER_OP);
+    }
+    if (d128_isNAN(x) || d128_isNAN(y)) {
+        return ctxNanOperand2(ctxnull, x, y);
+    }
+    if (d128_isINF(x)) {
+        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_INF_NUMERATOR_IN_REMAINDER_OP);
+    }
+    return x;
+}
+
+D128 d128_remainderNear(D128 x, D128 y) { return d128_remainderNear_ctxnull(x, y, NULL); }
+D128 d128_remainderNear_ctx(D128 x, D128 y, Context *ctx) {
+    return d128_remainderNear_ctxnull(x, y, ctx);
 }
