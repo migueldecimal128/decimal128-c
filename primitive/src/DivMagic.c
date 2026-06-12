@@ -2,7 +2,7 @@
 #include "DivMagic.h"
 
 #include "Residue.h"
-#include "U128.h"    // shr_128_128, mul_128_128x128, sub_128_128x128
+#include "U128Arith.h"    // shr_128_128, mul_128_128x128, sub_128_128x128
 #include "U256Mul.h" // mul_256_128x128
 
 Quot128Residue div1e1_q128res_128_magic(int64_t xDw0, int64_t xDw1) {

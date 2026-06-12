@@ -3,6 +3,7 @@
 
 #include "PrimitiveTables.h"
 #include "U128.h" // u128_pack
+#include "Verify.h" // verify (calcDigitLenInt)
 
 // Leading-zero count of an unsigned __int128; clz128(0) == 128.
 static inline int clz128(unsigned __int128 v) {

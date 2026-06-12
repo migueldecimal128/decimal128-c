@@ -5,7 +5,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "U128.h" // cmp_int_128x128 (for the pow10_34 predicates)
+#include "U128Arith.h" // cmp_int_128x128 (for the pow10_34 predicates)
 
 // Shared read-only power-of-ten tables (PrimitiveLayer.md Section 4.5, D16),
 // defined once in tables.c, directly readable by core.

@@ -4,6 +4,7 @@
 #include <string.h> // memcpy (bit reinterpret)
 
 #include "CalcBitLenDigitLen.h"   // bitLen_int_256
+#include "U128Arith.h" // fromLoHi_128_64x64, shl_128_128
 #include "U256Shift.h" // shr_256_256
 
 // x * 2^n built by constructing the power of two directly -- no libm

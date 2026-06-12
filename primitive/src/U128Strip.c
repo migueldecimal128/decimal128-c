@@ -5,7 +5,7 @@
 #include "MulPow10.h"        // mulPow10_128_128
 #include "Quot128Rem64.h"
 #include "PrimitiveTables.h" // POW10
-#include "U128.h"   // add_128_128x128
+#include "U128Arith.h"   // add_128_128x128
 #include "Verify.h"
 
 // dw0's trailing-zero count, with ctz(0) == 64 (matching Swift's

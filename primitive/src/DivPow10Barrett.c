@@ -5,7 +5,7 @@
 #include "Quot64Rem64.h"
 #include "PrimitiveTables.h" // POW5_64, BARRETT_POW5_MU
 #include "Tier0.h"  // lo32_64, hi32_64
-#include "U128.h"   // shr_128_128
+#include "U128Arith.h"   // shr_128_128
 #include "Verify.h"
 
 // Divides a 128-bit dividend by 5^pow5 over 32-bit chunks: three Barrett steps

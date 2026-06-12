@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "test_util.h"
 #include "PrimitiveTables.h"
+#include "U128Arith.h" // fromLoHi/add/sub_128_128x128
 
 static int failures = 0;
 
