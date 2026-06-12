@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: MIT
+#ifndef DECIMAL128C_CORE_D128SERDEBID_H
+#define DECIMAL128C_CORE_D128SERDEBID_H
+
+// BID (Binary Integer Decimal) encode/decode for decimal128 (IEEE 754-2019
+// Section 3.5.2). Unlike DPD, BID stores the coefficient as a plain binary
+// integer in the trailing significand T, with the top 3 coefficient bits in
+// the G combination field; there is no declet encoding.
+//
+//   bit 127:       sign
+//   bits 126..110: 17-bit G combination field
+//   bits 109..0:   110-bit trailing significand T
+
+#include "D128.h"
+#include "U128.h"
+
+// Encode a D128 into its 128-bit BID representation (dw1 = high word).
+U128 bid128Encode(D128 d);
+
+// Decode a D128 from the 128-bit BID high/low words.
+D128 bid128Decode(int64_t bidHi, int64_t bidLo);
+
+// Decode a D128 from a 128-bit BID-encoded value.
+D128 d128_fromBID(U128 bid);
+
+// Encode a D128 into a 128-bit BID-encoded value.
+U128 d128_toBID(D128 x);
+
+#endif

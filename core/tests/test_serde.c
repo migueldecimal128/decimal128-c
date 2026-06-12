@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: MIT
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+
+#include "D128.h"
+#include "D128SerdeBid.h"
+#include "D128SerdeDpd.h"
+
+// Phase B serde self-checks (no corpus oracle yet -- that arrives in R0):
+//   * exhaustive declet codec round trip (the highest transcription risk),
+//   * BID and DPD encode->decode round trips on a spread of canonical values,
+//   * BID and DPD are wholly different code paths, so a value that round trips
+//     through both is strong evidence both directions are correct.
+static int failures = 0;
+#define CHECK(cond, ...)                                          \
+    do {                                                          \
+        if (!(cond)) {                                            \
+            failures++;                                           \
+            fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__);  \
+            fprintf(stderr, __VA_ARGS__);                         \
+            fprintf(stderr, "\n");                                \
+        }                                                         \
+    } while (0)
+
+static U128 u128(int64_t lo, int64_t hi) {
+    U128 v = {.dw0 = lo, .dw1 = hi};
+    return v;
+}
+
+static void roundTrip(D128 x, const char *label) {
+    D128 viaBid = d128_fromBID(d128_toBID(x));
+    CHECK(d128_bitwiseEQ(viaBid, x), "BID round trip [%s]: %llx:%llx -> %llx:%llx",
+          label, (unsigned long long)x.ubdHi64, (unsigned long long)x.ubdLo64,
+          (unsigned long long)viaBid.ubdHi64, (unsigned long long)viaBid.ubdLo64);
+    D128 viaDpd = d128_fromDPD(d128_toDPD(x));
+    CHECK(d128_bitwiseEQ(viaDpd, x), "DPD round trip [%s]: %llx:%llx -> %llx:%llx",
+          label, (unsigned long long)x.ubdHi64, (unsigned long long)x.ubdLo64,
+          (unsigned long long)viaDpd.ubdHi64, (unsigned long long)viaDpd.ubdLo64);
+}
+
+int main(void) {
+    // --- Declet codec: exhaustive 0..999 round trip. ---
+    for (int64_t n = 0; n <= 999; n++) {
+        int64_t declet = dpdEncodeDeclet(n);
+        CHECK(declet >= 0 && declet <= 1023, "encode declet in range for %lld", (long long)n);
+        int64_t back = dpdDecodeDeclet(declet);
+        CHECK(back == n, "declet round trip %lld -> %lld -> %lld",
+              (long long)n, (long long)declet, (long long)back);
+    }
+    // Every 10-bit pattern (incl. non-canonical) decodes to a valid 0..999.
+    for (int64_t declet = 0; declet <= 1023; declet++) {
+        int64_t v = dpdDecodeDeclet(declet);
+        CHECK(v >= 0 && v <= 999, "decode declet %lld in 0..999 (got %lld)",
+              (long long)declet, (long long)v);
+    }
+
+    // --- Integer values. ---
+    roundTrip(d128_fromInt(0), "0");
+    roundTrip(d128_fromInt(1), "1");
+    roundTrip(d128_fromInt(-1), "-1");
+    roundTrip(d128_fromInt(9), "9");
+    roundTrip(d128_fromInt(123456789), "123456789");
+    roundTrip(d128_fromInt(-987654321987654321LL), "-987654321987654321");
+
+    // --- Finite with explicit exponents and coefficients. ---
+    roundTrip(d128_fromSignQExpCoeff(false, -3, u128(123456789, 0)), "1.23456789");
+    roundTrip(d128_fromSignQExpCoeff(true, 6111, pow10U128(33)), "neg 10^33 e6111");
+    roundTrip(d128_fromSignQExpCoeff(false, -6176, u128(1, 0)), "tiny 1e-6176");
+    roundTrip(d128_fromSignQExpCoeff(false, 0, pow10U128(20)), "10^20");
+    // > 18 digits with both binHi and binLo populated (exercises the declet
+    // split with a non-zero low chunk).
+    roundTrip(d128_fromSignQExpCoeff(true, -10, u128(0x1234567890ABCDEFLL, 0x12)), "wide coeff");
+    roundTrip(d128_fromSignQExpCoeff(false, 100, pow10U128(33)), "10^33 e100 (peels MSD)");
+
+    // --- Zeros (cohort exponent must survive). ---
+    roundTrip(d128_zero(false, 0), "+0");
+    roundTrip(d128_zero(true, -100), "-0 e-100");
+    roundTrip(d128_zero(false, 6111), "+0 e6111");
+
+    // --- Non-finites. ---
+    roundTrip(D128_POS_INFINITY, "+inf");
+    roundTrip(D128_NEG_INFINITY, "-inf");
+    roundTrip(D128_QNAN0, "qNaN0");
+    roundTrip(D128_SNAN0, "sNaN0");
+    roundTrip(d128_nan(true, false, u128(0xABCDEF, 0x1234)), "qNaN payload");
+    roundTrip(d128_nan(false, true, u128(0x1, 0x0)), "sNaN payload 1");
+
+    // --- BID and DPD must decode their own encodings of the same value to the
+    //     same canonical D128 (already implied by round trips, asserted here on
+    //     a couple of cross-format pairs for clarity). ---
+    {
+        D128 x = d128_fromSignQExpCoeff(false, 5, u128(0x75BCD15, 0));
+        CHECK(d128_bitwiseEQ(d128_fromBID(d128_toBID(x)), d128_fromDPD(d128_toDPD(x))),
+              "BID and DPD agree on canonical decode");
+    }
+
+    if (failures == 0) {
+        printf("serde: all checks passed\n");
+        return 0;
+    }
+    fprintf(stderr, "serde: %d failure(s)\n", failures);
+    return 1;
+}

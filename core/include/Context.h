@@ -4,7 +4,9 @@
 
 #include <stdbool.h>
 
+#include "D128.h"
 #include "Flags.h"
+#include "InvalidCause.h"
 #include "Round.h"
 
 // Configuration and flag-accumulation context for decimal128 arithmetic. It
@@ -79,9 +81,64 @@ static inline bool isRoundTowardNegative_quiet(void) {
     return false;
 }
 
-// NOTE (Phase B): the D128-valued signal helpers from Context.swift
-// (ctxSignalInexact, ctxSignalDivByZero, ctxSignalInvalidOperation,
-// ctxNanOperand1/2, the *_quiet family, ...) are deferred until the D128 type
-// lands. They set flags here and return a D128, so they belong with D128.
+// MARK: - D128-valued signal helpers
+//
+// These set IEEE 754 flags on a (possibly NULL) context and return the D128
+// result the operation should yield. The `_ctxnull` variants accept a NULL
+// Context (a quiet signal that raises no flags); the `ctx`-typed variants
+// require a live context.
+
+// Set INEXACT and return d.
+D128 ctxSignalInexact(Context *ctx, D128 d);
+
+// Set OVERFLOW + INEXACT (resp. UNDERFLOW + INEXACT) and return d.
+D128 ctxSignalInexactOverflow(Context *ctx, D128 d);
+D128 ctxSignalInexactUnderflow(Context *ctx, D128 d);
+
+// Set DIVISION_BY_ZERO (when ctx is non-NULL) and return the signed infinity.
+D128 ctxSignalDivByZero(Context *ctxnull, bool sign);
+
+// Set INVALID_OPERATION (when ctx is non-NULL) and return result.
+D128 ctxSignalInvalidOperation(Context *ctxnull, InvalidCause cause, D128 result);
+
+// Quiet an sNaN, set INVALID_OPERATION (when ctx is non-NULL), return the quiet
+// NaN; the operand must already be a NaN.
+D128 ctxSignalSNanOperandFound(Context *ctxnull, D128 nan);
+
+// Select the propagated NaN from one/two NaN operands, signaling on an sNaN.
+D128 ctxNanOperand1(Context *ctxnull, D128 x);
+D128 ctxNanOperand2(Context *ctxnull, D128 x, D128 y);
+
+// Convenience: signal INVALID_OPERATION yielding a default quiet NaN.
+static inline D128 ctxSignalInvalidOperationQNan(Context *ctxnull, InvalidCause cause) {
+    return ctxSignalInvalidOperation(ctxnull, cause, D128_QNAN0);
+}
+
+// MARK: - Quiet-path counterparts (no context, no flags)
+
+static inline D128 signalInvalidOperation_quiet(InvalidCause invalidCause) {
+    (void)invalidCause;
+    return D128_QNAN0;
+}
+
+static inline D128 signalInvalidOperationWithNaN_quiet(InvalidCause invalidCause, D128 theNaN) {
+    (void)invalidCause;
+    return theNaN;
+}
+
+static inline D128 signalDivByZero_quiet(bool resultSign) {
+    return resultSign ? D128_NEG_INFINITY : D128_POS_INFINITY;
+}
+
+static inline D128 signalInexactOverflow_quiet(D128 dec) { return dec; }
+
+static inline D128 signalInexactUnderflow_quiet(D128 dec) { return dec; }
+
+static inline void signalInvalidCompare_quiet(void) {}
+
+static inline D128 signalSNanOperandFound_quiet(D128 theNaN) {
+    verify("", d128_isNAN(theNaN));
+    return d128_quieted(theNaN);
+}
 
 #endif
