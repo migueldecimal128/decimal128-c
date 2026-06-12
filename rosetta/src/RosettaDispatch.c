@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "RosettaDispatch.h"
 
+#include <stdlib.h> // strtoll
 #include <string.h>
 
 #include "Comparison754.h"
@@ -10,6 +11,7 @@
 #include "D128ArithDiv.h"
 #include "D128ArithFma.h"
 #include "D128ArithMul.h"
+#include "D128LogBScaleB.h"
 #include "D128ToIntegral.h"
 #include "RosettaCanonicalOp.h"
 #include "RosettaDialect.h"
@@ -90,6 +92,23 @@ static DispatchResult decUnary(const RosettaCase *tc, D128 observed) {
     dr.supported = true;
     dr.observed = rv_dec(observed);
     dr.expected = rv_dec(rd_decodeExpectedDec(tc->resultStr, tc->source));
+    return dr;
+}
+
+// Decode operand i as a plain integer (scaleB's shift argument).
+static int opInt(const RosettaCase *tc, int i) {
+    return (int)strtoll(tc->operands[i], NULL, 10);
+}
+
+// An Int64-returning arm: expected is the parsed result string (INT64_MIN on junk).
+static DispatchResult intResult(const RosettaCase *tc, int64_t observed) {
+    DispatchResult dr;
+    dr.supported = true;
+    dr.observed = rv_int(observed);
+    char *end = NULL;
+    long long v = strtoll(tc->resultStr, &end, 10);
+    dr.expected = rv_int((end != NULL && *end == '\0' && end != tc->resultStr) ? (int64_t)v
+                                                                              : INT64_MIN);
     return dr;
 }
 
@@ -208,6 +227,28 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
         D128 x = op(tc, ctx, 0);
         D128 y = op(tc, ctx, 1);
         return decBinary(tc, d128_remainderNear_ctx(x, y, ctx));
+    }
+
+    // logB / scaleB / quantize / quantexp / sameQuantum / ieeeClass. Phase D tail.
+    case OP_d128_logB:
+        return decUnary(tc, d128_logB(op0(tc, ctx), ctx));
+    case OP_d128_scaleB: {
+        D128 x = op0(tc, ctx);
+        return decUnary(tc, d128_scaleB(x, opInt(tc, 1), ctx));
+    }
+    case OP_d128_quantize: {
+        D128 x = op(tc, ctx, 0);
+        D128 y = op(tc, ctx, 1);
+        return decBinary(tc, d128_quantize(x, y, ctx));
+    }
+    case OP_d128_quantexp:
+        return intResult(tc, d128_quantumInt(op0(tc, ctx), ctx));
+    case OP_d128_ieeeClass:
+        return intResult(tc, d128_ieeeClass(op0(tc, ctx)));
+    case OP_d128_sameQuantum: {
+        D128 x = op(tc, ctx, 0);
+        D128 y = op(tc, ctx, 1);
+        return boolResult(tc, d128_isSameQuantum(x, y));
     }
 
     // Tri-state compare -> Comparison754 (ctx). Phase D compare.

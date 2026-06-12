@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: MIT
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+
+#include "Context.h"
+#include "D128.h"
+#include "D128ArithCompare.h"
+#include "D128LogBScaleB.h"
+#include "D128Parse.h"
+
+// Phase D tail: quantize / scaleB / logB / sameQuantum / quantum. No native
+// corpus covers these yet (dectest will); hand-derived checks here.
+static int failures = 0;
+#define CHECK(cond, ...)                                          \
+    do {                                                          \
+        if (!(cond)) {                                            \
+            failures++;                                           \
+            fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__);  \
+            fprintf(stderr, __VA_ARGS__);                         \
+            fprintf(stderr, "\n");                                \
+        }                                                         \
+    } while (0)
+
+static D128 P(const char *s) {
+    D128 d;
+    d128_parse(s, &d);
+    return d;
+}
+static bool eqv(D128 a, const char *s) { return d128_compare(a, P(s)) == CMP754_EQ; }
+
+int main(void) {
+    // --- quantize: result takes x's value rounded to y's exponent, x's sign. ---
+    {
+        D128 r = d128_quantize(P("2.17"), P("0.001"), NULL); // finer: append zeros
+        CHECK(eqv(r, "2.17") && d128_qExp(r) == -3, "quantize 2.17 to e-3 = 2.170");
+        r = d128_quantize(P("2.17"), P("0.1"), NULL); // coarser: rounds
+        CHECK(eqv(r, "2.2") && d128_qExp(r) == -1, "quantize 2.17 to e-1 = 2.2");
+        r = d128_quantize(P("2"), P("0.001"), NULL);
+        CHECK(eqv(r, "2") && d128_qExp(r) == -3, "quantize 2 to e-3 = 2.000");
+        CHECK(d128_isZER(d128_quantize(P("0"), P("1E5"), NULL)), "quantize 0 stays 0");
+    }
+    // quantize inexact + invalid.
+    {
+        Flags fl = flags_make();
+        Context ctx = context_ieee754(&fl);
+        d128_quantize(P("2.17"), P("0.1"), &ctx);
+        CHECK(flags_isSet(&fl, EXC754_INEXACT), "quantize coarser signals inexact");
+        flags_clearAll(&fl);
+        D128 r = d128_quantize(P("2"), P("Infinity"), &ctx);
+        CHECK(d128_isNAN(r) && flags_isSet(&fl, EXC754_INVALID_OPERATION), "quantize one inf -> NaN+invalid");
+        CHECK(d128_isINF(d128_quantize(P("-Infinity"), P("Infinity"), NULL)), "quantize both inf");
+    }
+
+    // --- scaleB: x * 10^delta. ---
+    CHECK(eqv(d128_scaleB(P("1.5"), 3, NULL), "1500"), "scaleB 1.5 e+3 = 1500");
+    CHECK(eqv(d128_scaleB(P("1.5"), -3, NULL), "0.0015"), "scaleB 1.5 e-3 = 0.0015");
+    CHECK(d128_isINF(d128_scaleB(P("Infinity"), 5, NULL)), "scaleB inf = inf");
+    CHECK(d128_qExp(d128_scaleB(P("1.5"), 3, NULL)) == 2, "scaleB shifts qExp");
+
+    // --- logB: adjusted exponent. ---
+    CHECK(eqv(d128_logB(P("1000"), NULL), "3"), "logB 1000 = 3");
+    CHECK(eqv(d128_logB(P("0.001"), NULL), "-3"), "logB 0.001 = -3");
+    CHECK(eqv(d128_logB(P("1"), NULL), "0"), "logB 1 = 0");
+    CHECK(eqv(d128_logB(P("9.99"), NULL), "0"), "logB 9.99 = 0");
+    CHECK(d128_isINF(d128_logB(P("Infinity"), NULL)), "logB inf = inf");
+    {
+        Flags fl = flags_make();
+        Context ctx = context_ieee754(&fl);
+        D128 r = d128_logB(P("0"), &ctx);
+        CHECK(d128_isINF(r) && d128_isNegative(r), "logB 0 = -inf");
+        CHECK(flags_isSet(&fl, EXC754_DIVISION_BY_ZERO), "logB 0 signals divByZero");
+    }
+
+    // --- sameQuantum. ---
+    CHECK(d128_isSameQuantum(P("1.0"), P("2.0")), "1.0 ~q 2.0 (both e-1)");
+    CHECK(!d128_isSameQuantum(P("1.0"), P("1.00")), "1.0 !~q 1.00");
+    CHECK(d128_isSameQuantum(P("Infinity"), P("-Infinity")), "inf ~q inf");
+    CHECK(d128_isSameQuantum(P("NaN"), P("sNaN")), "NaN ~q NaN");
+    CHECK(!d128_isSameQuantum(P("1.0"), P("Infinity")), "finite !~q inf");
+
+    // --- quantum (encoded exponent). ---
+    CHECK(d128_quantumInt(P("1.00"), NULL) == -2, "quantum 1.00 = -2");
+    CHECK(d128_quantumInt(P("5"), NULL) == 0, "quantum 5 = 0");
+    {
+        Flags fl = flags_make();
+        Context ctx = context_ieee754(&fl);
+        CHECK(d128_quantumInt(P("Infinity"), &ctx) == INT64_MIN, "quantum inf = INT64_MIN");
+        CHECK(flags_isSet(&fl, EXC754_INVALID_OPERATION), "quantum non-finite signals invalid");
+    }
+
+    if (failures == 0) {
+        printf("quantize: all checks passed\n");
+        return 0;
+    }
+    fprintf(stderr, "quantize: %d failure(s)\n", failures);
+    return 1;
+}
