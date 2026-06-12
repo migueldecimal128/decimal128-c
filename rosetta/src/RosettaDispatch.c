@@ -14,6 +14,7 @@
 #include "D128LogBScaleB.h"
 #include "D128MinMax.h"
 #include "D128NextUpDown.h"
+#include "D128Print.h"
 #include "D128Sqrt.h"
 #include "D128StripTrailingZeros.h"
 #include "D128ToIntegral.h"
@@ -70,6 +71,15 @@ static Comparison754 parseCmp(const char *s) {
     if (strcmp(t, "0") == 0) { return CMP754_EQ; }
     if (strcmp(t, "1") == 0) { return CMP754_GT; }
     return CMP754_UNORDERED; // NaN spellings
+}
+
+// A String-returning arm: expected is the result string verbatim.
+static DispatchResult strResult(const RosettaCase *tc, const char *observed) {
+    DispatchResult dr;
+    dr.supported = true;
+    dr.observed = rv_str(observed);
+    dr.expected = rv_str(tc->resultStr);
+    return dr;
 }
 
 static DispatchResult cmpResult(const RosettaCase *tc, Comparison754 observed) {
@@ -265,6 +275,28 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
         return decUnary(tc, d128_nextUp(op0(tc, ctx), ctx));
     case OP_d128_nextDown:
         return decUnary(tc, d128_nextDown(op0(tc, ctx), ctx));
+
+    // toString family -> String. Phase E.
+    case OP_d128_toString: {
+        char buf[64];
+        d128_format(op0(tc, ctx), FORMAT_AUTO, buf);
+        return strResult(tc, buf);
+    }
+    case OP_d128_toEngString: {
+        char buf[64];
+        d128_format(op0(tc, ctx), FORMAT_ENGINEERING, buf);
+        return strResult(tc, buf);
+    }
+    case OP_d128_toExpString: {
+        char buf[64];
+        d128_format(op0(tc, ctx), FORMAT_EXPONENTIAL, buf);
+        return strResult(tc, buf);
+    }
+    case OP_d128_toRawString: {
+        char buf[64];
+        d128_format(op0(tc, ctx), FORMAT_COEFFICIENT_QEXP, buf);
+        return strResult(tc, buf);
+    }
 
     // totalOrder -> Bool / Comparison. Phase F.
     case OP_d128_totalOrder: {

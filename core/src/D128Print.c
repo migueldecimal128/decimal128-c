@@ -1,0 +1,247 @@
+// SPDX-License-Identifier: MIT
+#include "D128Print.h"
+
+#include "CalcBitLenDigitLen.h" // digitLen_int_128, calcDigitLenInt
+#include "D128Constants.h"      // ascii_*
+#include "IntegerParsePrint.h"  // u128ToASCII, u64ToASCII, uIntToASCII, renderTailDigitsBeforeIndex, ASCII_BCE
+#include "U128Arith.h"          // isZero_bool_128, cmp_int_128x128
+#include "Verify.h"
+
+static int imax(int a, int b) { return a > b ? a : b; }
+static int imin(int a, int b) { return a < b ? a : b; }
+
+static const char *const SPECIAL_VALUE_STRINGS[6] = {
+    "Infinity", "-Infinity", "NaN", "-NaN", "sNaN", "-sNaN",
+};
+
+static const char *const SMALL_INTEGER_STRINGS[32] = {
+    "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15",
+    "-0", "-1", "-2", "-3", "-4", "-5", "-6", "-7", "-8", "-9", "-10", "-11", "-12", "-13", "-14", "-15",
+};
+
+#define MIN_PLAIN_EXPONENT (-6)
+#define SMALL_INTEGER_MAXX_POW2 4
+#define SMALL_INTEGER_MAXX (INT64_C(1) << SMALL_INTEGER_MAXX_POW2)
+#define SMALL_INTEGER_BCE ((1 << (SMALL_INTEGER_MAXX_POW2 + 1)) - 1)
+
+// eExp adjustment: qExp + digitLen - (digitLen != 0).
+static int adjExp(int digitLen) { return (int)((-(int64_t)digitLen) >> 63); }
+
+// Copy a NUL-terminated literal into ascii; returns its length.
+static int copyLiteral(uint8_t *ascii, const char *s) {
+    int n = 0;
+    while (s[n] != '\0') {
+        ascii[n] = (uint8_t)s[n];
+        n += 1;
+    }
+    return n;
+}
+
+static int toNonFiniteString(D128 x, uint8_t *ascii) {
+    int signBit = d128_signBit(x);
+    if (d128_isINF(x)) {
+        return copyLiteral(ascii, SPECIAL_VALUE_STRINGS[signBit]);
+    }
+    int snanBit = d128_isNotSNAN(x) ? 0 : 1;
+    int nanIndex = 2 + (snanBit << 1);
+    const char *nanStr = SPECIAL_VALUE_STRINGS[nanIndex + signBit];
+    U128 nanPayload = d128_nanPayload(x);
+    if (isZero_bool_128(nanPayload.dw0, nanPayload.dw1)) {
+        return copyLiteral(ascii, nanStr);
+    }
+    // mixed-case 's'(opt) 'N' 'a' 'N' then the payload digits.
+    int i = signBit;
+    ascii[i & ASCII_BCE] = ascii_s; i += snanBit;
+    ascii[i & ASCII_BCE] = ascii_N; i += 1;
+    ascii[i & ASCII_BCE] = ascii_a; i += 1;
+    ascii[i & ASCII_BCE] = ascii_N; i += 1;
+    int digitLen = digitLen_int_128(nanPayload.dw0, nanPayload.dw1);
+    int totalLen = i + digitLen;
+    u128ToASCII(digitLen, nanPayload, ascii, i);
+    return totalLen;
+}
+
+static int toIntegerString(bool sign, U128 u128, uint8_t *ascii) {
+    int64_t signBit = sign ? 1 : 0;
+    if (cmp_int_128x128(u128.dw0, u128.dw1, SMALL_INTEGER_MAXX, 0) < 0) {
+        int64_t raw = (int64_t)((uint64_t)signBit << SMALL_INTEGER_MAXX_POW2) + u128.dw0;
+        int i = (int)(raw & (int64_t)SMALL_INTEGER_BCE);
+        return copyLiteral(ascii, SMALL_INTEGER_STRINGS[i]);
+    }
+    verify("", ascii[0] == ascii_minus);
+    int digitLen = digitLen_int_128(u128.dw0, u128.dw1);
+    int signLen = (int)signBit;
+    u128ToASCII(digitLen, u128, ascii, signLen);
+    return signLen + digitLen;
+}
+
+static int toDecimalPointString(bool sign, int qExp, U128 u128, int digitLen, uint8_t *ascii) {
+    int digitsRightOfDecimal = -qExp;
+    int leadingZeroCount = imax(1 + digitsRightOfDecimal - digitLen, 0);
+    int signLen = sign ? 1 : 0;
+    int decimalPointLen = 1;
+    int totalLen = signLen + leadingZeroCount + decimalPointLen + digitLen;
+    verify("", ascii[0] == ascii_minus);
+    int i = signLen;
+    while (i <= leadingZeroCount) { // one extra
+        ascii[i & ASCII_BCE] = ascii_0;
+        i += 1;
+    }
+    u128ToASCII(digitLen, u128, ascii, signLen + leadingZeroCount);
+    int iDot = totalLen - digitsRightOfDecimal - 1;
+    i = totalLen - 1;
+    while (i > iDot) {
+        ascii[i & ASCII_BCE] = ascii[(i - 1) & ASCII_BCE];
+        i -= 1;
+    }
+    ascii[iDot & ASCII_BCE] = ascii_dot;
+    return totalLen;
+}
+
+static int toExponentialString(bool sign, int qExp, int eExp, U128 u128, int digitLen,
+                               uint8_t *ascii) {
+    (void)qExp;
+    int eExpMask = eExp >> 31;
+    int eExpAbs = (eExp ^ eExpMask) - eExpMask;
+    int signLen = sign ? 1 : 0;
+    int decimalPointLen = digitLen > 1 ? 1 : 0;
+    int printedDigitLen = digitLen + 1 + adjExp(digitLen);
+    int expELen = 1;
+    int expSignLen = 1;
+    uint8_t expSignByte = (eExp < 0) ? ascii_minus : ascii_plus;
+    int expDigitLen = imax(calcDigitLenInt(eExpAbs), 1);
+    int totalLen = signLen + decimalPointLen + printedDigitLen + expELen + expSignLen + expDigitLen;
+    verify("", ascii[0] == ascii_minus);
+    u128ToASCII(printedDigitLen, u128, ascii, signLen + decimalPointLen);
+    if (decimalPointLen > 0) {
+        ascii[signLen] = ascii[signLen + 1];
+        ascii[signLen + 1] = ascii_dot;
+    }
+    int iE = signLen + decimalPointLen + printedDigitLen;
+    ascii[iE] = ascii_E;
+    ascii[iE + 1] = expSignByte;
+    renderTailDigitsBeforeIndex(expDigitLen, (int64_t)eExpAbs, ascii, totalLen);
+    return totalLen;
+}
+
+static int toEngineeringString(bool sign, int qExp, int eExp, U128 u128, int digitLen,
+                               uint8_t *ascii) {
+    (void)qExp;
+    int signLen = sign ? 1 : 0;
+    bool isZero = digitLen == 0;
+    int zerExpAdjustment = 0;
+    int fnzExpAdjustment = 0;
+    if (isZero) {
+        zerExpAdjustment = (3 - ((eExp % 3) + 3) % 3) % 3;
+    } else {
+        fnzExpAdjustment = ((eExp >= 0) ? eExp : ((eExp % 3) + 3)) % 3;
+    }
+    int adjustedExp = eExp + zerExpAdjustment - fnzExpAdjustment;
+    int adjustedExpMask = adjustedExp >> 31;
+    int adjustedExpAbs = (adjustedExp ^ adjustedExpMask) - adjustedExpMask;
+    uint8_t expSign = (adjustedExp < 0) ? ascii_minus : ascii_plus;
+    int expSignLen = 1;
+    int expDigitLen = imax(calcDigitLenInt(adjustedExpAbs), 1);
+    int i;
+    if (isZero) {
+        ascii[(signLen + 0) & ASCII_BCE] = ascii_0;
+        ascii[(signLen + 1) & ASCII_BCE] = ascii_dot;
+        ascii[(signLen + 2) & ASCII_BCE] = ascii_0;
+        ascii[(signLen + 3) & ASCII_BCE] = ascii_0;
+        i = signLen + 1 + ((zerExpAdjustment == 0) ? 0 : 1 + zerExpAdjustment);
+    } else {
+        int expAlignZeroCount = imin(imax(0, 1 + fnzExpAdjustment - digitLen), 2);
+        int leftOfRadixPointCount = 1 + fnzExpAdjustment;
+        int decimalPointLen = (digitLen > leftOfRadixPointCount) ? 1 : 0;
+        int printedDigitLen = digitLen;
+
+        u128ToASCII(printedDigitLen, u128, ascii, signLen + decimalPointLen);
+        i = signLen + decimalPointLen + printedDigitLen;
+
+        if (expAlignZeroCount >= 1) {
+            if (expAlignZeroCount > 1) {
+                ascii[i & ASCII_BCE] = ascii_0;
+                i += 1;
+            }
+            ascii[i & ASCII_BCE] = ascii_0;
+            i += 1;
+        } else if (digitLen > leftOfRadixPointCount) {
+            int j = 0;
+            while (j < leftOfRadixPointCount) {
+                ascii[(signLen + j) & ASCII_BCE] = ascii[signLen + j + 1];
+                j += 1;
+            }
+            ascii[(signLen + leftOfRadixPointCount) & ASCII_BCE] = ascii_dot;
+        }
+    }
+    if (adjustedExp == 0) {
+        return i;
+    }
+    ascii[i & ASCII_BCE] = ascii_E; i += 1;
+    ascii[i & ASCII_BCE] = expSign; i += expSignLen;
+    uIntToASCII(expDigitLen, adjustedExpAbs, ascii, i);
+    return i + expDigitLen;
+}
+
+static int toCoefficientQExpString(bool sign, int qExp, U128 u128, int digitLen, uint8_t *ascii) {
+    int signLen = sign ? 1 : 0;
+    int qExpAbs = qExp < 0 ? -qExp : qExp;
+    int printedDigitLen = imax(digitLen, 1);
+    int expELen = 1;
+    int expSignLen = 1;
+    uint8_t expSignByte = qExp < 0 ? ascii_minus : ascii_plus;
+    int expDigitLen = imax(calcDigitLenInt(qExpAbs), 1);
+    int totalLen = signLen + printedDigitLen + expELen + expSignLen + expDigitLen;
+    verify("", ascii[0] == ascii_minus);
+    int i = signLen;
+    u128ToASCII(printedDigitLen, u128, ascii, signLen);
+    i += printedDigitLen;
+    ascii[i & ASCII_BCE] = ascii_E;
+    i += 1;
+    ascii[i & ASCII_BCE] = expSignByte;
+    i += expSignLen;
+    u64ToASCII(expDigitLen, (int64_t)qExpAbs, ascii, i);
+    i += expDigitLen;
+    verify("", i == totalLen);
+    return totalLen;
+}
+
+static int toFiniteString(bool sign, int qExp, U128 u128, int formatStyle, uint8_t *ascii) {
+    int digitLen = digitLen_int_128(u128.dw0, u128.dw1);
+    int eExp = qExp + digitLen + adjExp(digitLen);
+    if (formatStyle == FORMAT_COEFFICIENT_QEXP) {
+        return toCoefficientQExpString(sign, qExp, u128, digitLen, ascii);
+    }
+    if (formatStyle != FORMAT_EXPONENTIAL) {
+        if (qExp == 0) {
+            return toIntegerString(sign, u128, ascii);
+        }
+        if (qExp < 0 && eExp >= MIN_PLAIN_EXPONENT) {
+            return toDecimalPointString(sign, qExp, u128, digitLen, ascii);
+        }
+        if (formatStyle == FORMAT_ENGINEERING) {
+            return toEngineeringString(sign, qExp, eExp, u128, digitLen, ascii);
+        }
+    }
+    return toExponentialString(sign, qExp, eExp, u128, digitLen, ascii);
+}
+
+int d128_format(D128 x, int formatStyle, char *out) {
+    uint8_t ascii[64];
+    // A minus sign is always written at index 0; routines overwrite it for
+    // non-negative values.
+    ascii[0] = ascii_minus;
+    int len;
+    if (d128_isFIN(x)) {
+        len = toFiniteString(d128_signFlag(x), d128_qExp(x), d128_u128(x), formatStyle, ascii);
+    } else {
+        len = toNonFiniteString(x, ascii);
+    }
+    int i = 0;
+    while (i < len) {
+        out[i] = (char)ascii[i];
+        i += 1;
+    }
+    out[len] = '\0';
+    return len;
+}

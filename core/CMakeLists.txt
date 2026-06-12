@@ -32,6 +32,8 @@ add_library(core
     src/D128TotalOrder.c
     src/D128MinMax.c
     src/D128NextUpDown.c
+    src/IntegerParsePrint.c
+    src/D128Print.c
 )
 target_include_directories(core PUBLIC include)
 target_link_libraries(core PUBLIC primitive m) # m: sqrt() in U256Sqrt
