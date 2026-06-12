@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: MIT
+#ifndef DECIMAL128C_CORE_D128TOTALORDER_H
+#define DECIMAL128C_CORE_D128TOTALORDER_H
+
+#include <stdbool.h>
+
+#include "D128.h"
+
+// IEEE 754 Section 5.10 totalOrder. Ordering (least to greatest):
+//   -qNaN < -sNaN < -Inf < -finite < -0 < +0 < +finite < +Inf < +sNaN < +qNaN
+// Within a finite cohort: positives order smaller-exponent-first, negatives
+// larger-exponent-first; NaNs order by (sign-adjusted) payload.
+
+bool d128_isTotallyOrdered(D128 x, D128 other);
+bool d128_isTotallyOrderedMag(D128 x, D128 other);
+
+// memcmp-style: negative / 0 / positive.
+int compareTotalOrder(D128 x, D128 y);
+int compareTotalOrderMag(D128 x, D128 y);
+
+#endif

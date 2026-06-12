@@ -36,6 +36,7 @@ foreach(f nonfinite.txt isless.txt isequal.txt compare.txt
           add.txt add1.txt subtract.txt sub1.txt
           multiply.txt mul1.txt mul2.txt mulrounding.txt
           divide.txt div1.txt fma.txt fma2.txt
-          roundintegral_ctx.txt roundintegral_quiet.txt)
+          roundintegral_ctx.txt roundintegral_quiet.txt
+          sqrt.txt minmax.txt totalorder.txt)
     add_test(NAME run_native_${f} COMMAND run_native ${f})
 endforeach()

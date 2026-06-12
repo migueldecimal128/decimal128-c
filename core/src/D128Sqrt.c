@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: MIT
+#include "D128Sqrt.h"
+
+#include <stddef.h> // NULL
+
+#include "D128StripTrailingZeros.h" // d128_stripTrailingZeros
+#include "Finalize.h"               // finalize_256_ctx
+#include "U128Arith.h"              // isZero_bool_128
+#include "U256Div.h"                // u256DivRem128
+#include "U256Sqrt.h"               // sqrtFloorScaled, SqrtFloor
+#include "Verify.h"
+
+// True iff s is divisible by 10^4 (its 38-digit value reduces to <= 34 digits).
+static bool isMultipleOfPow10_4(U256 s) {
+    U128 tenK = {.dw0 = 10000, .dw1 = 0};
+    Quot256Rem128 qr = u256DivRem128(s, tenK);
+    return isZero_bool_128(qr.remDw0, qr.remDw1);
+}
+
+static D128 sqrtMagnitudeFnz(D128 x, Round rounding, Context *ctxnull) {
+    SqrtFloor f = sqrtFloorScaled(d128_u128(x), d128_qExp(x), d128_digitLen(x));
+    D128 result = finalize_256_ctx(false, f.resultQExp, f.s, f.residue, rounding, ctxnull);
+
+    // GDAS ideal exponent floor(Q/2): reduce toward it ONLY for exact results
+    // (perfect square, root <= 34 digits). Inexact results keep full precision.
+    bool isExact = (f.residue == RESIDUE_EXACT) && isMultipleOfPow10_4(f.s);
+    if (isExact) {
+        int maxToStrip = (d128_qExp(x) >> 1) - d128_qExp(result);
+        if (maxToStrip > 0) {
+            return d128_stripTrailingZeros(result, maxToStrip);
+        }
+    }
+    return result;
+}
+
+D128 d128_sqrt_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
+    if (d128_isFIN(x)) {
+        if (d128_isZER(x)) {
+            // squareRoot(+-0) = +-0; exponent is the preferred floor(Q/2).
+            return d128_zero(d128_signFlag(x), d128_qExp(x) >> 1);
+        }
+        if (d128_signFlag(x)) {
+            return ctxSignalInvalidOperationQNan(ctxnull,
+                                                 INVALID_CAUSE_SQUARE_ROOT_OF_NEG_FINITE_NON_ZERO);
+        }
+        return sqrtMagnitudeFnz(x, rounding, ctxnull);
+    }
+    if (d128_isNAN(x)) {
+        return ctxNanOperand1(ctxnull, x);
+    }
+    verify("", d128_isINF(x));
+    if (d128_signFlag(x)) {
+        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_SQUARE_ROOT_OF_NEG_INFINITY);
+    }
+    return D128_POS_INFINITY;
+}
+
+D128 d128_sqrt_tte(D128 x) { return d128_sqrt_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, NULL); }
+D128 d128_sqrt_rnd(D128 x, Round rnd) { return d128_sqrt_rnd_ctxnull(x, rnd, NULL); }
+D128 d128_sqrt_ctx(D128 x, Context *ctx) { return d128_sqrt_rnd_ctxnull(x, ctx->round, ctx); }

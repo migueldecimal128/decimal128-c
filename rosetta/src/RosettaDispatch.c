@@ -12,7 +12,11 @@
 #include "D128ArithFma.h"
 #include "D128ArithMul.h"
 #include "D128LogBScaleB.h"
+#include "D128MinMax.h"
+#include "D128Sqrt.h"
+#include "D128StripTrailingZeros.h"
 #include "D128ToIntegral.h"
+#include "D128TotalOrder.h"
 #include "RosettaCanonicalOp.h"
 #include "RosettaDialect.h"
 #include "RosettaText.h"
@@ -249,6 +253,76 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
         D128 x = op(tc, ctx, 0);
         D128 y = op(tc, ctx, 1);
         return boolResult(tc, d128_isSameQuantum(x, y));
+    }
+
+    // sqrt / stripTrailingZeros -> D128. Phase F.
+    case OP_d128_sqrt_ctx:
+        return decUnary(tc, d128_sqrt_ctx(op0(tc, ctx), ctx));
+    case OP_d128_stripTrailingZeros:
+        return decUnary(tc, d128_stripTrailingZeros(op0(tc, ctx), 99));
+
+    // totalOrder -> Bool / Comparison. Phase F.
+    case OP_d128_totalOrder: {
+        D128 x = op(tc, ctx, 0);
+        D128 y = op(tc, ctx, 1);
+        return boolResult(tc, d128_isTotallyOrdered(x, y));
+    }
+    case OP_d128_totalOrderMag: {
+        D128 x = op(tc, ctx, 0);
+        D128 y = op(tc, ctx, 1);
+        return boolResult(tc, d128_isTotallyOrderedMag(x, y));
+    }
+    case OP_d128_compareTotal: {
+        D128 x = op(tc, ctx, 0);
+        D128 y = op(tc, ctx, 1);
+        return intResult(tc, compareTotalOrder(x, y));
+    }
+    case OP_d128_compareTotalMag: {
+        D128 x = op(tc, ctx, 0);
+        D128 y = op(tc, ctx, 1);
+        return intResult(tc, compareTotalOrderMag(x, y));
+    }
+
+    // min/max -> D128 (ctx). Phase F.
+    case OP_d128_minimum_ctx: {
+        D128 x = op(tc, ctx, 0);
+        D128 y = op(tc, ctx, 1);
+        return decBinary(tc, d128_minimum_ctx(x, y, ctx));
+    }
+    case OP_d128_maximum_ctx: {
+        D128 x = op(tc, ctx, 0);
+        D128 y = op(tc, ctx, 1);
+        return decBinary(tc, d128_maximum_ctx(x, y, ctx));
+    }
+    case OP_d128_minimumNumber_ctx: {
+        D128 x = op(tc, ctx, 0);
+        D128 y = op(tc, ctx, 1);
+        return decBinary(tc, d128_minimumNumber_ctx(x, y, ctx));
+    }
+    case OP_d128_maximumNumber_ctx: {
+        D128 x = op(tc, ctx, 0);
+        D128 y = op(tc, ctx, 1);
+        return decBinary(tc, d128_maximumNumber_ctx(x, y, ctx));
+    }
+    case OP_d128_minimumMagnitude_ctx: {
+        D128 x = op(tc, ctx, 0);
+        D128 y = op(tc, ctx, 1);
+        return decBinary(tc, d128_minimumMagnitude_ctx(x, y, ctx));
+    }
+    case OP_d128_maximumMagnitude_ctx: {
+        D128 x = op(tc, ctx, 0);
+        D128 y = op(tc, ctx, 1);
+        return decBinary(tc, d128_maximumMagnitude_ctx(x, y, ctx));
+    }
+    case OP_d128_minimumMagnitudeNumber_ctx: {
+        D128 x = op(tc, ctx, 0);
+        D128 y = op(tc, ctx, 1);
+        return decBinary(tc, d128_minimumMagnitudeNumber_ctx(x, y, ctx));
+    }
+    case OP_d128_maximumMagnitudeNumber_ctx: {
+        D128 x = op(tc, ctx, 0);
+        D128 y = op(tc, ctx, 1);
+        return decBinary(tc, d128_maximumMagnitudeNumber_ctx(x, y, ctx));
     }
 
     // Tri-state compare -> Comparison754 (ctx). Phase D compare.
