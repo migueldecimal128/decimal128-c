@@ -26,6 +26,13 @@ target_link_libraries(test_rosetta_text PRIVATE rosetta)
 target_compile_definitions(test_rosetta_text PRIVATE VERIFY_ENABLED=1)
 add_test(NAME test_rosetta_text COMMAND test_rosetta_text)
 
+# Golden transcendental oracle (bit-exact Kotlin ln/log10/exp/exp10 vectors).
+add_executable(test_golden_logexp tests/test_golden_logexp.c)
+target_link_libraries(test_golden_logexp PRIVATE rosetta)
+target_compile_definitions(test_golden_logexp PRIVATE VERIFY_ENABLED=1
+    GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Resources/golden")
+add_test(NAME test_golden_logexp COMMAND test_golden_logexp)
+
 # Native corpus runner: loads Resources/native/<file> by absolute path. One
 # ctest per file whose ops are all wired (native is strict: 0 skips allowed).
 add_executable(run_native tests/run_native.c)
@@ -38,6 +45,7 @@ foreach(f nonfinite.txt isless.txt isequal.txt compare.txt
           divide.txt div1.txt fma.txt fma2.txt
           roundintegral_ctx.txt roundintegral_quiet.txt
           sqrt.txt minmax.txt totalorder.txt
-          printauto.txt printnan.txt printinfinity.txt nanpayload.txt formatstyle.txt)
+          printauto.txt printnan.txt printinfinity.txt nanpayload.txt formatstyle.txt
+          logexp.txt)
     add_test(NAME run_native_${f} COMMAND run_native ${f})
 endforeach()

@@ -11,6 +11,8 @@
 #include "D128ArithDiv.h"
 #include "D128ArithFma.h"
 #include "D128ArithMul.h"
+#include "D128Exp.h"
+#include "D128Log.h"
 #include "D128LogBScaleB.h"
 #include "D128MinMax.h"
 #include "D128NextUpDown.h"
@@ -243,6 +245,16 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
         D128 y = op(tc, ctx, 1);
         return decBinary(tc, d128_remainderNear_ctx(x, y, ctx));
     }
+
+    // Transcendentals -> D128 (ctx). Phase G.
+    case OP_d128_exp_ctx:
+        return decUnary(tc, d128_exp_ctx(op0(tc, ctx), ctx));
+    case OP_d128_exp10_ctx:
+        return decUnary(tc, d128_exp10_ctx(op0(tc, ctx), ctx));
+    case OP_d128_ln_ctx:
+        return decUnary(tc, d128_ln_ctx(op0(tc, ctx), ctx));
+    case OP_d128_log10_ctx:
+        return decUnary(tc, d128_log10_ctx(op0(tc, ctx), ctx));
 
     // logB / scaleB / quantize / quantexp / sameQuantum / ieeeClass. Phase D tail.
     case OP_d128_logB:
