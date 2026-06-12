@@ -9,6 +9,7 @@
 #include "Residue.h"
 #include "Round.h"
 #include "U128.h"
+#include "U256.h"
 
 // The rounding/packing heart: take a sign, exponent, coefficient, and a
 // residue describing already-discarded digits, then round (per the rounding
@@ -35,8 +36,9 @@ bool isCanonical34_128(int qExp, U128 coeff);
 D128 maxFiniteMagnitude(bool sign);
 D128 minFiniteMagnitude(bool sign);
 
-// NOTE (Phase D): finalize_256_ctx / finalizeFullWidth_256_ctx /
-// finalizeUnderflowRegion_256_ctx are deferred -- they finalize the 256-bit
-// products of wide arithmetic and need the 256-bit divPow10 path.
+// Finalize a 256-bit wide product (multiply/fma). Dispatches to the 128-bit
+// finalizer when the high half is zero, else the full-width path.
+D128 finalize_256_ctx(bool sign, int qExpIn, U256 u256In, Residue residueIn,
+                      Round rounding, Context *ctxnull);
 
 #endif

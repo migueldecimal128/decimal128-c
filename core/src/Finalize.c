@@ -25,6 +25,10 @@ static D128 finalizeSubnormal_ctx(bool sign, U128 coeffIn, Residue residue, Roun
 static D128 roundAndPack_128_ctx(bool sign, int qExpIn, U128 coeffIn, Residue totalResidue,
                                  Round rounding, Context *ctxnull);
 static D128 finalizeClamping_128(bool sign, U128 coeffIn, int qExp);
+static D128 finalizeFullWidth_256_ctx(bool sign, int qExpIn, U256 u256In, Residue residueIn,
+                                      Round rounding, Context *ctxnull);
+static D128 finalizeUnderflowRegion_256_ctx(bool sign, int qExp, U256 u256, Residue residue,
+                                            Round rounding, Context *ctxnull);
 
 static U128 u128_one(void) {
     U128 v = {.dw0 = 1, .dw1 = 0};
@@ -271,4 +275,59 @@ D128 maxFiniteMagnitude(bool sign) {
 
 D128 minFiniteMagnitude(bool sign) {
     return decimalFNZ(sign, -6176, u128_one());
+}
+
+// MARK: - 256-bit finalize (wide products)
+
+D128 finalize_256_ctx(bool sign, int qExpIn, U256 u256In, Residue residueIn,
+                      Round rounding, Context *ctxnull) {
+    if (isZero_bool_128(u256In.dw2, u256In.dw3)) { // hi half zero
+        U128 lo = {.dw0 = u256In.dw0, .dw1 = u256In.dw1};
+        return finalize_128_ctx(sign, qExpIn, lo, residueIn, rounding, ctxnull);
+    }
+    return finalizeFullWidth_256_ctx(sign, qExpIn, u256In, residueIn, rounding, ctxnull);
+}
+
+static D128 finalizeFullWidth_256_ctx(bool sign, int qExpIn, U256 u256In, Residue residueIn,
+                                      Round rounding, Context *ctxnull) {
+    verify("", !isZero_bool_128(u256In.dw2, u256In.dw3));
+
+    // Step 4: underflow -- divert iff range truncation exceeds precision.
+    int rangeTruncationNeeded = -6176 - qExpIn;
+    int precisionTruncationNeeded =
+        imax(digitLen_int_256(u256In.dw0, u256In.dw1, u256In.dw2, u256In.dw3) - 34, 0);
+    if (rangeTruncationNeeded > precisionTruncationNeeded) {
+        return finalizeUnderflowRegion_256_ctx(sign, qExpIn, u256In, residueIn, rounding, ctxnull);
+    }
+
+    // Step 5: normalize to <= precision. All 129+ bit values have >= 39 digits,
+    // so at least 5 digits of truncation are needed.
+    verify("", precisionTruncationNeeded >= 5);
+    Quot256Residue qr = div_256_pow10_q256res(u256In, precisionTruncationNeeded);
+    U128 coeff = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
+    Residue totalResidue = residueMerge(qr.residue, residueIn);
+    int qExp = qExpIn + precisionTruncationNeeded;
+    verify("", digitLen_int_128(coeff.dw0, coeff.dw1) == 34);
+
+    return roundAndPack_128_ctx(sign, qExp, coeff, totalResidue, rounding, ctxnull);
+}
+
+static D128 finalizeUnderflowRegion_256_ctx(bool sign, int qExp, U256 u256, Residue residue,
+                                            Round rounding, Context *ctxnull) {
+    verify("", qExp < -6176);
+    int truncationNeeded = -6176 - qExp;
+    int digitLen = digitLen_int_256(u256.dw0, u256.dw1, u256.dw2, u256.dw3);
+    if (truncationNeeded > digitLen) {
+        return finalizeUnderflowFullySwamped(sign, rounding, ctxnull);
+    }
+    if (truncationNeeded == digitLen) {
+        Residue scaleResidue = residueFromDecadeWithDigitLen_256(u256, digitLen);
+        Residue totalResidue = residueMerge(scaleResidue, residue);
+        return finalizeUnderflowExactBoundary_ctx(sign, totalResidue, rounding, ctxnull);
+    }
+    verify("", truncationNeeded > 0 && truncationNeeded < digitLen);
+    Quot128Residue qr = div_256_pow10_q128res(u256, truncationNeeded);
+    U128 coeffScaled = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
+    Residue totalResidue = residueMerge(qr.residue, residue);
+    return finalizeSubnormal_ctx(sign, coeffScaled, totalResidue, rounding, ctxnull);
 }

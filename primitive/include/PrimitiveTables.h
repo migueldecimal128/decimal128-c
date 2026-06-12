@@ -13,6 +13,10 @@
 // Mask applied to a power index before doubling for the flat layout.
 #define POW10_BCE 0x3F
 
+// Low 54 bits set -- the 54-bit chunk mask used by the Barrett pow5 kernels
+// (Swift Primitive MASK54L). Carried as int64_t (the chunk kernels mask dwords).
+#define MASK54L INT64_C(0x003FFFFFFFFFFFFF)
+
 extern const int64_t POW10[128];     // 10^0..10^38 as (lo, hi) pairs; 39..63 zero
 extern const int64_t POW10_256[156]; // 10^39..10^77 as (dw0..dw3) quads
 

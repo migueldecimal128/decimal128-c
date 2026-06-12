@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: MIT
 #include "DivPow10.h"
 
-#include "CalcBitLenDigitLen.h" // digitLen_int_128
-#include "DivBarrett.h"         // div_128_pow10_q128res_barrett
+#include "CalcBitLenDigitLen.h" // digitLen_int_128, digitLen_int_256
+#include "DivBarrett.h"         // div_128/256_pow10_q*res_barrett[_loop]
 #include "DivDirect.h"          // div_128_pow10_q128res_direct
 #include "DivMagic.h"           // div1e1_q128res_128_magic
 #include "DivPow10Barrett.h"    // BARRETT_POW10_MAX
 #include "DivRangeRecipMulPow10.h" // div_128_pow10_q128res_rrmp10
-#include "Residue.h"            // residueFromDecadeWithDigitLen_128
+#include "Residue.h"            // residueFromDecadeWithDigitLen_128/256, residueMerge
+#include "U128Arith.h"          // isZero_bool_128
 #include "Verify.h"
+
+static int imin(int a, int b) { return a < b ? a : b; }
 
 Quot128Residue div_128_pow10_q128res(U128 x, int pow10) {
     verify("", pow10 >= 1 && pow10 < digitLen_int_128(x.dw0, x.dw1));
@@ -41,5 +44,73 @@ Quot128Residue div_128_pow10_checked_q128res(U128 x, int pow10) {
         residue = residueFromDecadeWithDigitLen_128(x.dw0, x.dw1, digitLen);
     }
     Quot128Residue r = {.quotDw0 = 0, .quotDw1 = 0, .residue = residue};
+    return r;
+}
+
+// MARK: - 256-bit dispatch
+
+Quot256Residue div_256_pow10_q256res(U256 x, int pow10) {
+    int pow10Remaining = pow10;
+    Residue totalResidue = RESIDUE_EXACT;
+    U256 quotient = x;
+    while (pow10Remaining > 0 && !isZero_bool_128(quotient.dw2, quotient.dw3)) {
+        int chunk = imin(pow10Remaining, BARRETT_POW10_MAX);
+        Quot256Residue qr = div_256_pow10_q256res_barrett(quotient, chunk);
+        U256 quot = {.dw0 = qr.quotDw0, .dw1 = qr.quotDw1, .dw2 = qr.quotDw2, .dw3 = qr.quotDw3};
+        totalResidue = residueMerge(qr.residue, totalResidue);
+        quotient = quot;
+        pow10Remaining -= chunk;
+    }
+    while (pow10Remaining > 0) {
+        verify("", isZero_bool_128(quotient.dw2, quotient.dw3));
+        int chunk = imin(pow10Remaining, BARRETT_POW10_MAX);
+        U128 lo = {.dw0 = quotient.dw0, .dw1 = quotient.dw1};
+        Quot128Residue qr = div_128_pow10_q128res_barrett(lo, chunk);
+        totalResidue = residueMerge(qr.residue, totalResidue);
+        U256 next = {.dw0 = qr.quotDw0, .dw1 = qr.quotDw1, .dw2 = 0, .dw3 = 0};
+        quotient = next;
+        pow10Remaining -= chunk;
+    }
+    Quot256Residue r = {.quotDw0 = quotient.dw0, .quotDw1 = quotient.dw1,
+                        .quotDw2 = quotient.dw2, .quotDw3 = quotient.dw3, .residue = totalResidue};
+    return r;
+}
+
+Quot128Residue div_256_pow10_q128res(U256 x, int pow10) {
+    if (pow10 == 0) {
+        if (!isZero_bool_128(x.dw2, x.dw3)) {
+            impossible("div_256_pow10_q128res: pow10 == 0 quotient overflows U128");
+        }
+        Quot128Residue r = {.quotDw0 = x.dw0, .quotDw1 = x.dw1, .residue = RESIDUE_EXACT};
+        return r;
+    }
+    if (isZero_bool_128(x.dw2, x.dw3)) {
+        U128 lo = {.dw0 = x.dw0, .dw1 = x.dw1};
+        return div_128_pow10_q128res(lo, pow10);
+    }
+    if (pow10 <= BARRETT_POW10_MAX) {
+        return div_256_pow10_q128res_barrett(x, pow10);
+    }
+    return div_256_pow10_q128res_barrett_loop(x, pow10);
+}
+
+Quot256Residue div_256_pow10_checked_q256res(U256 x, int pow10) {
+    verify("", pow10 >= 0 && pow10 <= 19000);
+    if (pow10 == 0) {
+        Quot256Residue r = {.quotDw0 = x.dw0, .quotDw1 = x.dw1, .quotDw2 = x.dw2,
+                            .quotDw3 = x.dw3, .residue = RESIDUE_EXACT};
+        return r;
+    }
+    int digitLen = digitLen_int_256(x.dw0, x.dw1, x.dw2, x.dw3);
+    if (pow10 < digitLen) {
+        return div_256_pow10_q256res(x, pow10);
+    }
+    Residue residue;
+    if (pow10 > digitLen) {
+        residue = digitLen > 0 ? RESIDUE_LT_HALF : RESIDUE_EXACT;
+    } else {
+        residue = residueFromDecadeWithDigitLen_256(x, digitLen);
+    }
+    Quot256Residue r = {.quotDw0 = 0, .quotDw1 = 0, .quotDw2 = 0, .quotDw3 = 0, .residue = residue};
     return r;
 }

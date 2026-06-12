@@ -33,6 +33,7 @@ target_link_libraries(run_native PRIVATE rosetta)
 target_compile_definitions(run_native PRIVATE VERIFY_ENABLED=1
     NATIVE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Resources/native")
 foreach(f nonfinite.txt isless.txt isequal.txt compare.txt
-          add.txt add1.txt subtract.txt sub1.txt)
+          add.txt add1.txt subtract.txt sub1.txt
+          multiply.txt mul1.txt mul2.txt mulrounding.txt)
     add_test(NAME run_native_${f} COMMAND run_native ${f})
 endforeach()

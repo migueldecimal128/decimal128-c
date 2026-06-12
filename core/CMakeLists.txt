@@ -19,6 +19,7 @@ add_library(core
     src/BExpMinMax.c
     src/D128ArithCompare.c
     src/D128ArithAddSub.c
+    src/D128ArithMul.c
 )
 target_include_directories(core PUBLIC include)
 target_link_libraries(core PUBLIC primitive)
@@ -38,7 +39,7 @@ endforeach()
 # big-integer oracle the primitive layer uses).
 find_path(GMP_INCLUDE_DIR gmp.h HINTS /opt/homebrew/opt/gmp/include /usr/local/opt/gmp/include)
 find_library(GMP_LIBRARY NAMES gmp HINTS /opt/homebrew/opt/gmp/lib /usr/local/opt/gmp/lib)
-foreach(t test_core_divpow10)
+foreach(t test_core_divpow10 test_core_div256)
     add_executable(${t} tests/${t}.c)
     target_link_libraries(${t} PRIVATE core ${GMP_LIBRARY})
     target_include_directories(${t} PRIVATE ${GMP_INCLUDE_DIR})
