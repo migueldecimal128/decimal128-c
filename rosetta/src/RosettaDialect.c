@@ -5,7 +5,7 @@
 
 #include "D128SerdeBid.h" // d128_fromBID
 #include "D128SerdeDpd.h" // d128_fromDPD
-#include "D128Parse.h"    // d128_parse
+#include "D128Parse.h"    // d128_parse, d128_parseOrNaN
 #include "RosettaText.h"  // rt_hasPrefix
 #include "U128Arith.h"    // fromLoHi_128_64x64
 #include "Verify.h"
@@ -99,6 +99,32 @@ static D128 decodeNative(const char *s) {
     return d;
 }
 
+// fptest operands/results: "Q"/"S" are the payload-0 quiet/signaling NaNs;
+// everything else (including the "#"-any result, which is never value-asserted)
+// goes through the parse-or-NaN path.
+static D128 decodeFptest(const char *s) {
+    if (strcmp(s, "Q") == 0) { return D128_QNAN0; }
+    if (strcmp(s, "S") == 0) { return D128_SNAN0; }
+    return d128_parseOrNaN(s);
+}
+
+// intel operands/results: "[32hex]" or "[16hex,16hex]" BID, else a decimal
+// string (Quiet parse). Legacy bid64 "[16hex]" / bid32 "[8hex]" forms are
+// rejected loudly (rd_parseBidHex only accepts the 128-bit widths), matching
+// the Swift parseBid128's fatalError.
+static D128 decodeIntel(const char *s) {
+    if (rt_hasPrefix(s, "[")) {
+        U128 bid;
+        bool ok = rd_parseBidHex(s, &bid);
+        demand("intel: not bid128 (legacy/ malformed hex)", ok);
+        return d128_fromBID(bid);
+    }
+    D128 d;
+    bool ok = d128_parse(s, &d);
+    demand("intel: malformed decimal-string operand", ok);
+    return d;
+}
+
 D128 rd_decodeOperand(const char *s, Source source, Context *ctx) {
     switch (source) {
     case SRC_NATIVE:
@@ -112,8 +138,11 @@ D128 rd_decodeOperand(const char *s, Source source, Context *ctx) {
             return D128_QNAN0;
         }
     case SRC_FPTEST:
+        (void)ctx;
+        return decodeFptest(s);
     case SRC_INTEL:
-        impossible("dialect: intel/fptest operand decode not yet ported (Phase R0 cont.)");
+        (void)ctx;
+        return decodeIntel(s);
     }
     impossible("dialect: unknown source");
 }
@@ -129,8 +158,9 @@ D128 rd_decodeExpectedDec(const char *s, Source source) {
         return D128_QNAN0;
     }
     case SRC_FPTEST:
+        return decodeFptest(s);
     case SRC_INTEL:
-        impossible("dialect: intel/fptest expected decode not yet ported (Phase R0 cont.)");
+        return decodeIntel(s);
     }
     impossible("dialect: unknown source");
 }

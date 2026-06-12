@@ -16,6 +16,7 @@
 #include "D128LogBScaleB.h"
 #include "D128MinMax.h"
 #include "D128NextUpDown.h"
+#include "D128NonComputational.h"
 #include "D128Print.h"
 #include "D128Sqrt.h"
 #include "D128StripTrailingZeros.h"
@@ -23,6 +24,7 @@
 #include "D128TotalOrder.h"
 #include "RosettaCanonicalOp.h"
 #include "RosettaDialect.h"
+#include "RosettaIntelNormalize.h"
 #include "RosettaText.h"
 #include "Verify.h"
 
@@ -92,14 +94,46 @@ static DispatchResult cmpResult(const RosettaCase *tc, Comparison754 observed) {
     return dr;
 }
 
-// A D128-returning binary arm. Intel NaN-payload normalize on the expected
-// value is deferred (only the intel source needs it); native/dectest decode the
-// expected result string directly.
-static DispatchResult decBinary(const RosettaCase *tc, D128 observed) {
+// A D128-returning binary arm. For intel, apply the NaN-payload normalize to the
+// expected value (§8); native/dectest decode the expected result string
+// directly. x/y are the decoded operands the normalize needs.
+static DispatchResult decBinary(const RosettaCase *tc, D128 observed, D128 x, D128 y) {
+    D128 exp = rd_decodeExpectedDec(tc->resultStr, tc->source);
+    if (tc->source == SRC_INTEL) {
+        exp = inorm_nanBinary(x, y, exp);
+    }
     DispatchResult dr;
     dr.supported = true;
     dr.observed = rv_dec(observed);
-    dr.expected = rv_dec(rd_decodeExpectedDec(tc->resultStr, tc->source));
+    dr.expected = rv_dec(exp);
+    return dr;
+}
+
+// A D128-returning ternary arm (fma): intel ternary NaN-payload normalize.
+static DispatchResult decTernary(const RosettaCase *tc, D128 observed, D128 x, D128 y, D128 z) {
+    D128 exp = rd_decodeExpectedDec(tc->resultStr, tc->source);
+    if (tc->source == SRC_INTEL) {
+        exp = inorm_nanTernary(x, y, z, exp);
+    }
+    DispatchResult dr;
+    dr.supported = true;
+    dr.observed = rv_dec(observed);
+    dr.expected = rv_dec(exp);
+    return dr;
+}
+
+// A D128-returning min/max *Number arm: intel NaN-payload then number-cohort
+// normalize on the expected value (§8).
+static DispatchResult decNumber(const RosettaCase *tc, D128 observed, D128 x, D128 y, bool isMax) {
+    D128 exp = rd_decodeExpectedDec(tc->resultStr, tc->source);
+    if (tc->source == SRC_INTEL) {
+        exp = inorm_nanBinary(x, y, exp);
+        exp = inorm_number(x, y, exp, isMax);
+    }
+    DispatchResult dr;
+    dr.supported = true;
+    dr.observed = rv_dec(observed);
+    dr.expected = rv_dec(exp);
     return dr;
 }
 
@@ -191,28 +225,28 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
     case OP_d128_add_ctx: {
         D128 x = op(tc, ctx, 0);
         D128 y = op(tc, ctx, 1);
-        return decBinary(tc, d128_add_ctx(x, y, ctx));
+        return decBinary(tc, d128_add_ctx(x, y, ctx), x, y);
     }
     case OP_d128_subtract_ctx: {
         D128 x = op(tc, ctx, 0);
         D128 y = op(tc, ctx, 1);
-        return decBinary(tc, d128_subtract_ctx(x, y, ctx));
+        return decBinary(tc, d128_subtract_ctx(x, y, ctx), x, y);
     }
     case OP_d128_multiply_ctx: {
         D128 x = op(tc, ctx, 0);
         D128 y = op(tc, ctx, 1);
-        return decBinary(tc, d128_multiply_ctx(x, y, ctx));
+        return decBinary(tc, d128_multiply_ctx(x, y, ctx), x, y);
     }
     case OP_d128_divide_ctx: {
         D128 x = op(tc, ctx, 0);
         D128 y = op(tc, ctx, 1);
-        return decBinary(tc, d128_divide_ctx(x, y, ctx));
+        return decBinary(tc, d128_divide_ctx(x, y, ctx), x, y);
     }
     case OP_d128_fma_ctx: {
         D128 x = op(tc, ctx, 0);
         D128 y = op(tc, ctx, 1);
         D128 z = op(tc, ctx, 2);
-        return decBinary(tc, d128_fma_ctx(x, y, z, ctx));
+        return decTernary(tc, d128_fma_ctx(x, y, z, ctx), x, y, z);
     }
 
     // Round-to-integral -> D128 (ctx). Phase D tail.
@@ -233,17 +267,17 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
     case OP_d128_divideInteger_ctx: {
         D128 x = op(tc, ctx, 0);
         D128 y = op(tc, ctx, 1);
-        return decBinary(tc, d128_divideInteger_ctx(x, y, ctx));
+        return decBinary(tc, d128_divideInteger_ctx(x, y, ctx), x, y);
     }
     case OP_d128_remainderTrunc_ctx: {
         D128 x = op(tc, ctx, 0);
         D128 y = op(tc, ctx, 1);
-        return decBinary(tc, d128_remainderTrunc_ctx(x, y, ctx));
+        return decBinary(tc, d128_remainderTrunc_ctx(x, y, ctx), x, y);
     }
     case OP_d128_remainderNear_ctx: {
         D128 x = op(tc, ctx, 0);
         D128 y = op(tc, ctx, 1);
-        return decBinary(tc, d128_remainderNear_ctx(x, y, ctx));
+        return decBinary(tc, d128_remainderNear_ctx(x, y, ctx), x, y);
     }
 
     // Transcendentals -> D128 (ctx). Phase G.
@@ -266,7 +300,7 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
     case OP_d128_quantize: {
         D128 x = op(tc, ctx, 0);
         D128 y = op(tc, ctx, 1);
-        return decBinary(tc, d128_quantize(x, y, ctx));
+        return decBinary(tc, d128_quantize(x, y, ctx), x, y);
     }
     case OP_d128_quantexp:
         return intResult(tc, d128_quantumInt(op0(tc, ctx), ctx));
@@ -336,42 +370,42 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
     case OP_d128_minimum_ctx: {
         D128 x = op(tc, ctx, 0);
         D128 y = op(tc, ctx, 1);
-        return decBinary(tc, d128_minimum_ctx(x, y, ctx));
+        return decBinary(tc, d128_minimum_ctx(x, y, ctx), x, y);
     }
     case OP_d128_maximum_ctx: {
         D128 x = op(tc, ctx, 0);
         D128 y = op(tc, ctx, 1);
-        return decBinary(tc, d128_maximum_ctx(x, y, ctx));
+        return decBinary(tc, d128_maximum_ctx(x, y, ctx), x, y);
     }
     case OP_d128_minimumNumber_ctx: {
         D128 x = op(tc, ctx, 0);
         D128 y = op(tc, ctx, 1);
-        return decBinary(tc, d128_minimumNumber_ctx(x, y, ctx));
+        return decNumber(tc, d128_minimumNumber_ctx(x, y, ctx), x, y, false);
     }
     case OP_d128_maximumNumber_ctx: {
         D128 x = op(tc, ctx, 0);
         D128 y = op(tc, ctx, 1);
-        return decBinary(tc, d128_maximumNumber_ctx(x, y, ctx));
+        return decNumber(tc, d128_maximumNumber_ctx(x, y, ctx), x, y, true);
     }
     case OP_d128_minimumMagnitude_ctx: {
         D128 x = op(tc, ctx, 0);
         D128 y = op(tc, ctx, 1);
-        return decBinary(tc, d128_minimumMagnitude_ctx(x, y, ctx));
+        return decBinary(tc, d128_minimumMagnitude_ctx(x, y, ctx), x, y);
     }
     case OP_d128_maximumMagnitude_ctx: {
         D128 x = op(tc, ctx, 0);
         D128 y = op(tc, ctx, 1);
-        return decBinary(tc, d128_maximumMagnitude_ctx(x, y, ctx));
+        return decBinary(tc, d128_maximumMagnitude_ctx(x, y, ctx), x, y);
     }
     case OP_d128_minimumMagnitudeNumber_ctx: {
         D128 x = op(tc, ctx, 0);
         D128 y = op(tc, ctx, 1);
-        return decBinary(tc, d128_minimumMagnitudeNumber_ctx(x, y, ctx));
+        return decNumber(tc, d128_minimumMagnitudeNumber_ctx(x, y, ctx), x, y, false);
     }
     case OP_d128_maximumMagnitudeNumber_ctx: {
         D128 x = op(tc, ctx, 0);
         D128 y = op(tc, ctx, 1);
-        return decBinary(tc, d128_maximumMagnitudeNumber_ctx(x, y, ctx));
+        return decNumber(tc, d128_maximumMagnitudeNumber_ctx(x, y, ctx), x, y, true);
     }
 
     // Tri-state compare -> Comparison754 (ctx). Phase D compare.
@@ -379,6 +413,43 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
         return cmpResult(tc, compareQuiet754_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
     case OP_d128_compareSignaling_ctx:
         return cmpResult(tc, compareSignaling754_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
+
+    // Non-computational sign-bit ops -> D128 (no ctx). abs/copySign are intel-
+    // included; copy/negate are intel-excluded but reachable from other sources.
+    case OP_d128_abs:    return decUnary(tc, d128_abs(op0(tc, ctx)));
+    case OP_d128_copy:   return decUnary(tc, d128_copy(op0(tc, ctx)));
+    case OP_d128_negate: return decUnary(tc, d128_negate(op0(tc, ctx)));
+    case OP_d128_copySign: {
+        D128 x = op(tc, ctx, 0);
+        D128 y = op(tc, ctx, 1);
+        return decBinary(tc, d128_copySign(x, y), x, y);
+    }
+    // apply_ctx: identity round-trip (the parse re-encode is the operation).
+    case OP_d128_apply_ctx:
+        return decUnary(tc, op0(tc, ctx));
+
+    // decimal -> signed int64 conversions (ctx). Phase D tail; validated by the
+    // intel corpus. The x-prefixed forms signal inexact.
+    case OP_d128_to_int64_rnint:
+        return intResult(tc, d128_toInt64TiesToEven(op0(tc, ctx), ctx));
+    case OP_d128_to_int64_rninta:
+        return intResult(tc, d128_toInt64TiesToAway(op0(tc, ctx), ctx));
+    case OP_d128_to_int64_ceil:
+        return intResult(tc, d128_toInt64TowardPositive(op0(tc, ctx), ctx));
+    case OP_d128_to_int64_floor:
+        return intResult(tc, d128_toInt64TowardNegative(op0(tc, ctx), ctx));
+    case OP_d128_to_int64_int:
+        return intResult(tc, d128_toInt64TowardZero(op0(tc, ctx), ctx));
+    case OP_d128_to_int64_xrnint:
+        return intResult(tc, d128_toInt64TiesToEvenSignalInexact(op0(tc, ctx), ctx));
+    case OP_d128_to_int64_xrninta:
+        return intResult(tc, d128_toInt64TiesToAwaySignalInexact(op0(tc, ctx), ctx));
+    case OP_d128_to_int64_xceil:
+        return intResult(tc, d128_toInt64TowardPositiveSignalInexact(op0(tc, ctx), ctx));
+    case OP_d128_to_int64_xfloor:
+        return intResult(tc, d128_toInt64TowardNegativeSignalInexact(op0(tc, ctx), ctx));
+    case OP_d128_to_int64_xint:
+        return intResult(tc, d128_toInt64TowardZeroSignalInexact(op0(tc, ctx), ctx));
 
     default: {
         DispatchResult dr;

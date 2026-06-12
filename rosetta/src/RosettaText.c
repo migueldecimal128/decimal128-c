@@ -50,3 +50,25 @@ void rt_trim(const char *s, char *out, size_t outSize) {
     memcpy(out, s + start, n);
     out[n] = '\0';
 }
+
+bool rt_allCharsIn(const char *s, const char *allowed) {
+    size_t i = 0;
+    while (s[i] != '\0') {
+        if (strchr(allowed, s[i]) == NULL) { return false; }
+        i += 1;
+    }
+    return true;
+}
+
+void rt_removingChar(const char *s, char ch, char *out, size_t outSize) {
+    size_t j = 0;
+    size_t i = 0;
+    while (s[i] != '\0' && j + 1 < outSize) {
+        if (s[i] != ch) {
+            out[j] = s[i];
+            j += 1;
+        }
+        i += 1;
+    }
+    out[j] = '\0';
+}

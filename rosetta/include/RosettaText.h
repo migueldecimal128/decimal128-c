@@ -38,4 +38,12 @@ bool rt_hasPrefix(const char *s, const char *prefix);
 // truncated to outSize).
 void rt_trim(const char *s, char *out, size_t outSize);
 
+// True iff every character of s is one of `allowed`. Vacuously true for the
+// empty string (callers that need non-empty guard it themselves).
+bool rt_allCharsIn(const char *s, const char *allowed);
+
+// Copy s with every occurrence of ch removed into out (NUL-terminated,
+// truncated to outSize).
+void rt_removingChar(const char *s, char ch, char *out, size_t outSize);
+
 #endif

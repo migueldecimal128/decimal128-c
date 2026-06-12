@@ -11,6 +11,14 @@ add_library(rosetta
     src/RosettaRender.c
     src/RosettaDialect.c
     src/RosettaNative.c
+    src/RosettaFptest.c
+    src/RosettaIntel.c
+    src/RosettaIntelMaps.c
+    src/RosettaIntelSkips.c
+    src/RosettaIntelNormalize.c
+    src/RosettaDectest.c
+    src/RosettaDectestMaps.c
+    src/RosettaDectestSkips.c
     src/RosettaDispatch.c
     src/RosettaCompare.c
     src/RosettaRunner.c
@@ -49,3 +57,61 @@ foreach(f nonfinite.txt isless.txt isequal.txt compare.txt
           logexp.txt)
     add_test(NAME run_native_${f} COMMAND run_native ${f})
 endforeach()
+
+# fptest corpus runner: one ctest per file. Only d128 lines survive the width
+# pre-filter; the four arithmetic operators are all wired, so 0 skips expected.
+add_executable(run_fptest tests/run_fptest.c)
+target_link_libraries(run_fptest PRIVATE rosetta)
+target_compile_definitions(run_fptest PRIVATE VERIFY_ENABLED=1
+    FPTEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Resources/fptest")
+foreach(f Decimal-Basic-Types-Inputs.fptest
+          Decimal-Basic-Types-Intermediate.fptest
+          Decimal-Clamping.fptest
+          Decimal-Mul-Trailing-Zeros.fptest
+          Decimal-Overflow-correctedByMTH.fptest
+          Decimal-Rounding.fptest
+          Decimal-Trailing-And-Leading-Zeros-Input.fptest
+          Decimal-Trailing-And-Leading-Zeros-Result.fptest
+          Decimal-Underflow.fptest)
+    add_test(NAME run_fptest_${f} COMMAND run_fptest ${f})
+endforeach()
+
+# fptest operator-coverage meta-test (§6 partition invariant): every d128
+# operator token in the corpus must be in the include map (fail loudly on drift).
+add_executable(test_fptest_coverage tests/test_fptest_coverage.c)
+target_link_libraries(test_fptest_coverage PRIVATE rosetta)
+target_compile_definitions(test_fptest_coverage PRIVATE VERIFY_ENABLED=1
+    FPTEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Resources/fptest")
+add_test(NAME test_fptest_coverage COMMAND test_fptest_coverage)
+
+# Intel corpus runner: readtest.in -> included bid128_ cases. 43 per-line skips
+# are expected; failures are not. (Target: 14283 passed / 43 skipped.)
+add_executable(run_intel tests/run_intel.c)
+target_link_libraries(run_intel PRIVATE rosetta)
+target_compile_definitions(run_intel PRIVATE VERIFY_ENABLED=1
+    INTEL_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Resources/intel")
+add_test(NAME run_intel COMMAND run_intel readtest.in)
+
+# Intel operator-coverage meta-test (§6 partition invariant): every bid128_
+# token is in exactly one of {include, exclude}.
+add_executable(test_intel_coverage tests/test_intel_coverage.c)
+target_link_libraries(test_intel_coverage PRIVATE rosetta)
+target_compile_definitions(test_intel_coverage PRIVATE VERIFY_ENABLED=1
+    INTEL_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Resources/intel")
+add_test(NAME test_intel_coverage COMMAND test_intel_coverage)
+
+# Dectest corpus runner: stateful per-file directive parse -> precision-34
+# included cases. 160 per-line skips are expected. (Target: 12388 / 160.)
+add_executable(run_dectest tests/run_dectest.c)
+target_link_libraries(run_dectest PRIVATE rosetta)
+target_compile_definitions(run_dectest PRIVATE VERIFY_ENABLED=1
+    DECTEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Resources/dectest")
+add_test(NAME run_dectest COMMAND run_dectest)
+
+# Dectest operator-coverage meta-test (§6 partition invariant): every operation
+# token is in exactly one of {include, exclude}.
+add_executable(test_dectest_coverage tests/test_dectest_coverage.c)
+target_link_libraries(test_dectest_coverage PRIVATE rosetta)
+target_compile_definitions(test_dectest_coverage PRIVATE VERIFY_ENABLED=1
+    DECTEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Resources/dectest")
+add_test(NAME test_dectest_coverage COMMAND test_dectest_coverage)

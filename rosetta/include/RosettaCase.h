@@ -24,7 +24,7 @@ typedef enum {
 
 #define RC_MAX_OPERANDS 3
 #define RC_OPSTR 96   // a decimal128 value / [hex] / #DPD string fits comfortably
-#define RC_TEXT 256
+#define RC_TEXT 320   // holds the longest corpus line verbatim (dectest hi-prec ~285)
 #define RC_FLAGS 8
 #define RC_ROUND 24
 #define RC_TRAPS 16
