@@ -12,3 +12,4 @@ enable_testing()
 
 add_subdirectory(primitive)
 add_subdirectory(core)
+add_subdirectory(rosetta)

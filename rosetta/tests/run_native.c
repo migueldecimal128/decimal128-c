@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: MIT
+#include <stdio.h>
+#include <string.h>
+
+#include "RosettaCase.h"
+#include "RosettaNative.h"
+#include "RosettaRunner.h"
+
+// Rosetta R0: load a native corpus file via fopen, parse to RosettaCases, run
+// them through the harness, and assert zero failures and zero skips (native is
+// strict: no skip filters). This proves the whole pipeline end to end --
+// loader -> parser -> dialect decode -> dispatch -> reconcile -- on real
+// vectors, with the Phase B predicate arms.
+
+#ifndef NATIVE_DIR
+#define NATIVE_DIR "."
+#endif
+
+#define MAX_CASES 8192
+
+static RosettaCase g_cases[MAX_CASES];
+
+static int loadFile(const char *path, RosettaCase *cases, int cap) {
+    FILE *f = fopen(path, "r");
+    if (f == NULL) {
+        fprintf(stderr, "run_native: cannot open %s\n", path);
+        return -1;
+    }
+    char line[2048];
+    int n = 0;
+    while (fgets(line, sizeof line, f) != NULL && n < cap) {
+        // Strip the trailing newline(s); CRLF-safe (PORTING-NOTES §7).
+        size_t len = strlen(line);
+        while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r')) {
+            line[--len] = '\0';
+        }
+        if (np_parseLine(line, &cases[n])) { n += 1; }
+    }
+    fclose(f);
+    return n;
+}
+
+int main(void) {
+    char path[1024];
+    snprintf(path, sizeof path, "%s/nonfinite.txt", NATIVE_DIR);
+
+    int n = loadFile(path, g_cases, MAX_CASES);
+    if (n < 0) { return 1; }
+
+    RosettaOutcome out = rrun_run(g_cases, n);
+    printf("native nonfinite.txt: %d cases -> %d passed, %d failed, %d skipped\n",
+           n, out.passed, out.failed, out.skipped);
+
+    if (n == 0) {
+        fprintf(stderr, "run_native: no cases parsed (loader/path problem)\n");
+        return 1;
+    }
+    if (out.failed != 0 || out.skipped != 0) {
+        fprintf(stderr, "run_native: FAIL (failed=%d, skipped=%d)\n", out.failed, out.skipped);
+        return 1;
+    }
+    return 0;
+}
