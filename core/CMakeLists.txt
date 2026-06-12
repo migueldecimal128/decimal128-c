@@ -31,6 +31,7 @@ add_library(core
     src/D128Sqrt.c
     src/D128TotalOrder.c
     src/D128MinMax.c
+    src/D128NextUpDown.c
 )
 target_include_directories(core PUBLIC include)
 target_link_libraries(core PUBLIC primitive m) # m: sqrt() in U256Sqrt

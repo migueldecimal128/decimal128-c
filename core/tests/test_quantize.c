@@ -7,6 +7,8 @@
 #include "D128.h"
 #include "D128ArithCompare.h"
 #include "D128LogBScaleB.h"
+#include "D128NextUpDown.h"
+#include "D128NonComputational.h"
 #include "D128Parse.h"
 
 // Phase D tail: quantize / scaleB / logB / sameQuantum / quantum. No native
@@ -87,6 +89,25 @@ int main(void) {
         Context ctx = context_ieee754(&fl);
         CHECK(d128_quantumInt(P("Infinity"), &ctx) == INT64_MIN, "quantum inf = INT64_MIN");
         CHECK(flags_isSet(&fl, EXC754_INVALID_OPERATION), "quantum non-finite signals invalid");
+    }
+
+    // --- nextUp / nextDown. ---
+    CHECK(eqv(d128_nextUp(P("0"), NULL), "1E-6176"), "nextUp +0 = min subnormal");
+    CHECK(eqv(d128_nextDown(P("0"), NULL), "-1E-6176"), "nextDown +0 = -min subnormal");
+    CHECK(d128_isINF(d128_nextUp(P("Infinity"), NULL)), "nextUp +inf = +inf");
+    {
+        D128 mn = d128_nextUp(P("-Infinity"), NULL); // most-negative finite
+        CHECK(d128_isFNZ(mn) && d128_isNegative(mn), "nextUp -inf = max finite negative");
+        D128 mx = d128_nextDown(P("Infinity"), NULL);
+        CHECK(d128_isFNZ(mx) && !d128_isNegative(mx), "nextDown +inf = max finite positive");
+    }
+    CHECK(d128_isQNAN(d128_nextUp(P("NaN"), NULL)), "nextUp NaN = NaN");
+    // Round trip and duality.
+    CHECK(eqv(d128_nextDown(d128_nextUp(P("5"), NULL), NULL), "5"), "nextDown(nextUp(5)) = 5");
+    {
+        D128 x = P("3.5");
+        CHECK(d128_bitwiseEQ(d128_nextDown(x, NULL), d128_negate(d128_nextUp(d128_negate(x), NULL))),
+              "nextDown(x) == -nextUp(-x)");
     }
 
     if (failures == 0) {

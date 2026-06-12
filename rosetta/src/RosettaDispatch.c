@@ -13,6 +13,7 @@
 #include "D128ArithMul.h"
 #include "D128LogBScaleB.h"
 #include "D128MinMax.h"
+#include "D128NextUpDown.h"
 #include "D128Sqrt.h"
 #include "D128StripTrailingZeros.h"
 #include "D128ToIntegral.h"
@@ -260,6 +261,10 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
         return decUnary(tc, d128_sqrt_ctx(op0(tc, ctx), ctx));
     case OP_d128_stripTrailingZeros:
         return decUnary(tc, d128_stripTrailingZeros(op0(tc, ctx), 99));
+    case OP_d128_nextUp:
+        return decUnary(tc, d128_nextUp(op0(tc, ctx), ctx));
+    case OP_d128_nextDown:
+        return decUnary(tc, d128_nextDown(op0(tc, ctx), ctx));
 
     // totalOrder -> Bool / Comparison. Phase F.
     case OP_d128_totalOrder: {
