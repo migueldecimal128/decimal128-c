@@ -40,16 +40,17 @@ static int loadFile(const char *path, RosettaCase *cases, int cap) {
     return n;
 }
 
-int main(void) {
+int main(int argc, char **argv) {
+    const char *file = (argc > 1) ? argv[1] : "nonfinite.txt";
     char path[1024];
-    snprintf(path, sizeof path, "%s/nonfinite.txt", NATIVE_DIR);
+    snprintf(path, sizeof path, "%s/%s", NATIVE_DIR, file);
 
     int n = loadFile(path, g_cases, MAX_CASES);
     if (n < 0) { return 1; }
 
     RosettaOutcome out = rrun_run(g_cases, n);
-    printf("native nonfinite.txt: %d cases -> %d passed, %d failed, %d skipped\n",
-           n, out.passed, out.failed, out.skipped);
+    printf("native %s: %d cases -> %d passed, %d failed, %d skipped\n",
+           file, n, out.passed, out.failed, out.skipped);
 
     if (n == 0) {
         fprintf(stderr, "run_native: no cases parsed (loader/path problem)\n");

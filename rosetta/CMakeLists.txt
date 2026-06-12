@@ -26,9 +26,12 @@ target_link_libraries(test_rosetta_text PRIVATE rosetta)
 target_compile_definitions(test_rosetta_text PRIVATE VERIFY_ENABLED=1)
 add_test(NAME test_rosetta_text COMMAND test_rosetta_text)
 
-# Native corpus runner: loads Resources/native/*.txt by absolute path.
+# Native corpus runner: loads Resources/native/<file> by absolute path. One
+# ctest per file whose ops are all wired (native is strict: 0 skips allowed).
 add_executable(run_native tests/run_native.c)
 target_link_libraries(run_native PRIVATE rosetta)
 target_compile_definitions(run_native PRIVATE VERIFY_ENABLED=1
     NATIVE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Resources/native")
-add_test(NAME run_native COMMAND run_native)
+foreach(f nonfinite.txt isless.txt isequal.txt compare.txt)
+    add_test(NAME run_native_${f} COMMAND run_native ${f})
+endforeach()

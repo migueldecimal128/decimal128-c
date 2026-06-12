@@ -3,15 +3,20 @@
 
 #include <string.h>
 
+#include "Comparison754.h"
 #include "D128.h"
+#include "D128ArithCompare.h"
 #include "RosettaCanonicalOp.h"
 #include "RosettaDialect.h"
+#include "RosettaText.h"
 #include "Verify.h"
 
-// Decode operand 0 on the live ctx.
-static D128 op0(const RosettaCase *tc, Context *ctx) {
-    return rd_decodeOperand(tc->operands[0], tc->source, ctx);
+// Decode operand i on the live ctx (left-to-right, so dectest parse flags
+// accumulate in operand order).
+static D128 op(const RosettaCase *tc, Context *ctx, int i) {
+    return rd_decodeOperand(tc->operands[i], tc->source, ctx);
 }
+static D128 op0(const RosettaCase *tc, Context *ctx) { return op(tc, ctx, 0); }
 
 // Parse a boolean result string ("1" -> true, "0" -> false).
 static bool expectBool(const char *s) {
@@ -28,6 +33,41 @@ static DispatchResult predicate(bool observed, const char *resultStr) {
     return dr;
 }
 
+// A binary IEEE 754 boolean predicate arm (ctx-aware): expected is "1"/"0".
+static DispatchResult boolResult(const RosettaCase *tc, bool observed) {
+    DispatchResult dr;
+    dr.supported = true;
+    dr.observed = rv_bool(observed);
+    dr.expected = rv_bool(strcmp(tc->resultStr, "1") == 0);
+    return dr;
+}
+
+// Parse a compare-op result column to a Comparison754. dectest spells it
+// "-1"/"0"/"1" or a NaN form (-> unordered); a "#"DPD result is decoded and
+// classified by sign/zero/NaN.
+static Comparison754 parseCmp(const char *s) {
+    char t[RC_OPSTR];
+    rt_trim(s, t, sizeof t);
+    if (rt_hasPrefix(t, "#")) {
+        D128 d = rd_decodeExpectedDec(t, SRC_DECTEST);
+        if (d128_isNAN(d)) { return CMP754_UNORDERED; }
+        if (d128_isZER(d)) { return CMP754_EQ; }
+        return d128_isNegative(d) ? CMP754_LT : CMP754_GT;
+    }
+    if (strcmp(t, "-1") == 0) { return CMP754_LT; }
+    if (strcmp(t, "0") == 0) { return CMP754_EQ; }
+    if (strcmp(t, "1") == 0) { return CMP754_GT; }
+    return CMP754_UNORDERED; // NaN spellings
+}
+
+static DispatchResult cmpResult(const RosettaCase *tc, Comparison754 observed) {
+    DispatchResult dr;
+    dr.supported = true;
+    dr.observed = rv_cmp(observed);
+    dr.expected = rv_cmp(parseCmp(tc->resultStr));
+    return dr;
+}
+
 DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
     switch (tc->canonicalOp) {
     // Unary predicates -> Bool (quiet, no ctx). These are the arms Phase B Core
@@ -41,6 +81,55 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
     case OP_d128_isSigned:    return predicate(d128_isNegative(op0(tc, ctx)), tc->resultStr);
     case OP_d128_isSubnormal: return predicate(d128_isSubnormal(op0(tc, ctx)), tc->resultStr);
     case OP_d128_isZero:      return predicate(d128_isZER(op0(tc, ctx)), tc->resultStr);
+
+    // Binary IEEE 754 compare predicates -> Bool (ctx). Phase D compare.
+    case OP_d128_isEqual_ctx:
+        return boolResult(tc, d128_isEqual_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
+    case OP_d128_isNotEqual_ctx:
+        return boolResult(tc, d128_isNotEqual_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
+    case OP_d128_isGreater_ctx:
+        return boolResult(tc, d128_isGreater_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
+    case OP_d128_isGreaterEqual_ctx:
+        return boolResult(tc, d128_isGreaterEqual_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
+    case OP_d128_isGreaterUnordered_ctx:
+        return boolResult(tc, d128_isGreaterUnordered_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
+    case OP_d128_isLess_ctx:
+        return boolResult(tc, d128_isLess_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
+    case OP_d128_isLessEqual_ctx:
+        return boolResult(tc, d128_isLessEqual_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
+    case OP_d128_isLessUnordered_ctx:
+        return boolResult(tc, d128_isLessUnordered_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
+    case OP_d128_isNotGreater_ctx:
+        return boolResult(tc, d128_isNotGreater_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
+    case OP_d128_isNotLess_ctx:
+        return boolResult(tc, d128_isNotLess_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
+    case OP_d128_isOrdered_ctx:
+        return boolResult(tc, d128_isOrdered_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
+    case OP_d128_isUnordered_ctx:
+        return boolResult(tc, d128_isUnordered_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
+    case OP_d128_isGreaterSignaling_ctx:
+        return boolResult(tc, d128_isGreaterSignaling_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
+    case OP_d128_isGreaterEqualSignaling_ctx:
+        return boolResult(tc, d128_isGreaterEqualSignaling_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
+    case OP_d128_isGreaterUnorderedSignaling_ctx:
+        return boolResult(tc, d128_isGreaterUnorderedSignaling_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
+    case OP_d128_isLessSignaling_ctx:
+        return boolResult(tc, d128_isLessSignaling_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
+    case OP_d128_isLessEqualSignaling_ctx:
+        return boolResult(tc, d128_isLessEqualSignaling_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
+    case OP_d128_isLessUnorderedSignaling_ctx:
+        return boolResult(tc, d128_isLessUnorderedSignaling_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
+    case OP_d128_isNotGreaterSignaling_ctx:
+        return boolResult(tc, d128_isNotGreaterSignaling_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
+    case OP_d128_isNotLessSignaling_ctx:
+        return boolResult(tc, d128_isNotLessSignaling_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
+
+    // Tri-state compare -> Comparison754 (ctx). Phase D compare.
+    case OP_d128_compare_ctx:
+        return cmpResult(tc, compareQuiet754_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
+    case OP_d128_compareSignaling_ctx:
+        return cmpResult(tc, compareSignaling754_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
+
     default: {
         DispatchResult dr;
         dr.supported = false;

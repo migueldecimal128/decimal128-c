@@ -16,6 +16,8 @@ add_library(core
     src/DivPow10.c
     src/Finalize.c
     src/D128Parse.c
+    src/BExpMinMax.c
+    src/D128ArithCompare.c
 )
 target_include_directories(core PUBLIC include)
 target_link_libraries(core PUBLIC primitive)
@@ -24,7 +26,7 @@ target_compile_definitions(core PRIVATE VERIFY_ENABLED=1)
 
 # --- tests ---
 # Pure-logic tests -- no GMP oracle needed.
-foreach(t test_enums test_flags test_round test_d128 test_serde test_context_signal test_finalize test_parse)
+foreach(t test_enums test_flags test_round test_d128 test_serde test_context_signal test_finalize test_parse test_compare)
     add_executable(${t} tests/${t}.c)
     target_link_libraries(${t} PRIVATE core)
     target_compile_definitions(${t} PRIVATE VERIFY_ENABLED=1)
