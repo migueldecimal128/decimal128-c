@@ -35,6 +35,6 @@ target_compile_definitions(run_native PRIVATE VERIFY_ENABLED=1
 foreach(f nonfinite.txt isless.txt isequal.txt compare.txt
           add.txt add1.txt subtract.txt sub1.txt
           multiply.txt mul1.txt mul2.txt mulrounding.txt
-          divide.txt div1.txt)
+          divide.txt div1.txt fma.txt fma2.txt)
     add_test(NAME run_native_${f} COMMAND run_native ${f})
 endforeach()

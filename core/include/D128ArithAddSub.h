@@ -19,4 +19,9 @@ D128 d128_subtract_tte(D128 x, D128 y);
 D128 d128_subtract_rnd(D128 x, D128 y, Round rnd);
 D128 d128_subtract_ctx(D128 x, D128 y, Context *ctx);
 
+// Shared with fma: scale x's coefficient down toward otherExp using available
+// precision headroom, exactly (numerically unchanged). Returns x unchanged when
+// no headroom or otherExp >= qExp(x).
+D128 preferMinimumQExp_exact(D128 x, int otherExp);
+
 #endif

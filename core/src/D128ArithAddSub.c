@@ -23,7 +23,6 @@ static D128 addFnzFnz_rnd_ctx(D128 x, D128 y, Round rounding, Context *ctxnull);
 static D128 addFnzFnzUnalignedLikeSign_rnd_ctx(D128 x, D128 y, Round rounding, Context *ctxnull);
 static D128 addFnzFnzUnalignedUnlikeSign_rnd_ctx(D128 x, D128 y, Round rounding, Context *ctxnull);
 static D128 addNonFinite_rnd_ctx(D128 x, D128 y, Context *ctxnull);
-static D128 preferMinimumQExp_exact(D128 x, int otherExp);
 static D128 subMagUnalignedFnzFnz_rnd_ctx(bool zSign, D128 m, D128 s, Round rounding,
                                           Context *ctxnull);
 
@@ -197,7 +196,7 @@ static D128 addNonFinite_rnd_ctx(D128 x, D128 y, Context *ctxnull) {
 
 // MARK: - Shared helpers
 
-static D128 preferMinimumQExp_exact(D128 x, int otherExp) {
+D128 preferMinimumQExp_exact(D128 x, int otherExp) {
     bool xSign = d128_signFlag(x);
     int xQ = d128_qExp(x);
     U128 xCoeff = d128_u128(x);

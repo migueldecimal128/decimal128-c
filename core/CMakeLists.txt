@@ -23,6 +23,7 @@ add_library(core
     src/DivKnuth.c
     src/U256Div.c
     src/D128ArithDiv.c
+    src/D128ArithFma.c
 )
 target_include_directories(core PUBLIC include)
 target_link_libraries(core PUBLIC primitive)
