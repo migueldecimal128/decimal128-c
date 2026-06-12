@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "test_util.h"
-#include "u256.h"
-#include "u256divrem64.h"
+#include "U256.h"
+#include "U256DivRem64.h"
 
 static int failures = 0;
 

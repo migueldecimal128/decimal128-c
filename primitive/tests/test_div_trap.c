@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "death_test.h"
-#include "u128divrem.h"
-#include "u256divrem64.h"
+#include "U128DivRem.h"
+#include "U256DivRem64.h"
 
 static int failures = 0;
 

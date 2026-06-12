@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include <stdio.h>
 
-#include "residue.h"
+#include "Residue.h"
 
 // Residue conformance (D17). No GMP needed (hardcoded cases).
 static int failures = 0;

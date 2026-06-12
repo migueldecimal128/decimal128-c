@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "death_test.h"
-#include "u256mul.h"
+#include "U256Mul.h"
 
 static int failures = 0;
 

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "test_util.h"
-#include "barrettstep.h"
-#include "tables.h" // POW5_64, BARRETT_POW5_MU
-#include "u128divrem.h"
+#include "BarrettStep.h"
+#include "PrimitiveTables.h" // POW5_64, BARRETT_POW5_MU
+#include "U128DivRem.h"
 
 static int failures = 0;
 

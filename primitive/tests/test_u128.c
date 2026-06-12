@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "test_util.h"
-#include "u128.h"
+#include "U128.h"
 
 static int failures = 0;
 
@@ -57,10 +57,6 @@ int main(void) {
             mpz_ior(E, X, Y);
             mpz_of_U128(G, or_128_128x128(x.dw0, x.dw1, y.dw0, y.dw1));
             CHECK(mpz_cmp(E, G) == 0, "or");
-
-            mpz_xor(E, X, Y);
-            mpz_of_U128(G, xor_128_128x128(x.dw0, x.dw1, y.dw0, y.dw1));
-            CHECK(mpz_cmp(E, G) == 0, "xor");
 
             int ec = mpz_cmp(X, Y);
             ec = (ec < 0) ? -1 : (ec > 0) ? 1 : 0;

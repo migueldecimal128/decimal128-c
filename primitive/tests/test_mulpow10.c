@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "test_util.h"
-#include "mulpow10.h"
+#include "MulPow10.h"
 
 static int failures = 0;
 

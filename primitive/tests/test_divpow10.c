@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 #include "test_util.h"
-#include "divmagic.h"
-#include "divpow10barrett.h"
-#include "rrmp10.h"
-#include "tables.h" // RRMP10_PARAMS
+#include "DivMagic.h"
+#include "DivPow10Barrett.h"
+#include "Rrmp10Kernel.h"
+#include "Rrmp10Tables.h" // RRMP10_PARAMS
 
 static int failures = 0;
 

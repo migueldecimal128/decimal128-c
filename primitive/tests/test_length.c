@@ -3,7 +3,7 @@
 #include <string.h>
 
 #include "test_util.h"
-#include "length.h"
+#include "CalcBitLenDigitLen.h"
 
 static int failures = 0;
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "test_util.h"
-#include "u128strip.h"
+#include "U128Strip.h"
 
 static int failures = 0;
 

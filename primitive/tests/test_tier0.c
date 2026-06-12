@@ -4,7 +4,7 @@
 
 #include <gmp.h>
 
-#include "tier0.h"
+#include "Tier0.h"
 
 // Minimal test harness: count failures, report each, nonzero exit on failure
 // (CTest keys on the exit code).

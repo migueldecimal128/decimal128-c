@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "test_util.h"
-#include "tables.h"
+#include "PrimitiveTables.h"
 
 static int failures = 0;
 

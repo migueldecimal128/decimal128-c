@@ -3,17 +3,19 @@
 # The primitive arithmetic layer. Bodies use the unsigned __int128 extension
 # (clang/gcc); dwords are signed int64_t (D29), cast to unsigned where needed.
 add_library(primitive
-    src/verify.c
-    src/u256add.c
-    src/u256mul.c
-    src/tables.c
-    src/mulpow10.c
-    src/length.c
-    src/u256divrem64.c
-    src/divmagic.c
-    src/divpow10barrett.c
-    src/u128strip.c
-    src/rrmp10.c
+    src/Verify.c
+    src/U256AddSub.c
+    src/U256Mul.c
+    src/PrimitiveTables.c
+    src/MulPow10.c
+    src/CalcBitLenDigitLen.c
+    src/U256DivRem64.c
+    src/DivMagic.c
+    src/DivPow10Barrett.c
+    src/U128Strip.c
+    src/Rrmp10Kernel.c
+    src/Rrmp10Tables.c
+    src/U256Double.c
 )
 target_include_directories(primitive PUBLIC include)
 target_compile_options(primitive PRIVATE -Wall -Wextra)
@@ -27,7 +29,8 @@ find_library(GMP_LIBRARY NAMES gmp HINTS /opt/homebrew/opt/gmp/lib /usr/local/op
 
 # GMP-oracle tests (link primitive for impossible/, gmp for the oracle).
 foreach(t test_tier0 test_u128 test_u256add test_u256mul test_tables test_mulpow10
-          test_shift test_length test_div128 test_u256divrem64 test_divpow10 test_strip)
+          test_shift test_length test_div128 test_u256divrem64 test_divpow10 test_strip
+          test_pow10_accessors test_calcdigitlen test_cmp256 test_u256double)
     add_executable(${t} tests/${t}.c)
     target_link_libraries(${t} PRIVATE primitive ${GMP_LIBRARY})
     target_include_directories(${t} PRIVATE ${GMP_INCLUDE_DIR})

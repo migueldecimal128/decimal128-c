@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "test_util.h"
-#include "u256shift.h"
+#include "U256Shift.h"
 
 static int failures = 0;
 
