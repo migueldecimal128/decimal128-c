@@ -2,6 +2,9 @@
 #ifndef DECIMAL128C_PRIMITIVE_RESIDUE_H
 #define DECIMAL128C_PRIMITIVE_RESIDUE_H
 
+#include <stdint.h>
+
+#include "U256.h"
 #include "Verify.h"
 
 // A residue classifies the remainder discarded by a truncating operation,
@@ -31,5 +34,34 @@ static inline Residue residueFromDecimalDigit(int digit) {
     const int DIGIT_MAP = 0xFF954;
     return (DIGIT_MAP >> (digit << 1)) & 3;
 }
+
+// Residue classification helpers (the Swift Core/Residue.swift surface). These
+// are pure primitive-typed arithmetic over remainders, divisors, and the pow10
+// tables -- the Swift file's own comment notes the residue "is defined at the
+// primitive layer". They live here (rather than a second core "Residue.h",
+// which C's flat header namespace cannot host alongside this one); callers are
+// name-identical to the Swift Core calls. Bodies in Residue.c.
+
+// Merge two residues from a single quantity (left = higher-order truncation).
+Residue residueMerge(Residue leftResidue, Residue rightResidue);
+
+// The residue of the additive inverse (subtraction) of a value.
+Residue residueSubtractionInverse(Residue residue);
+
+// Residue of a 64-bit remainder against 10^pow10 / an arbitrary divisor.
+Residue residueFromRemainderPow10_64(int64_t remainder, int pow10);
+Residue residueFromRemainderDivisor_64(int64_t remainder, int64_t divisor);
+
+// Residue of a 128-bit remainder against 10^pow10 / an arbitrary divisor.
+Residue residueFromRemainderPow10_128(int64_t remDw0, int64_t remDw1, int pow10);
+Residue residueFromRemainderDivisor_128(int64_t remDw0, int64_t remDw1,
+                                        int64_t divDw0, int64_t divDw1);
+
+// Residue of a 256-bit remainder against a 256-bit divisor.
+Residue residueFromRemainderDivisor_256(U256 remainder, U256 divisor);
+
+// Residue of truncating an entire decade (all digitLen digits) from a value.
+Residue residueFromDecadeWithDigitLen_128(int64_t dw0, int64_t dw1, int digitLen);
+Residue residueFromDecadeWithDigitLen_256(U256 u256, int digitLen);
 
 #endif

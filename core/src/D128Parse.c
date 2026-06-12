@@ -1,0 +1,301 @@
+// SPDX-License-Identifier: MIT
+#include "D128Parse.h"
+
+#include <stddef.h> // NULL
+#include <stdint.h>
+
+#include "D128Constants.h" // ascii_*
+#include "Finalize.h"      // finalize_128_ctx
+#include "ParseStatus.h"   // PARSE_STATUS_*
+#include "Residue.h"       // residueFromDecimalDigit, residueMerge
+#include "Tier0.h"         // ushr_64_64
+#include "U128Arith.h"     // mul_128_128x128, add_128_128x128
+
+// MARK: - Parse result packets
+//
+// Holder structs replace Swift's multiple-return; each packet fully describes
+// its layer's output so callers never carry loose locals alongside the status.
+
+// Top-level parse outcome. value is a quiet NaN whenever status != SUCCESS.
+typedef struct {
+    ParseStatus status;
+    D128 value;
+} D128ParseResult;
+
+// Shared finite-value outcome, decomposed but not yet finalized/packed.
+typedef struct {
+    ParseStatus status;
+    bool sign;
+    int qExp;
+    U128 coeff;
+    Residue residue;
+} FiniteParseResult;
+
+static D128ParseResult parseSuccess(D128 value) {
+    D128ParseResult r = {.status = PARSE_STATUS_SUCCESS, .value = value};
+    return r;
+}
+
+static D128ParseResult parseFailure(ParseStatus status) {
+    D128ParseResult r = {.status = status, .value = D128_QNAN0};
+    return r;
+}
+
+static FiniteParseResult finiteFailure(ParseStatus status) {
+    U128 zero = {.dw0 = 0, .dw1 = 0};
+    FiniteParseResult r = {.status = status, .sign = false, .qExp = 0,
+                           .coeff = zero, .residue = RESIDUE_EXACT};
+    return r;
+}
+
+static int imax(int a, int b) { return a > b ? a : b; }
+
+// MARK: - Byte cursor
+
+// A forward cursor over a NUL-terminated string; reads return 0 at the end (and
+// stay there), matching the Swift iterator's nil -> 0 behavior.
+typedef struct {
+    const char *p;
+} Txt;
+
+static uint8_t txt_nextChar(Txt *t) {
+    uint8_t c = (uint8_t)*(t->p);
+    if (c != 0) { t->p += 1; }
+    return c;
+}
+
+static uint8_t txt_nextCharLowercase(Txt *t) {
+    uint8_t c = (uint8_t)*(t->p);
+    if (c != 0) {
+        t->p += 1;
+        return (uint8_t)(c | 0x20);
+    }
+    return 0;
+}
+
+// MARK: - Finite parser
+
+static FiniteParseResult parseFiniteValueText(bool sign, uint8_t chFirst, Txt *txt,
+                                              int maxDigitLen) {
+    Residue residue = RESIDUE_EXACT;
+    bool hasCoefficientDigit = false;
+    int significantDigitCount = 0;
+    bool hasDot = false;
+    bool expSign = false;
+
+    uint8_t ch = chFirst;
+    verify("", ch != 0);
+
+    uint8_t chPrev = 0; // for underbar checking
+
+    int fractionalDigitCount = 0;
+    int exp = 0;
+    U128 coeff = {.dw0 = 0, .dw1 = 0};
+
+    while ((ch >= ascii_0 && ch <= ascii_9) || ch == ascii_dot || ch == ascii_underbar) {
+        if (ch >= ascii_0 && ch <= ascii_9) {
+            int d = ch - ascii_0;
+            hasCoefficientDigit = true;
+            // count while flushing leading zeros
+            significantDigitCount += ((significantDigitCount + d) == 0) ? 0 : 1;
+            if (significantDigitCount < maxDigitLen + 1) {
+                U128 c10 = mul_128_128x128(coeff.dw0, coeff.dw1, 10, 0);
+                coeff = add_128_128x128(c10.dw0, c10.dw1, (int64_t)d, 0);
+            } else if (significantDigitCount == maxDigitLen + 1) {
+                residue = residueFromDecimalDigit(d);
+            } else {
+                residue = residueMerge(residue, residueFromDecimalDigit(d));
+            }
+            fractionalDigitCount += hasDot ? 1 : 0;
+
+        } else if (ch == ascii_dot) {
+            if (hasDot) {
+                return finiteFailure(PARSE_STATUS_DOUBLE_DOT);
+            }
+            hasDot = true;
+
+        } else if (ch == ascii_underbar) {
+            // valid only as a digit separator
+            if (chPrev < ascii_0 || chPrev > ascii_9) {
+                return finiteFailure(PARSE_STATUS_INVALID_UNDERSCORE_LOCATION);
+            }
+
+        } else {
+            impossible("cannot be here");
+        }
+        chPrev = ch;
+        ch = txt_nextChar(txt);
+    }
+    // finished with coefficient chars, if any
+    if (!hasCoefficientDigit) {
+        return finiteFailure(PARSE_STATUS_NO_COEFFICIENT_DIGIT);
+    }
+    // we have at least one coefficient digit
+    if ((ch | 0x20) == ascii_e) {
+        // 'E' or 'e' found
+        if (chPrev == ascii_underbar) { return finiteFailure(PARSE_STATUS_INVALID_UNDERSCORE_LOCATION); }
+        chPrev = ch;
+        ch = txt_nextChar(txt);
+        if (ch == ascii_minus || ch == ascii_plus) {
+            expSign = ch == ascii_minus;
+            ch = txt_nextChar(txt);
+        }
+        bool hasExpDigit = false;
+        int64_t expSignificantDigitCount = 0;
+        while ((ch >= ascii_0 && ch <= ascii_9) || ch == ascii_underbar) {
+            if (ch >= ascii_0 && ch <= ascii_9) {
+                hasExpDigit = true;
+                int eDigit = ch - ascii_0;
+                expSignificantDigitCount += ((expSignificantDigitCount | (int64_t)eDigit) == 0) ? 0 : 1;
+                exp = exp * 10 + (int)(ch - ascii_0);
+            } else {
+                if (chPrev < ascii_0 || chPrev > ascii_9) {
+                    return finiteFailure(PARSE_STATUS_INVALID_UNDERSCORE_LOCATION);
+                }
+            }
+            chPrev = ch;
+            ch = txt_nextChar(txt);
+        }
+        if (chPrev == ascii_underbar) { return finiteFailure(PARSE_STATUS_INVALID_UNDERSCORE_LOCATION); }
+        if (!hasExpDigit) {
+            return finiteFailure(PARSE_STATUS_NO_EXPONENT_DIGIT);
+        }
+        // clamp exp to 9999 once after the loop
+        if (expSignificantDigitCount > 4) {
+            exp = 9999;
+        }
+    }
+    if (ch != 0) {
+        return finiteFailure(PARSE_STATUS_UNEXPECTED_CHAR);
+    }
+
+    int signedExp = expSign ? -exp : exp;
+    int qExp = signedExp - fractionalDigitCount + imax(0, significantDigitCount - maxDigitLen);
+
+    FiniteParseResult r = {.status = PARSE_STATUS_SUCCESS, .sign = sign, .qExp = qExp,
+                           .coeff = coeff, .residue = residue};
+    return r;
+}
+
+// MARK: - Infinity / NaN parsers
+
+// Packed lowercase bytes of "infinity", byte 0 = 'i' in the low 8 bits.
+static const int64_t infinityBytes =
+    (int64_t)ascii_i | ((int64_t)ascii_n << 8) | ((int64_t)ascii_f << 16) | ((int64_t)ascii_i << 24)
+    | ((int64_t)ascii_n << 32) | ((int64_t)ascii_i << 40) | ((int64_t)ascii_t << 48)
+    | ((int64_t)ascii_y << 56);
+
+static D128ParseResult parseInfinityText(bool sign, uint8_t chFirst, Txt *txt) {
+    uint8_t ch = (uint8_t)(chFirst | 0x20);
+    uint8_t chPrev = 0;
+    int i = 0;
+    while (i < 8) {
+        uint8_t target = (uint8_t)(ushr_64_64(infinityBytes, i << 3) & 0x7F);
+        if (ch != target) {
+            if (ch == 0) {
+                break;
+            } else {
+                return parseFailure(PARSE_STATUS_FAILURE_PARSING_INFINITY);
+            }
+        }
+        chPrev = ch;
+        ch = txt_nextCharLowercase(txt);
+        i += 1;
+    }
+    if (ch != 0 || (chPrev != ascii_f && chPrev != ascii_y)) {
+        return parseFailure(PARSE_STATUS_FAILURE_PARSING_INFINITY);
+    }
+    return parseSuccess(d128_infinity(sign));
+}
+
+static D128ParseResult parseNanText(bool sign, uint8_t chFirst, Txt *txt) {
+    uint8_t ch = (uint8_t)(chFirst | 0x20);
+    bool hasS = ch == ascii_s;
+    bool hasQ = ch == ascii_q;
+    if (hasS || hasQ) {
+        ch = txt_nextCharLowercase(txt);
+    }
+    if (ch != ascii_n || txt_nextCharLowercase(txt) != ascii_a || txt_nextCharLowercase(txt) != ascii_n) {
+        return parseFailure(PARSE_STATUS_FAILURE_PARSING_NAN);
+    }
+    U128 payload = {.dw0 = 0, .dw1 = 0};
+    ch = txt_nextChar(txt);
+    int payloadDigitCount = 0;
+    while (ch != 0) {
+        if (ch < ascii_0 || ch > ascii_9) {
+            return parseFailure(PARSE_STATUS_FAILURE_PARSING_NAN);
+        }
+        if (payloadDigitCount < 33) {
+            int d = ch - ascii_0;
+            U128 p10 = mul_128_128x128(payload.dw0, payload.dw1, 10, 0);
+            payload = add_128_128x128(p10.dw0, p10.dw1, (int64_t)d, 0);
+        } else {
+            payload.dw0 = 0;
+            payload.dw1 = 0;
+        }
+        payloadDigitCount += 1;
+        ch = txt_nextChar(txt);
+    }
+    return parseSuccess(d128_nan(sign, hasS, payload));
+}
+
+// MARK: - Top-level dispatch
+
+static D128ParseResult parseDec34(Txt *txt, Context *ctxnull) {
+    uint8_t chFirst = txt_nextChar(txt);
+    uint8_t ch = chFirst;
+    bool sign = ch == ascii_minus;
+    if (ch == ascii_plus || ch == ascii_minus) {
+        ch = txt_nextChar(txt);
+    }
+    if ((ch >= ascii_0 && ch <= ascii_9) || ch == ascii_dot) {
+        FiniteParseResult r = parseFiniteValueText(sign, ch, txt, 34);
+        if (r.status == PARSE_STATUS_SUCCESS) {
+            Round rounding = (ctxnull != NULL) ? ctxnull->round : ROUND_TIES_TO_EVEN;
+            D128 value = finalize_128_ctx(r.sign, r.qExp, r.coeff, r.residue, rounding, ctxnull);
+            return parseSuccess(value);
+        }
+        return parseFailure(r.status);
+    }
+    uint8_t chLower = (uint8_t)(ch | 0x20);
+    if (chLower == ascii_i) {
+        return parseInfinityText(sign, ch, txt);
+    }
+    if (chLower == ascii_n || chLower == ascii_s || chLower == ascii_q) {
+        return parseNanText(sign, ch, txt);
+    }
+    if (chFirst == 0) {
+        return parseFailure(PARSE_STATUS_EMPTY_STRING);
+    }
+    return parseFailure(PARSE_STATUS_INVALID_FORMAT);
+}
+
+// MARK: - Boundary API
+
+bool d128_parse_ctxnull(const char *s, Context *ctxnull, D128 *out) {
+    Txt txt = {.p = s};
+    D128ParseResult r = parseDec34(&txt, ctxnull);
+    if (r.status == PARSE_STATUS_SUCCESS) {
+        *out = r.value;
+        return true;
+    }
+    verify("", d128_isNAN(r.value));
+    (void)ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_PARSE_MALFORMED);
+    return false;
+}
+
+bool d128_parse(const char *s, D128 *out) {
+    return d128_parse_ctxnull(s, NULL, out);
+}
+
+bool d128_parse_ctx(const char *s, Context *ctx, D128 *out) {
+    return d128_parse_ctxnull(s, ctx, out);
+}
+
+D128 d128_parseOrNaN(const char *s) {
+    D128 out;
+    if (d128_parse(s, &out)) {
+        return out;
+    }
+    return D128_QNAN0;
+}

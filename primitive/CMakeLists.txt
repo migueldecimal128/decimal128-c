@@ -16,6 +16,7 @@ add_library(primitive
     src/Rrmp10Kernel.c
     src/Rrmp10Tables.c
     src/U256Double.c
+    src/Residue.c
 )
 target_include_directories(primitive PUBLIC include)
 target_compile_options(primitive PRIVATE -Wall -Wextra)

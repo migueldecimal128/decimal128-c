@@ -10,6 +10,12 @@ add_library(core
     src/D128SerdeBid.c
     src/D128SerdeDpd.c
     src/Context.c
+    src/DivDirect.c
+    src/DivBarrett.c
+    src/DivRangeRecipMulPow10.c
+    src/DivPow10.c
+    src/Finalize.c
+    src/D128Parse.c
 )
 target_include_directories(core PUBLIC include)
 target_link_libraries(core PUBLIC primitive)
@@ -17,10 +23,22 @@ target_compile_options(core PRIVATE -Wall -Wextra)
 target_compile_definitions(core PRIVATE VERIFY_ENABLED=1)
 
 # --- tests ---
-# Phase A (value/enum/context tier) is pure logic -- no GMP oracle needed.
-foreach(t test_enums test_flags test_round test_d128 test_serde test_context_signal)
+# Pure-logic tests -- no GMP oracle needed.
+foreach(t test_enums test_flags test_round test_d128 test_serde test_context_signal test_finalize test_parse)
     add_executable(${t} tests/${t}.c)
     target_link_libraries(${t} PRIVATE core)
+    target_compile_definitions(${t} PRIVATE VERIFY_ENABLED=1)
+    add_test(NAME ${t} COMMAND ${t})
+endforeach()
+
+# GMP-oracle tests: the divPow10 dispatch is validated against libgmp (the same
+# big-integer oracle the primitive layer uses).
+find_path(GMP_INCLUDE_DIR gmp.h HINTS /opt/homebrew/opt/gmp/include /usr/local/opt/gmp/include)
+find_library(GMP_LIBRARY NAMES gmp HINTS /opt/homebrew/opt/gmp/lib /usr/local/opt/gmp/lib)
+foreach(t test_core_divpow10)
+    add_executable(${t} tests/${t}.c)
+    target_link_libraries(${t} PRIVATE core ${GMP_LIBRARY})
+    target_include_directories(${t} PRIVATE ${GMP_INCLUDE_DIR})
     target_compile_definitions(${t} PRIVATE VERIFY_ENABLED=1)
     add_test(NAME ${t} COMMAND ${t})
 endforeach()
