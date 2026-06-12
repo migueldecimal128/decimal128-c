@@ -7,6 +7,7 @@
 #include "D128.h"
 #include "D128ArithAddSub.h"
 #include "D128ArithCompare.h"
+#include "D128ArithDiv.h"
 #include "D128ArithMul.h"
 #include "RosettaCanonicalOp.h"
 #include "RosettaDialect.h"
@@ -154,6 +155,11 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
         D128 x = op(tc, ctx, 0);
         D128 y = op(tc, ctx, 1);
         return decBinary(tc, d128_multiply_ctx(x, y, ctx));
+    }
+    case OP_d128_divide_ctx: {
+        D128 x = op(tc, ctx, 0);
+        D128 y = op(tc, ctx, 1);
+        return decBinary(tc, d128_divide_ctx(x, y, ctx));
     }
 
     // Tri-state compare -> Comparison754 (ctx). Phase D compare.
