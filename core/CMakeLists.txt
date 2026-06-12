@@ -34,6 +34,14 @@ add_library(core
     src/D128NextUpDown.c
     src/IntegerParsePrint.c
     src/D128Print.c
+    src/D38.c
+    src/D38Finalize.c
+    src/D38Compare.c
+    src/D38Sqrt.c
+    src/D38RoundToIntegral.c
+    src/D38AddSub.c
+    src/D38Fma.c
+    src/D38Div.c
 )
 target_include_directories(core PUBLIC include)
 target_link_libraries(core PUBLIC primitive m) # m: sqrt() in U256Sqrt
@@ -42,7 +50,7 @@ target_compile_definitions(core PRIVATE VERIFY_ENABLED=1)
 
 # --- tests ---
 # Pure-logic tests -- no GMP oracle needed.
-foreach(t test_enums test_flags test_round test_d128 test_serde test_context_signal test_finalize test_parse test_compare test_divrem test_quantize)
+foreach(t test_enums test_flags test_round test_d128 test_serde test_context_signal test_finalize test_parse test_compare test_divrem test_quantize test_d38)
     add_executable(${t} tests/${t}.c)
     target_link_libraries(${t} PRIVATE core)
     target_compile_definitions(${t} PRIVATE VERIFY_ENABLED=1)

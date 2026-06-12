@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 #include "D128Constants.h" // ascii_*
+#include "D38.h"           // D38, d38_fromSignQExp (d38_parse)
 #include "Finalize.h"      // finalize_128_ctx
 #include "ParseStatus.h"   // PARSE_STATUS_*
 #include "Residue.h"       // residueFromDecimalDigit, residueMerge
@@ -298,4 +299,20 @@ D128 d128_parseOrNaN(const char *s) {
         return out;
     }
     return D128_QNAN0;
+}
+
+// MARK: - D38 parse (exact <= 38-digit coefficient form)
+
+D38 d38_parse(const char *s) {
+    Txt txt = {.p = s};
+    uint8_t ch = txt_nextChar(&txt);
+    bool sign = ch == ascii_minus;
+    if (ch == ascii_plus || ch == ascii_minus) {
+        ch = txt_nextChar(&txt);
+    }
+    FiniteParseResult r = parseFiniteValueText(sign, ch, &txt, 38);
+    if (r.status == PARSE_STATUS_SUCCESS && r.residue == RESIDUE_EXACT) {
+        return d38_fromSignQExp(r.sign, r.qExp, r.coeff);
+    }
+    impossible("D38 parse error");
 }
