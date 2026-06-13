@@ -7,9 +7,9 @@
 #include "U256Div.h"
 
 // Phase D: the Knuth Algorithm D divider (DivKnuth via U256Div) against a GMP
-// oracle. Exercises the n=2/3/4 divisor-limb paths over random 256-bit
-// dividends, checking q*y + r == x and 0 <= r < y -- the highest transcription
-// risk for division.
+// oracle. Exercises the 128-bit-divisor paths (n=2 and n=4 limbs) over random
+// 256-bit dividends, checking q*y + r == x and 0 <= r < y -- the highest
+// transcription risk for division.
 static int failures = 0;
 #define CHECK(cond, ...)                                          \
     do {                                                          \
@@ -56,7 +56,7 @@ int main(void) {
     mpz_t mx, my, mq, mr, mcheck, mqgot, mrgot;
     mpz_inits(mx, my, mq, mr, mcheck, mqgot, mrgot, NULL);
 
-    int n2 = 0, n3 = 0, n4 = 0;
+    int n2 = 0, n4 = 0;
     for (int it = 0; it < 120000; it++) {
         int64_t x[4];
         randLimbs(x, 1 + (int)(nextRand() % 4));
@@ -85,31 +85,14 @@ int main(void) {
             if (failures > 10) { break; }
         }
 
-        // --- u256DivRem256: 256-bit divisor (1..4 limbs); exercises n=3 too. ---
-        int64_t y2[4];
-        randLimbs(y2, 1 + (int)(nextRand() % 4));
-        if (y2[3] == 0 && y2[2] != 0) { n3++; }
-        U256 y2v = {.dw0 = y2[0], .dw1 = y2[1], .dw2 = y2[2], .dw3 = y2[3]};
-        Quot256Rem256 qr2 = u256DivRem256(xv, y2v);
-
-        mpz_set_un(my, y2, 4);
-        mpz_fdiv_qr(mq, mr, mx, my);
-        int64_t q2limbs[4] = {qr2.quotDw0, qr2.quotDw1, qr2.quotDw2, qr2.quotDw3};
-        int64_t r2limbs[4] = {qr2.remDw0, qr2.remDw1, qr2.remDw2, qr2.remDw3};
-        mpz_set_un(mqgot, q2limbs, 4);
-        mpz_set_un(mrgot, r2limbs, 4);
-        if (mpz_cmp(mqgot, mq) != 0 || mpz_cmp(mrgot, mr) != 0) {
-            CHECK(0, "u256DivRem256 mismatch at it=%d", it);
-            if (failures > 10) { break; }
-        }
     }
 
-    CHECK(n2 > 0 && n3 > 0 && n4 > 0, "exercised n=2/3/4 divisor paths (%d/%d/%d)", n2, n3, n4);
+    CHECK(n2 > 0 && n4 > 0, "exercised n=2/4 divisor paths (%d/%d)", n2, n4);
 
     mpz_clears(mx, my, mq, mr, mcheck, mqgot, mrgot, NULL);
 
     if (failures == 0) {
-        printf("core_knuth: all checks passed (n2=%d n3=%d n4=%d)\n", n2, n3, n4);
+        printf("core_knuth: all checks passed (n2=%d n4=%d)\n", n2, n4);
         return 0;
     }
     fprintf(stderr, "core_knuth: %d failure(s)\n", failures);

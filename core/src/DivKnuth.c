@@ -37,17 +37,6 @@ static void loadDividendIntoScratch(int64_t *s, U256 x) {
     // s[KNUTHD_UN + 8] stays 0 (high guard)
 }
 
-static void loadDivisorIntoScratch(int64_t *s, U256 y) {
-    s[KNUTHD_VN & KNUTHD_BCE] = lo32_64(y.dw0);
-    s[(KNUTHD_VN + 1) & KNUTHD_BCE] = hi32_64(y.dw0);
-    s[(KNUTHD_VN + 2) & KNUTHD_BCE] = lo32_64(y.dw1);
-    s[(KNUTHD_VN + 3) & KNUTHD_BCE] = hi32_64(y.dw1);
-    s[(KNUTHD_VN + 4) & KNUTHD_BCE] = lo32_64(y.dw2);
-    s[(KNUTHD_VN + 5) & KNUTHD_BCE] = hi32_64(y.dw2);
-    s[(KNUTHD_VN + 6) & KNUTHD_BCE] = lo32_64(y.dw3);
-    s[(KNUTHD_VN + 7) & KNUTHD_BCE] = hi32_64(y.dw3);
-}
-
 static U256 assembleU256FromScratch(const int64_t *s, int offset) {
     U256 r = {.dw0 = shl(s[(offset + 1) & KNUTHD_BCE], 32) | s[offset & KNUTHD_BCE],
               .dw1 = shl(s[(offset + 3) & KNUTHD_BCE], 32) | s[(offset + 2) & KNUTHD_BCE],
@@ -154,35 +143,6 @@ static void knuthCore(int64_t *s, int m, int n) {
 }
 
 // MARK: - Wrappers
-
-Quot256Rem256 div_256_256_q256r256_knuth(U256 x, U256 y) {
-    // Preconditions y > 1, x > y are the caller's (u256DivRem256).
-    int64_t s[32] = {0};
-
-    loadDividendIntoScratch(s, x);
-    int m = ((bitLen_int_256(x.dw0, x.dw1, x.dw2, x.dw3) - 1) >> 5) + 1;
-
-    loadDivisorIntoScratch(s, y);
-    int vnNonZeroIndex = (bitLen_int_256(y.dw0, y.dw1, y.dw2, y.dw3) - 1) >> 5;
-    int64_t vnNonZeroVal = s[(KNUTHD_VN + vnNonZeroIndex) & KNUTHD_BCE];
-    int n = vnNonZeroIndex + 1;
-    int shift = clz_int_64(vnNonZeroVal) - 32;
-
-    if (shift != 0) {
-        normalizeShiftLeft(s, KNUTHD_VN + n, shift);
-    }
-
-    knuthCore(s, m, n);
-
-    denormalizeRemainderShiftRight(s, n, shift);
-    U256 rem = assembleU256FromScratch(s, KNUTHD_UN);
-    U256 quot = assembleU256FromScratch(s, KNUTHD_Q);
-
-    Quot256Rem256 r = {.quotDw0 = quot.dw0, .quotDw1 = quot.dw1, .quotDw2 = quot.dw2,
-                       .quotDw3 = quot.dw3, .remDw0 = rem.dw0, .remDw1 = rem.dw1,
-                       .remDw2 = rem.dw2, .remDw3 = rem.dw3};
-    return r;
-}
 
 Quot256Rem64 div_256_64_q256r64_knuth(U256 x, int64_t y0) {
     verify("", ushr_64_64(y0, 32) != 0);

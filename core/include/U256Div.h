@@ -5,7 +5,6 @@
 #include "Quot128Rem128.h"
 #include "Quot128Residue.h"
 #include "Quot256Rem128.h"
-#include "Quot256Rem256.h"
 #include "U128.h"
 #include "U256.h"
 
@@ -17,9 +16,6 @@ Quot256Rem128 u256DivRem128(U256 x, U128 y);
 
 // As u256DivRem128, asserting the quotient fits in 128 bits.
 Quot128Rem128 u256DivRem_128(U256 x, U128 y);
-
-// x / y, x % y (256-bit quotient and remainder).
-Quot256Rem256 u256DivRem256(U256 x, U256 y);
 
 // x / y with the discarded remainder's residue (128-bit divisor; quotient fits
 // in 128 bits). The divider behind D128 divide.
