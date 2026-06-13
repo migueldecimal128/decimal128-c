@@ -5,7 +5,7 @@
 #include "D38Compare.h"         // cmpMagD38
 #include "D38Finalize.h"        // finalize38_128/256
 #include "MulPow10.h"           // mulPow10_128_128, mulPow10_256_128
-#include "PrimitiveTables.h"    // pow10Dw0/Dw1
+#include "PrimitiveTables.h"    // pow10_128_dw0/Dw1
 #include "Residue.h"            // residueFromDecadeWithDigitLen_128, residueSubtractionInverse
 #include "U128Arith.h"          // add/sub/cmp/isZero/subAbs/fromLoHi
 #include "U256AddSub.h"         // sub_256_256x256
@@ -16,7 +16,7 @@ static int imin(int a, int b) { return a < b ? a : b; }
 
 static D38 addAlignedLikeSign(D38 x, D38 y) {
     U128 sum = add_128_128x128(x.coeffLo64, x.coeffHi64, y.coeffLo64, y.coeffHi64);
-    if (cmp_int_128x128(sum.dw0, sum.dw1, pow10Dw0(38), pow10Dw1(38)) < 0) {
+    if (cmp_int_128x128(sum.dw0, sum.dw1, pow10_128_dw0(38), pow10_128_dw1(38)) < 0) {
         return d38_fromPacked(x.qExpSign, sum);
     }
     return finalize38_128(d38_signFlag(x), d38_qExp(x), sum, RESIDUE_EXACT);
@@ -94,7 +94,7 @@ static D38 subMagUnalignedFnzFnz(bool zSign, D38 m, D38 s) {
         U256 diff = sub_256_256x256(mU128.dw0, mU128.dw1, 0, 0,
                                     sScaled.dw0, sScaled.dw1, sScaled.dw2, sScaled.dw3);
         verify("", isZero_bool_128(diff.dw2, diff.dw3));
-        verify("", cmp_int_128x128(diff.dw0, diff.dw1, pow10Dw0(38), pow10Dw1(38)) < 0);
+        verify("", cmp_int_128x128(diff.dw0, diff.dw1, pow10_128_dw0(38), pow10_128_dw1(38)) < 0);
         U128 lo = {.dw0 = diff.dw0, .dw1 = diff.dw1};
         return d38_fromSignQExp(zSign, mQ, lo);
     }

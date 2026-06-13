@@ -6,7 +6,7 @@
 //
 // The POW10_NN whole-U128 constants live in primitive/PrimitiveTables (only the
 // verify-used POW10_34 / POW10_38 survive there; every other power is read
-// through the pow10Dw0/pow10Dw1 dword surface).
+// through the pow10_128_dw0/pow10_128_dw1 dword surface).
 //
 // These are #defines, not an enum, so the case-sensitive A/a distinction
 // survives (an `ASCII_A` / `ASCII_a` SCREAMING_SNAKE pair would be needlessly

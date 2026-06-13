@@ -61,7 +61,7 @@ D128 d128_infinity(bool sign) {
 
 D128 d128_nan(bool sign, bool signaling, U128 payload) {
     U128 payload110;
-    if (cmp_int_128x128(payload.dw0, payload.dw1, pow10Dw0(33), pow10Dw1(33)) >= 0) {
+    if (cmp_int_128x128(payload.dw0, payload.dw1, pow10_128_dw0(33), pow10_128_dw1(33)) >= 0) {
         payload110.dw0 = 0;
         payload110.dw1 = 0;
     } else {

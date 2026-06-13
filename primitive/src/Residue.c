@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "Residue.h"
 
-#include "PrimitiveTables.h" // pow10Dw0/Dw1, pow10_256Dw0..3
+#include "PrimitiveTables.h" // pow10_128_dw0/Dw1, pow10_256_dw0..3
 #include "Tier0.h"           // ushr_64_64, ucmp_int_64x64
 #include "U128Arith.h"       // shl_128_128, shr_128_128, cmp_int_128x128, isZero_bool_128
 #include "U256.h"            // cmp_int_256x256
@@ -22,7 +22,7 @@ Residue residueSubtractionInverse(Residue residue) {
 }
 
 Residue residueFromRemainderPow10_64(int64_t remainder, int pow10) {
-    return residueFromRemainderDivisor_64(remainder, pow10Dw0(pow10));
+    return residueFromRemainderDivisor_64(remainder, pow10_128_dw0(pow10));
 }
 
 Residue residueFromRemainderDivisor_64(int64_t remainder, int64_t divisor) {
@@ -40,7 +40,7 @@ Residue residueFromRemainderDivisor_64(int64_t remainder, int64_t divisor) {
 
 Residue residueFromRemainderPow10_128(int64_t remDw0, int64_t remDw1, int pow10) {
     verify("", pow10 >= 0 && pow10 <= 38);
-    return residueFromRemainderDivisor_128(remDw0, remDw1, pow10Dw0(pow10), pow10Dw1(pow10));
+    return residueFromRemainderDivisor_128(remDw0, remDw1, pow10_128_dw0(pow10), pow10_128_dw1(pow10));
 }
 
 Residue residueFromRemainderDivisor_128(int64_t remDw0, int64_t remDw1,
@@ -76,7 +76,7 @@ Residue residueFromDecadeWithDigitLen_128(int64_t dw0, int64_t dw1, int digitLen
     // Cannot merge with residueFromRemainderDivisor_128: digitLen could be 39
     // but 10^39 does not fit in 128 bits.
     if (digitLen >= 0 && digitLen <= 38) {
-        U128 halfPow10 = shr_128_128(pow10Dw0(digitLen), pow10Dw1(digitLen), 1);
+        U128 halfPow10 = shr_128_128(pow10_128_dw0(digitLen), pow10_128_dw1(digitLen), 1);
         int c = cmp_int_128x128(dw0, dw1, halfPow10.dw0, halfPow10.dw1);
         int ge = c >= 0 ? 1 : 0;
         int eq = c == 0 ? 1 : 0;
@@ -93,8 +93,8 @@ Residue residueFromDecadeWithDigitLen_256(U256 u256, int digitLen) {
     }
     if (digitLen >= 39 && digitLen <= 77) {
         int i = digitLen - 39;
-        U256 halfPow10 = shr1_256_256(pow10_256Dw0(i), pow10_256Dw1(i),
-                                      pow10_256Dw2(i), pow10_256Dw3(i));
+        U256 halfPow10 = shr1_256_256(pow10_256_dw0(i), pow10_256_dw1(i),
+                                      pow10_256_dw2(i), pow10_256_dw3(i));
         int c = cmp_int_256x256(u256.dw0, u256.dw1, u256.dw2, u256.dw3,
                                 halfPow10.dw0, halfPow10.dw1, halfPow10.dw2, halfPow10.dw3);
         int ge = c >= 0 ? 1 : 0;

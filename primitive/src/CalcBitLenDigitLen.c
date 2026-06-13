@@ -53,21 +53,21 @@ int digitLen_int_256_withBitLen(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_
         return digitLen_int_128_withBitLen(xDw0, xDw1, bitLen);
     }
 
-    // bitLen > 128: needs POW10_256 lookup. POW10_256[0] = 10^39 has bitLen 130.
+    // bitLen > 128: needs the U256 region lookup. 10^39 (quad index 0) has bitLen 130.
     int loDigitCount = (bitLen * 1233) >> 12;
     if (loDigitCount < 39) {
         loDigitCount = 39;
     }
-    int b = (loDigitCount - 39) << 2;
-    // Unsigned 256-bit compare x < POW10_256[loDigitCount] over the two halves.
+    int b = loDigitCount - 39; // 0-based quad index
+    // Unsigned 256-bit compare x < 10^loDigitCount over the two halves.
     unsigned __int128 xHi = u128_pack(xDw2, xDw3);
-    unsigned __int128 pHi = u128_pack(POW10_256[b | 2], POW10_256[b | 3]);
+    unsigned __int128 pHi = u128_pack(pow10_256_dw2(b), pow10_256_dw3(b));
     int less;
     if (xHi != pHi) {
         less = xHi < pHi;
     } else {
         unsigned __int128 xLo = u128_pack(xDw0, xDw1);
-        unsigned __int128 pLo = u128_pack(POW10_256[b], POW10_256[b | 1]);
+        unsigned __int128 pLo = u128_pack(pow10_256_dw0(b), pow10_256_dw1(b));
         less = xLo < pLo;
     }
     return less ? loDigitCount : loDigitCount + 1;
@@ -96,7 +96,7 @@ static inline int calcBitLenInt(int x) {
 static inline int calcDigitLen64(int bitLen, uint64_t x) {
     int loDigitCount = (bitLen * 1233) >> 12;
     int hiDigitCount = loDigitCount + 1;
-    if (x < (uint64_t)pow10Dw0(loDigitCount)) {
+    if (x < (uint64_t)pow10_128_dw0(loDigitCount)) {
         return loDigitCount;
     }
     return hiDigitCount;

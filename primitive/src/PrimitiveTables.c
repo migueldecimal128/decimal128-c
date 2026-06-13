@@ -1,17 +1,25 @@
 // SPDX-License-Identifier: MIT
 // auto-generated -- do not edit
 //
-// Shared read-only power-of-ten tables (PrimitiveLayer.md Section 4.5, D16):
-// flat int64_t limb arrays, lo first (D23). The lo/hi limbs of 10^p live at
-// POW10[(p<<1)] / POW10[(p<<1)|1]; a U256 entry's four limbs at
-// POW10_256[(p-39)<<2 ...]. Generated from BigInteger as literals so the table
-// is identical across the cores. Top-bit-set limbs use (int64_t)0x..ULL to
-// avoid clang's -Wconstant-conversion.
+// Shared read-only power-of-ten table (PrimitiveLayer.md Section 4.5, D16) as a
+// single flat int64_t limb array, lo first (D23). The store is laid out in two
+// stride regions, concatenated:
+//   * 10^0 .. 10^38 as U128 (lo, hi) pairs   -> offset (p << 1),               0..77
+//   * 10^39 .. 10^77 as U256 (dw0..dw3) quads -> offset 78 + ((p-39) << 2),    78..233
+// 22 longs of tail padding round the store up to 256 so a single `& 0xFF`
+// (POW10_BCE) on any limb index proves it in-bounds -- one mask eliminates the
+// bounds check for both regions and every limb (BCE). The merge dropped the old
+// POW10's 50 padding longs and the separate POW10_256 store. Generated from
+// BigInteger as literals so the table is identical across the cores. Top-bit-set
+// limbs use (int64_t)0x..ULL to avoid clang's -Wconstant-conversion.
 
 #include "PrimitiveTables.h"
 
-// 10^0 .. 10^38 as U128 (lo, hi) pairs; powers 39..63 are zero.
-const int64_t POW10[128] = {
+// One consolidated store. Region A: 10^0..10^38 as U128 (lo, hi) pairs.
+// Region B: 10^39..10^77 as U256 (dw0..dw3) quads. Tail: 22 longs of padding
+// to 256 for the `& 0xFF` BCE mask.
+const int64_t POW10[256] = {
+    // --- Region A: 10^0 .. 10^38 as U128 (lo, hi) pairs, offset (p << 1) ---
     (int64_t)0x0000000000000001ULL, (int64_t)0x0000000000000000ULL,  // 10^0
     (int64_t)0x000000000000000AULL, (int64_t)0x0000000000000000ULL,  // 10^1
     (int64_t)0x0000000000000064ULL, (int64_t)0x0000000000000000ULL,  // 10^2
@@ -51,35 +59,7 @@ const int64_t POW10[128] = {
     (int64_t)0xB34B9F1000000000ULL, (int64_t)0x00C097CE7BC90715ULL,  // 10^36
     (int64_t)0x00F436A000000000ULL, (int64_t)0x0785EE10D5DA46D9ULL,  // 10^37
     (int64_t)0x098A224000000000ULL, (int64_t)0x4B3B4CA85A86C47AULL,  // 10^38
-    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (unused)
-    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (unused)
-    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (unused)
-    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (unused)
-    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (unused)
-    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (unused)
-    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (unused)
-    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (unused)
-    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (unused)
-    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (unused)
-    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (unused)
-    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (unused)
-    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (unused)
-    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (unused)
-    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (unused)
-    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (unused)
-    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (unused)
-    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (unused)
-    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (unused)
-    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (unused)
-    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (unused)
-    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (unused)
-    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (unused)
-    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (unused)
-    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (unused)
-};
-
-// 10^39 .. 10^77 as U256 (dw0..dw3) quads.
-const int64_t POW10_256[156] = {
+    // --- Region B: 10^39 .. 10^77 as U256 (dw0..dw3) quads, offset 78 + ((p-39) << 2) ---
     (int64_t)0x5F65568000000000ULL, (int64_t)0xF050FE938943ACC4ULL, (int64_t)0x0000000000000002ULL, (int64_t)0x0000000000000000ULL,  // 10^39
     (int64_t)0xB9F5610000000000ULL, (int64_t)0x6329F1C35CA4BFABULL, (int64_t)0x000000000000001DULL, (int64_t)0x0000000000000000ULL,  // 10^40
     (int64_t)0x4395CA0000000000ULL, (int64_t)0xDFA371A19E6F7CB5ULL, (int64_t)0x0000000000000125ULL, (int64_t)0x0000000000000000ULL,  // 10^41
@@ -119,6 +99,13 @@ const int64_t POW10_256[156] = {
     (int64_t)0x0000000000000000ULL, (int64_t)0x8BF22A31BE8EE800ULL, (int64_t)0xB3F07877973D50F2ULL, (int64_t)0x0235FADD81C2822BULL,  // 10^75
     (int64_t)0x0000000000000000ULL, (int64_t)0x7775A5F171951000ULL, (int64_t)0x0764B4ABE8652979ULL, (int64_t)0x161BCCA7119915B5ULL,  // 10^76
     (int64_t)0x0000000000000000ULL, (int64_t)0xAA987B6E6FD2A000ULL, (int64_t)0x49EF0EB713F39EBEULL, (int64_t)0xDD15FE86AFFAD912ULL,  // 10^77
+    // --- Tail: 22 longs of padding to 256 (for the `& 0xFF` BCE mask) ---
+    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (padding)
+    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (padding)
+    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (padding)
+    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (padding)
+    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (padding)
+    (int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL,  // (padding)
 };
 
 // 5^0 .. 5^13 (DivPow10Barrett D20).

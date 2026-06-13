@@ -5,7 +5,7 @@
 
 #include "DivPow10.h"        // div_128_pow10_q128res
 #include "Finalize.h"        // finalize_128_ctx
-#include "PrimitiveTables.h" // pow10Dw0, fromLoHi, cmp_int_128x128
+#include "PrimitiveTables.h" // pow10_128_dw0, fromLoHi, cmp_int_128x128
 #include "Residue.h"         // residueFromDecadeWithDigitLen_128
 #include "U128Arith.h"
 #include "Verify.h"
@@ -134,7 +134,7 @@ int64_t d128ConvertToInt64(D128 x, Round rounding, bool suppressInexact, Context
         } else if (qExp > 0) {
             int digitLen = d128_digitLen(x);
             if (digitLen + qExp <= 19) {
-                int64_t scaled = dw0 * pow10Dw0(qExp);
+                int64_t scaled = dw0 * pow10_128_dw0(qExp);
                 if (scaled >= 0) {
                     return (scaled ^ signMask) - signMask;
                 }

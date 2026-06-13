@@ -6,7 +6,7 @@
 #include "CalcBitLenDigitLen.h" // digitLen_int_128
 #include "DivPow10.h"           // div_128_pow10_q128res
 #include "MulPow10.h"           // mulPow10_128_128
-#include "PrimitiveTables.h"    // pow10Dw0/Dw1, isLt_pow10_34_bool_128, fromLoHi_128_64x64
+#include "PrimitiveTables.h"    // pow10_128_dw0/Dw1, isLt_pow10_34_bool_128, fromLoHi_128_64x64
 #include "U128Arith.h"          // add/sub/cmp/isZero
 #include "Verify.h"
 
@@ -193,9 +193,9 @@ static D128 finalizeSubnormal_ctx(bool sign, U128 coeffIn, Residue residue, Roun
         // Apply rounding. The inbound coefficient may have had > 34 digits, so
         // even after scaling down the round-up can overflow the decade.
         coeffT = add_128_128x128(coeffT.dw0, coeffT.dw1, 1, 0);
-        verify("", cmp_int_128x128(coeffT.dw0, coeffT.dw1, pow10Dw0(34), pow10Dw1(34)) <= 0);
-        if (cmp_int_128x128(coeffT.dw0, coeffT.dw1, pow10Dw0(34), pow10Dw1(34)) == 0) {
-            coeffT = fromLoHi_128_64x64(pow10Dw0(33), pow10Dw1(33));
+        verify("", cmp_int_128x128(coeffT.dw0, coeffT.dw1, pow10_128_dw0(34), pow10_128_dw1(34)) <= 0);
+        if (cmp_int_128x128(coeffT.dw0, coeffT.dw1, pow10_128_dw0(34), pow10_128_dw1(34)) == 0) {
+            coeffT = fromLoHi_128_64x64(pow10_128_dw0(33), pow10_128_dw1(33));
             qExpT += 1;
         }
     }
@@ -218,8 +218,8 @@ static D128 roundAndPack_128_ctx(bool sign, int qExpIn, U128 coeffIn, Residue to
     if (applyRounding && needsRoundUp(rounding, sign, isOdd, totalResidue)) {
         coeff = add_128_128x128(coeff.dw0, coeff.dw1, 1, 0);
         // Step 6.2: rollover.
-        if (cmp_int_128x128(coeff.dw0, coeff.dw1, pow10Dw0(34), pow10Dw1(34)) == 0) {
-            coeff = fromLoHi_128_64x64(pow10Dw0(33), pow10Dw1(33));
+        if (cmp_int_128x128(coeff.dw0, coeff.dw1, pow10_128_dw0(34), pow10_128_dw1(34)) == 0) {
+            coeff = fromLoHi_128_64x64(pow10_128_dw0(33), pow10_128_dw1(33));
             qExp += 1;
         }
     }
@@ -269,7 +269,7 @@ static D128 finalizeZero_quiet(bool sign, int qExp, Residue residue) {
 }
 
 D128 maxFiniteMagnitude(bool sign) {
-    U128 coeff = sub_128_128x128(pow10Dw0(34), pow10Dw1(34), 1, 0);
+    U128 coeff = sub_128_128x128(pow10_128_dw0(34), pow10_128_dw1(34), 1, 0);
     return decimalFNZ(sign, 6111, coeff);
 }
 

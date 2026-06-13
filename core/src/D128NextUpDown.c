@@ -5,7 +5,7 @@
 
 #include "Finalize.h"        // max/minFiniteMagnitude
 #include "MulPow10.h"           // mulPow10_128_128
-#include "PrimitiveTables.h"    // pow10Dw0/Dw1, fromLoHi, cmp_int_128x128
+#include "PrimitiveTables.h"    // pow10_128_dw0/Dw1, fromLoHi, cmp_int_128x128
 #include "U128Arith.h"          // add/sub/isZero
 #include "Verify.h"
 
@@ -28,8 +28,8 @@ static D128 nextFnzAwayFromZero(D128 x) {
     coeff = add_128_128x128(coeff.dw0, coeff.dw1, 1, 0);
 
     // Carry across the decade boundary: 10^34 -> 10^33 with qExp+1.
-    if (cmp_int_128x128(coeff.dw0, coeff.dw1, pow10Dw0(34), pow10Dw1(34)) == 0) {
-        coeff = fromLoHi_128_64x64(pow10Dw0(33), pow10Dw1(33));
+    if (cmp_int_128x128(coeff.dw0, coeff.dw1, pow10_128_dw0(34), pow10_128_dw1(34)) == 0) {
+        coeff = fromLoHi_128_64x64(pow10_128_dw0(33), pow10_128_dw1(33));
         qExp += 1;
         if (qExp > 6111) {
             return d128_infinity(signX);
@@ -53,8 +53,8 @@ static D128 nextFnzTowardZero(D128 x) {
 
     // If the coefficient is exactly 10^33 with exponent room below, drop a
     // decade to the full 34-digit form before decrementing.
-    if (cmp_int_128x128(coeff.dw0, coeff.dw1, pow10Dw0(33), pow10Dw1(33)) == 0 && qExp > -6176) {
-        coeff = fromLoHi_128_64x64(pow10Dw0(34), pow10Dw1(34));
+    if (cmp_int_128x128(coeff.dw0, coeff.dw1, pow10_128_dw0(33), pow10_128_dw1(33)) == 0 && qExp > -6176) {
+        coeff = fromLoHi_128_64x64(pow10_128_dw0(34), pow10_128_dw1(34));
         qExp -= 1;
     }
     coeff = sub_128_128x128(coeff.dw0, coeff.dw1, 1, 0);
