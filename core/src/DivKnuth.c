@@ -26,33 +26,33 @@
 static int64_t shl(int64_t v, int n) { return (int64_t)((uint64_t)v << n); }
 
 static void loadDividendIntoScratch(int64_t *s, U256 x) {
-    s[KNUTHD_UN] = lo32_64(x.dw0);
-    s[KNUTHD_UN + 1] = hi32_64(x.dw0);
-    s[KNUTHD_UN + 2] = lo32_64(x.dw1);
-    s[KNUTHD_UN + 3] = hi32_64(x.dw1);
-    s[KNUTHD_UN + 4] = lo32_64(x.dw2);
-    s[KNUTHD_UN + 5] = hi32_64(x.dw2);
-    s[KNUTHD_UN + 6] = lo32_64(x.dw3);
-    s[KNUTHD_UN + 7] = hi32_64(x.dw3);
+    s[KNUTHD_UN & KNUTHD_BCE] = lo32_64(x.dw0);
+    s[(KNUTHD_UN + 1) & KNUTHD_BCE] = hi32_64(x.dw0);
+    s[(KNUTHD_UN + 2) & KNUTHD_BCE] = lo32_64(x.dw1);
+    s[(KNUTHD_UN + 3) & KNUTHD_BCE] = hi32_64(x.dw1);
+    s[(KNUTHD_UN + 4) & KNUTHD_BCE] = lo32_64(x.dw2);
+    s[(KNUTHD_UN + 5) & KNUTHD_BCE] = hi32_64(x.dw2);
+    s[(KNUTHD_UN + 6) & KNUTHD_BCE] = lo32_64(x.dw3);
+    s[(KNUTHD_UN + 7) & KNUTHD_BCE] = hi32_64(x.dw3);
     // s[KNUTHD_UN + 8] stays 0 (high guard)
 }
 
 static void loadDivisorIntoScratch(int64_t *s, U256 y) {
-    s[KNUTHD_VN] = lo32_64(y.dw0);
-    s[KNUTHD_VN + 1] = hi32_64(y.dw0);
-    s[KNUTHD_VN + 2] = lo32_64(y.dw1);
-    s[KNUTHD_VN + 3] = hi32_64(y.dw1);
-    s[KNUTHD_VN + 4] = lo32_64(y.dw2);
-    s[KNUTHD_VN + 5] = hi32_64(y.dw2);
-    s[KNUTHD_VN + 6] = lo32_64(y.dw3);
-    s[KNUTHD_VN + 7] = hi32_64(y.dw3);
+    s[KNUTHD_VN & KNUTHD_BCE] = lo32_64(y.dw0);
+    s[(KNUTHD_VN + 1) & KNUTHD_BCE] = hi32_64(y.dw0);
+    s[(KNUTHD_VN + 2) & KNUTHD_BCE] = lo32_64(y.dw1);
+    s[(KNUTHD_VN + 3) & KNUTHD_BCE] = hi32_64(y.dw1);
+    s[(KNUTHD_VN + 4) & KNUTHD_BCE] = lo32_64(y.dw2);
+    s[(KNUTHD_VN + 5) & KNUTHD_BCE] = hi32_64(y.dw2);
+    s[(KNUTHD_VN + 6) & KNUTHD_BCE] = lo32_64(y.dw3);
+    s[(KNUTHD_VN + 7) & KNUTHD_BCE] = hi32_64(y.dw3);
 }
 
 static U256 assembleU256FromScratch(const int64_t *s, int offset) {
-    U256 r = {.dw0 = shl(s[offset + 1], 32) | s[offset],
-              .dw1 = shl(s[offset + 3], 32) | s[offset + 2],
-              .dw2 = shl(s[offset + 5], 32) | s[offset + 4],
-              .dw3 = shl(s[offset + 7], 32) | s[offset + 6]};
+    U256 r = {.dw0 = shl(s[(offset + 1) & KNUTHD_BCE], 32) | s[offset & KNUTHD_BCE],
+              .dw1 = shl(s[(offset + 3) & KNUTHD_BCE], 32) | s[(offset + 2) & KNUTHD_BCE],
+              .dw2 = shl(s[(offset + 5) & KNUTHD_BCE], 32) | s[(offset + 4) & KNUTHD_BCE],
+              .dw3 = shl(s[(offset + 7) & KNUTHD_BCE], 32) | s[(offset + 6) & KNUTHD_BCE]};
     return r;
 }
 
@@ -62,7 +62,7 @@ static void normalizeShiftLeft(int64_t *s, int length, int bitCount) {
     int right = 32 - bitCount;
     int i = length - 1;
     while (i >= 1) {
-        s[i] = (shl(s[i], bitCount) | (s[i - 1] >> right)) & LOW32;
+        s[i & KNUTHD_BCE] = (shl(s[i & KNUTHD_BCE], bitCount) | (s[(i - 1) & KNUTHD_BCE] >> right)) & LOW32;
         i -= 1;
     }
 }
@@ -74,7 +74,7 @@ static void denormalizeRemainderShiftRight(int64_t *s, int length, int bitCount)
     int i = 0;
     while (i < length) {
         int idx = KNUTHD_UN + i;
-        s[idx] = (shl(s[idx + 1], left) | (s[idx] >> bitCount)) & LOW32;
+        s[idx & KNUTHD_BCE] = (shl(s[(idx + 1) & KNUTHD_BCE], left) | (s[idx & KNUTHD_BCE] >> bitCount)) & LOW32;
         i += 1;
     }
 }
@@ -88,8 +88,8 @@ static void knuthCore(int64_t *s, int m, int n) {
     verify("", n >= 2 && n <= 8);
     verify("", m >= n);
 
-    int64_t vn_1 = s[KNUTHD_VN + n - 1];
-    int64_t vn_2 = s[KNUTHD_VN + n - 2];
+    int64_t vn_1 = s[(KNUTHD_VN + n - 1) & KNUTHD_BCE];
+    int64_t vn_2 = s[(KNUTHD_VN + n - 2) & KNUTHD_BCE];
 
     int j = m - n;
     while (j >= 0) {
@@ -164,7 +164,7 @@ Quot256Rem256 div_256_256_q256r256_knuth(U256 x, U256 y) {
 
     loadDivisorIntoScratch(s, y);
     int vnNonZeroIndex = (bitLen_int_256(y.dw0, y.dw1, y.dw2, y.dw3) - 1) >> 5;
-    int64_t vnNonZeroVal = s[KNUTHD_VN + vnNonZeroIndex];
+    int64_t vnNonZeroVal = s[(KNUTHD_VN + vnNonZeroIndex) & KNUTHD_BCE];
     int n = vnNonZeroIndex + 1;
     int shift = clz_int_64(vnNonZeroVal) - 32;
 
@@ -194,8 +194,8 @@ Quot256Rem64 div_256_64_q256r64_knuth(U256 x, int64_t y0) {
     int m = ((bitLen_int_256(x.dw0, x.dw1, x.dw2, x.dw3) - 1) >> 5) + 1;
 
     int shift = clz_int_64(y0); // y0 top 32 bits nonzero -> shift in 0..31
-    s[KNUTHD_VN] = lo32_64(y0);
-    s[KNUTHD_VN + 1] = hi32_64(y0);
+    s[KNUTHD_VN & KNUTHD_BCE] = lo32_64(y0);
+    s[(KNUTHD_VN + 1) & KNUTHD_BCE] = hi32_64(y0);
 
     if (shift != 0) {
         normalizeShiftLeft(s, KNUTHD_VN + 2, shift);
@@ -203,7 +203,7 @@ Quot256Rem64 div_256_64_q256r64_knuth(U256 x, int64_t y0) {
 
     knuthCore(s, m, 2);
 
-    int64_t remNormalized = shl(s[KNUTHD_UN + 1], 32) | s[KNUTHD_UN];
+    int64_t remNormalized = shl(s[(KNUTHD_UN + 1) & KNUTHD_BCE], 32) | s[KNUTHD_UN & KNUTHD_BCE];
     int64_t remainder = ushr_64_64(remNormalized, shift);
 
     U256 quotient = assembleU256FromScratch(s, KNUTHD_Q);
@@ -221,14 +221,14 @@ Quot256Rem128 div_256_128_q256r128_knuth(U256 x, U128 y0) {
     loadDividendIntoScratch(s, x);
     int m = ((bitLen_int_256(x.dw0, x.dw1, x.dw2, x.dw3) - 1) >> 5) + 1;
 
-    s[KNUTHD_VN] = lo32_64(y0.dw0);
-    s[KNUTHD_VN + 1] = hi32_64(y0.dw0);
-    s[KNUTHD_VN + 2] = lo32_64(y0.dw1);
-    s[KNUTHD_VN + 3] = hi32_64(y0.dw1);
+    s[KNUTHD_VN & KNUTHD_BCE] = lo32_64(y0.dw0);
+    s[(KNUTHD_VN + 1) & KNUTHD_BCE] = hi32_64(y0.dw0);
+    s[(KNUTHD_VN + 2) & KNUTHD_BCE] = lo32_64(y0.dw1);
+    s[(KNUTHD_VN + 3) & KNUTHD_BCE] = hi32_64(y0.dw1);
 
     // n = 3 if y0 < 2^96, else 4.
     int n = (ushr_64_64(y0.dw1, 32) == 0) ? 3 : 4;
-    int shift = clz_int_64(s[KNUTHD_VN + n - 1]) - 32;
+    int shift = clz_int_64(s[(KNUTHD_VN + n - 1) & KNUTHD_BCE]) - 32;
 
     if (shift != 0) {
         normalizeShiftLeft(s, KNUTHD_VN + n, shift);
@@ -237,8 +237,8 @@ Quot256Rem128 div_256_128_q256r128_knuth(U256 x, U128 y0) {
     knuthCore(s, m, n);
 
     denormalizeRemainderShiftRight(s, n, shift);
-    int64_t r0 = shl(s[KNUTHD_UN + 1], 32) | s[KNUTHD_UN];
-    int64_t r1 = shl(s[KNUTHD_UN + 3], 32) | s[KNUTHD_UN + 2];
+    int64_t r0 = shl(s[(KNUTHD_UN + 1) & KNUTHD_BCE], 32) | s[KNUTHD_UN & KNUTHD_BCE];
+    int64_t r1 = shl(s[(KNUTHD_UN + 3) & KNUTHD_BCE], 32) | s[(KNUTHD_UN + 2) & KNUTHD_BCE];
     U128 remainder = fromLoHi_128_64x64(r0, r1);
 
     U256 quotient = assembleU256FromScratch(s, KNUTHD_Q);
