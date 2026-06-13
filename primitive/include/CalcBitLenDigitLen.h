@@ -20,6 +20,6 @@ int digitLen_int_256_withBitLen(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_
 // Decimal digit length of a small non-negative scalar (qExp etc.). Same
 // (bitLen*1233)>>12 estimate + one POW10 compare as the 128-bit form; D6
 // platform-local decomposition. Used by D128Print.
-int calcDigitLenInt(int x);
+int digitLen_int_32(int x);
 
 #endif
