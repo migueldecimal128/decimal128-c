@@ -10,10 +10,10 @@
 #include "U128Arith.h"
 #include "Verify.h"
 
-// Wrapping arithmetic matching Swift's &-/&+/&*/&<< (no signed-overflow UB).
-static int64_t wsub(int64_t a, int64_t b) { return (int64_t)((uint64_t)a - (uint64_t)b); }
-static int64_t wmul(int64_t a, int64_t b) { return (int64_t)((uint64_t)a * (uint64_t)b); }
-static int64_t wshl(int64_t a, int n) { return (int64_t)((uint64_t)a << n); }
+// Signed dword arithmetic here is intended to wrap; -fwrapv (top-level
+// CMakeLists) makes signed +/-/* overflow defined two's-complement wrapping,
+// matching Swift's &+/&-/&*. The lone left shift (signMask << 1) is spelled
+// unsigned: shifting a negative value is UB independent of -fwrapv.
 
 // MARK: - roundToIntegral core
 
@@ -124,7 +124,7 @@ int64_t d128ConvertToInt64(D128 x, Round rounding, bool suppressInexact, Context
             if (cmp_int_128x128(coeff.dw0, coeff.dw1, 0, 1) < 0) { // coeff < 2^64
                 int64_t w0 = coeff.dw0;
                 if (w0 >= 0) {
-                    return wsub(w0 ^ signMask, signMask);
+                    return (w0 ^ signMask) - signMask;
                 }
                 if (w0 == INT64_MIN && sign) {
                     return INT64_MIN;
@@ -134,9 +134,9 @@ int64_t d128ConvertToInt64(D128 x, Round rounding, bool suppressInexact, Context
         } else if (qExp > 0) {
             int digitLen = d128_digitLen(x);
             if (digitLen + qExp <= 19) {
-                int64_t scaled = wmul(dw0, pow10Dw0(qExp));
+                int64_t scaled = dw0 * pow10Dw0(qExp);
                 if (scaled >= 0) {
-                    return wsub(scaled ^ signMask, signMask);
+                    return (scaled ^ signMask) - signMask;
                 }
             }
             // falls through to signalInvalid
@@ -159,7 +159,7 @@ int64_t d128ConvertToInt64(D128 x, Round rounding, bool suppressInexact, Context
                 if (!roundUp) {
                     ret = 0;
                 } else {
-                    ret = wshl(signMask, 1) | 1; // 0->1, -1->-1
+                    ret = (int64_t)((uint64_t)signMask << 1) | 1; // 0->1, -1->-1
                 }
                 if (!suppressInexact && ctxnull != NULL) {
                     (void)ctxSignalInexact(ctxnull, x);
@@ -175,10 +175,10 @@ int64_t d128ConvertToInt64(D128 x, Round rounding, bool suppressInexact, Context
                 int64_t r0Initial = qr.quotDw0;
                 bool isOdd = (r0Initial & 1) != 0;
                 bool roundUp = needsRoundUp(rounding, sign, isOdd, residue);
-                int64_t r0 = roundUp ? (int64_t)((uint64_t)r0Initial + 1) : r0Initial;
+                int64_t r0 = roundUp ? r0Initial + 1 : r0Initial;
 
                 if (r0 >= 0 || (r0 == INT64_MIN && sign)) {
-                    int64_t ret = wsub(r0 ^ signMask, signMask);
+                    int64_t ret = (r0 ^ signMask) - signMask;
                     if (!suppressInexact && residue != RESIDUE_EXACT && ctxnull != NULL) {
                         (void)ctxSignalInexact(ctxnull, x);
                     }

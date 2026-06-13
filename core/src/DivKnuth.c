@@ -19,8 +19,11 @@
 
 // Non-trapping left shift matching Swift's `<<` (a 32-bit limb << 32 exceeds
 // 2^63; a signed shift would be UB). Values are used by bit pattern.
+// Logical left shift for 32-bit-limb assembly: shifting bits past the signed
+// range is UB in C (and not covered by -fwrapv), so this stays unsigned. It is
+// the C realization of Swift's non-trapping `<<`. Wrapping +/-/* use plain
+// signed operators (defined by -fwrapv; see top-level CMakeLists).
 static int64_t shl(int64_t v, int n) { return (int64_t)((uint64_t)v << n); }
-static int64_t umul(int64_t a, int64_t b) { return (int64_t)((uint64_t)a * (uint64_t)b); }
 
 static void loadDividendIntoScratch(int64_t *s, U256 x) {
     s[KNUTHD_UN] = lo32_64(x.dw0);
@@ -97,11 +100,11 @@ static void knuthCore(int64_t *s, int m, int n) {
         int64_t lo = s[(UN_j_n - 1) & KNUTHD_BCE];
         int64_t num = shl(hi, 32) | lo;
         int64_t qhat = udiv_64_64x64(num, vn_1);
-        int64_t rhat = (int64_t)((uint64_t)num - (uint64_t)umul(qhat, vn_1));
+        int64_t rhat = num - qhat * vn_1;
 
         // Two-digit correction.
         while (1) {
-            int64_t lhs = umul(qhat, vn_2);
+            int64_t lhs = qhat * vn_2;
             int64_t rhs = shl(rhat, 32) | s[(UN_j_n - 2) & KNUTHD_BCE];
             if ((ushr_64_64(qhat, 32) == 0) && (ucmp_int_64x64(lhs, rhs) <= 0)) {
                 break;
@@ -119,7 +122,7 @@ static void knuthCore(int64_t *s, int m, int n) {
         int i = 0;
         while (i < n) {
             int UN_j_i = (KNUTHD_UN + j + i) & KNUTHD_BCE;
-            int64_t prod = umul(qhat, s[(KNUTHD_VN + i) & KNUTHD_BCE]);
+            int64_t prod = qhat * s[(KNUTHD_VN + i) & KNUTHD_BCE];
             int64_t prodHi = ushr_64_64(prod, 32);
             int64_t prodLo = prod & LOW32;
             int64_t t = s[UN_j_i] - prodLo - carry;
