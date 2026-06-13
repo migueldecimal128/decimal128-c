@@ -3,7 +3,7 @@
 
 #include "BarrettStep.h"
 #include "Quot64Rem64.h"
-#include "PrimitiveTables.h" // POW5_64, BARRETT_POW5_MU
+#include "PrimitiveTables.h" // pow5_64, BARRETT_POW5_MU
 #include "Tier0.h"  // lo32_64, hi32_64
 #include "U128Arith.h"   // shr_128_128
 #include "Verify.h"
@@ -41,7 +41,7 @@ Quot128Rem64 divPow10_q128r64_128_barrett(int64_t xDw0, int64_t xDw1, int pow10)
     uint64_t loBits = dw0 & (((uint64_t)1 << pow10) - 1);
     U128 xShifted = shr_128_128(xDw0, xDw1, pow10);
 
-    int64_t denom = POW5_64[pow10];
+    int64_t denom = pow5_64(pow10);
     int64_t mu = BARRETT_POW5_MU[pow10];
     Quot128Rem64 qr = barrett_128_32_mu_q128r64(xShifted.dw0, xShifted.dw1, denom, mu);
 

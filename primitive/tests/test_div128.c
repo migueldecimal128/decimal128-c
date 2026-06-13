@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "test_util.h"
 #include "BarrettStep.h"
-#include "PrimitiveTables.h" // POW5_64, BARRETT_POW5_MU
+#include "PrimitiveTables.h" // pow5_64, BARRETT_POW5_MU
 #include "U128DivRem.h"
 
 static int failures = 0;
@@ -56,7 +56,7 @@ int main(void) {
         uint64_t dws[] = {0, 1, 4, 5, 9, 1000000000000000000ULL, 0xFFFFFFFFFFFFFFFFULL,
                           0x8000000000000000ULL, 0x0123456789ABCDEFULL};
         for (int p = 1; p <= 13; p++) {
-            int64_t denom = POW5_64[p];
+            int64_t denom = pow5_64(p);
             int64_t mu = BARRETT_POW5_MU[p];
             for (int d = 0; d < (int)(sizeof(dws) / sizeof(dws[0])); d++) {
                 uint64_t dw = dws[d];

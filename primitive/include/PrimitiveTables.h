@@ -26,6 +26,10 @@
 // Offset (in longs) where the 4-limb (U256) region begins: 39 two-limb pairs.
 #define POW10_QUAD_BASE 78
 
+// Offset (in longs) of the POW5_64 region (5^0..5^13) folded into the POW10
+// tail: Region B ends at 233, so POW5 occupies 234..247.
+#define POW5_64_BASE 234
+
 // Low 54 bits set -- the 54-bit chunk mask used by the Barrett pow5 kernels
 // (Swift Primitive MASK54L). Carried as int64_t (the chunk kernels mask dwords).
 #define MASK54L INT64_C(0x003FFFFFFFFFFFFF)
@@ -63,8 +67,12 @@ static inline bool isGe_pow10_34_bool_128(int64_t dw0, int64_t dw1) {
     return cmp_int_128x128(dw0, dw1, pow10_128_dw0(34), pow10_128_dw1(34)) >= 0;
 }
 
-// 5^0..5^13 and the Barrett reciprocals mu[i] = floor(2^64 / 5^i) (D20).
-extern const int64_t POW5_64[14];
+// POW5_64 region -- 5^p (p <= 13) as a single int64_t limb at flat offset
+// POW5_64_BASE + p, folded into the POW10 tail so the read shares the `& 0xFF`
+// BCE mask. Returns int64_t (5^13 < 2^31, so the sign bit is always clear).
+static inline int64_t pow5_64(int p) { verify("", p <= 13); return POW10[(POW5_64_BASE + p) & POW10_BCE]; }
+
+// Barrett reciprocals mu[i] = floor(2^64 / 5^i) (D20).
 extern const int64_t BARRETT_POW5_MU[14];
 
 // The range-reciprocal (rrmp10) tables live in Rrmp10Tables.h (matching the

@@ -25,8 +25,16 @@ int main(void) {
         CHECK(mpz_cmp(E, G) == 0, "POW10 quad[%d]", p);
     }
 
-    // Tail: offsets 234..255 are 22 longs of zero padding.
-    for (int i = 234; i <= 255; i++) {
+    // Tail: POW5_64 (5^0..5^13) folded in at offsets 234..247
+    // (POW5_64_BASE..+13), read via pow5_64().
+    for (int p = 0; p <= 13; p++) {
+        mpz_ui_pow_ui(E, 5, (unsigned long)p);
+        mpz_set_si(G, (long)pow5_64(p));
+        CHECK(mpz_cmp(E, G) == 0, "POW5_64[%d]", p);
+    }
+
+    // Remaining tail: offsets 248..255 are 8 longs of zero padding.
+    for (int i = 248; i <= 255; i++) {
         CHECK(POW10[i] == 0, "POW10 tail %d nonzero", i);
     }
 

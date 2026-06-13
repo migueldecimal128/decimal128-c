@@ -4,7 +4,7 @@
 #include "BarrettStep.h"     // divRem_q64r64_64x64x64_mu_barrettStep, Quot64Rem64
 #include "CalcBitLenDigitLen.h" // bitLen_int_256
 #include "DivPow10Barrett.h" // divPow10_q128r64_128_barrett, barrett_128_32_mu_q128r64, BARRETT_POW10_MAX
-#include "PrimitiveTables.h" // POW5_64, BARRETT_POW5_MU, MASK54L, fromLoHi
+#include "PrimitiveTables.h" // pow5_64, BARRETT_POW5_MU, MASK54L, fromLoHi
 #include "Residue.h"         // residueFromRemainderPow10_64, residueMerge
 #include "Tier0.h"           // ushr_64_64, lo32_64, hi32_64
 #include "U256.h"
@@ -187,7 +187,7 @@ static Quot256Rem64 barrett_64_64_mu_q256r64(int64_t dw0, int64_t denom, int64_t
 // Computes x / 5^pow5 by Barrett reduction, specialized by pow5 and bit length.
 static Quot256Rem64 barrett_256_pow5_q256r64(U256 x, int pow5) {
     verify("", (pow5 >= 1) && (pow5 <= BARRETT_POW10_MAX));
-    int64_t denom = POW5_64[pow5];
+    int64_t denom = pow5_64(pow5);
     int64_t mu = BARRETT_POW5_MU[pow5];
     int xBitLen = bitLen_int_256(x.dw0, x.dw1, x.dw2, x.dw3);
 
