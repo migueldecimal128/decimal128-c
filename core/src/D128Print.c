@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "D128Print.h"
 
-#include "CalcBitLenDigitLen.h" // digitLen_int_128, calcDigitLenInt
+#include "CalcBitLenDigitLen.h" // digitLen_int_128, digitLen_int_32
 #include "D128Constants.h"      // ascii_*
 #include "IntegerParsePrint.h"  // u128ToASCII, u64ToASCII, uIntToASCII, renderTailDigitsBeforeIndex, ASCII_BCE
 #include "U128Arith.h"          // isZero_bool_128, cmp_int_128x128
@@ -109,7 +109,7 @@ static int toExponentialString(bool sign, int qExp, int eExp, U128 u128, int dig
     int expELen = 1;
     int expSignLen = 1;
     uint8_t expSignByte = (eExp < 0) ? ascii_minus : ascii_plus;
-    int expDigitLen = imax(calcDigitLenInt(eExpAbs), 1);
+    int expDigitLen = imax(digitLen_int_32(eExpAbs), 1);
     int totalLen = signLen + decimalPointLen + printedDigitLen + expELen + expSignLen + expDigitLen;
     verify("", ascii[0] == ascii_minus);
     u128ToASCII(printedDigitLen, u128, ascii, signLen + decimalPointLen);
@@ -141,7 +141,7 @@ static int toEngineeringString(bool sign, int qExp, int eExp, U128 u128, int dig
     int adjustedExpAbs = (adjustedExp ^ adjustedExpMask) - adjustedExpMask;
     uint8_t expSign = (adjustedExp < 0) ? ascii_minus : ascii_plus;
     int expSignLen = 1;
-    int expDigitLen = imax(calcDigitLenInt(adjustedExpAbs), 1);
+    int expDigitLen = imax(digitLen_int_32(adjustedExpAbs), 1);
     int i;
     if (isZero) {
         ascii[(signLen + 0) & ASCII_BCE] = ascii_0;
@@ -190,7 +190,7 @@ static int toCoefficientQExpString(bool sign, int qExp, U128 u128, int digitLen,
     int expELen = 1;
     int expSignLen = 1;
     uint8_t expSignByte = qExp < 0 ? ascii_minus : ascii_plus;
-    int expDigitLen = imax(calcDigitLenInt(qExpAbs), 1);
+    int expDigitLen = imax(digitLen_int_32(qExpAbs), 1);
     int totalLen = signLen + printedDigitLen + expELen + expSignLen + expDigitLen;
     verify("", ascii[0] == ascii_minus);
     int i = signLen;
