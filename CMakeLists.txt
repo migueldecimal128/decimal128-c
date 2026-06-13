@@ -10,6 +10,16 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 enable_testing()
 
+# Dwords are bit-buckets and all dword arithmetic is intended to wrap (two's
+# complement), matching Swift's &*/&-/&<< and the JVM's wrapping `long` ops.
+# -fwrapv makes signed +/-/* overflow defined-wrapping so the core can spell
+# that arithmetic with plain signed operators instead of cast-through-unsigned
+# helpers. Applied project-wide (all targets, incl. the static-inline headers
+# every TU instantiates) for uniformity. Note: GCC scopes -fwrapv to +/-/*;
+# logical bit-assembly shifts whose result can exceed the signed range stay
+# spelled as unsigned shifts, which are defined everywhere regardless.
+add_compile_options(-fwrapv)
+
 add_subdirectory(primitive)
 add_subdirectory(core)
 add_subdirectory(rosetta)

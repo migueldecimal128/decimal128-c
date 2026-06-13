@@ -16,10 +16,11 @@ static const int64_t M_U64_DIV_1E8 = (int64_t)0xABCC77118461CEFDULL;
 static const int S_U64_DIV_1E8_HI = 26;
 static const int64_t DIVISOR_1E8 = INT64_C(100000000);
 
-// Wrapping arithmetic matching Swift's &*/&-/&<< (no signed-overflow UB).
-static int64_t wmul(int64_t a, int64_t b) { return (int64_t)((uint64_t)a * (uint64_t)b); }
-static int64_t wsub(int64_t a, int64_t b) { return (int64_t)((uint64_t)a - (uint64_t)b); }
-static int64_t wshl(int64_t a, int n) { return (int64_t)((uint64_t)a << n); }
+// Signed dword arithmetic here is intended to wrap; -fwrapv (see top-level
+// CMakeLists) makes signed +/-/* overflow defined two's-complement wrapping,
+// matching Swift's &*/&-. The one place a value can legitimately exceed the
+// signed range (the q1<<32 low-limb recombine in u128ToASCII) is spelled as an
+// unsigned shift, which is defined everywhere independent of -fwrapv.
 
 static void render8DigitsBeforeIndex(int64_t dw, uint8_t *ascii, int offMaxx) {
     int64_t abcd = ushr_64_64(umulHi_64_64x64(dw, M_U64_DIV_1E4), S_U64_DIV_1E4_HI);
@@ -89,7 +90,7 @@ void u64ToASCII(int digitPrintCount, int64_t value, uint8_t *ascii, int off) {
     int64_t t = value;
     while (digitsRemaining >= 8) {
         int64_t q = ushr_64_64(umulHi_64_64x64(t, M_U64_DIV_1E8), S_U64_DIV_1E8_HI);
-        int64_t r = wsub(t, wmul(q, DIVISOR_1E8));
+        int64_t r = t - q * DIVISOR_1E8;
         t = q;
         render8DigitsBeforeIndex(r, ascii, ich);
         ich -= 8;
@@ -115,15 +116,17 @@ void u128ToASCII(int digitPrintCount, U128 value, uint8_t *ascii, int off) {
     while (hi != 0) {
         // Schoolbook division of (hi, lo) by 1e8, eight digits at a time.
         int64_t q2 = ushr_64_64(umulHi_64_64x64(hi, M_U64_DIV_1E8), S_U64_DIV_1E8_HI);
-        int64_t r2 = wsub(hi, wmul(q2, DIVISOR_1E8));
-        int64_t s2 = wshl(r2, 32) | hi32_64(lo);
+        int64_t r2 = hi - q2 * DIVISOR_1E8;
+        int64_t s2 = (r2 << 32) | hi32_64(lo);
         int64_t q1 = ushr_64_64(umulHi_64_64x64(s2, M_U64_DIV_1E8), S_U64_DIV_1E8_HI);
-        int64_t r1 = wsub(s2, wmul(q1, DIVISOR_1E8));
-        int64_t s1 = wshl(r1, 32) | (lo & mask32);
+        int64_t r1 = s2 - q1 * DIVISOR_1E8;
+        int64_t s1 = (r1 << 32) | (lo & mask32);
         int64_t q0 = ushr_64_64(umulHi_64_64x64(s1, M_U64_DIV_1E8), S_U64_DIV_1E8_HI);
-        int64_t r0 = wsub(s1, wmul(q0, DIVISOR_1E8));
+        int64_t r0 = s1 - q0 * DIVISOR_1E8;
 
-        lo = (int64_t)((uint64_t)wshl(q1, 32) + (uint64_t)q0);
+        // q1 can occupy the top half of 32 bits, so q1<<32 may exceed the
+        // signed range: assemble the low limb with an unsigned (logical) shift.
+        lo = (int64_t)(((uint64_t)q1 << 32) + (uint64_t)q0);
         hi = q2;
         render8DigitsBeforeIndex(r0, ascii, ich);
         ich -= 8;
@@ -131,7 +134,7 @@ void u128ToASCII(int digitPrintCount, U128 value, uint8_t *ascii, int off) {
     }
     while (remainingDigitCount >= 8) {
         int64_t q = ushr_64_64(umulHi_64_64x64(lo, M_U64_DIV_1E8), S_U64_DIV_1E8_HI);
-        int64_t r = wsub(lo, wmul(q, DIVISOR_1E8));
+        int64_t r = lo - q * DIVISOR_1E8;
         lo = q;
         render8DigitsBeforeIndex(r, ascii, ich);
         ich -= 8;
