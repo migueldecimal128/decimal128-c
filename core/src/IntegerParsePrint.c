@@ -23,21 +23,21 @@ static int64_t wshl(int64_t a, int n) { return (int64_t)((uint64_t)a << n); }
 
 static void render8DigitsBeforeIndex(int64_t dw, uint8_t *ascii, int offMaxx) {
     int64_t abcd = ushr_64_64(umulHi_64_64x64(dw, M_U64_DIV_1E4), S_U64_DIV_1E4_HI);
-    int64_t efgh = wsub(dw, wmul(abcd, 10000));
+    int64_t efgh = dw - abcd * 10000;
 
-    int64_t ab = ushr_64_64(wmul(abcd, M_U32_DIV_1E2), S_U32_DIV_1E2);
-    int64_t cd = wsub(abcd, wmul(ab, 100));
-    int64_t ef = ushr_64_64(wmul(efgh, M_U32_DIV_1E2), S_U32_DIV_1E2);
-    int64_t gh = wsub(efgh, wmul(ef, 100));
+    int64_t ab = ushr_64_64(abcd * M_U32_DIV_1E2, S_U32_DIV_1E2);
+    int64_t cd = abcd - ab * 100;
+    int64_t ef = ushr_64_64(efgh * M_U32_DIV_1E2, S_U32_DIV_1E2);
+    int64_t gh = efgh - ef * 100;
 
-    int64_t a = ushr_64_64(wmul(ab, M_U32_DIV_1E1), S_U32_DIV_1E1);
-    int64_t b = wsub(ab, wmul(a, 10));
-    int64_t c = ushr_64_64(wmul(cd, M_U32_DIV_1E1), S_U32_DIV_1E1);
-    int64_t d = wsub(cd, wmul(c, 10));
-    int64_t e = ushr_64_64(wmul(ef, M_U32_DIV_1E1), S_U32_DIV_1E1);
-    int64_t f = wsub(ef, wmul(e, 10));
-    int64_t g = ushr_64_64(wmul(gh, M_U32_DIV_1E1), S_U32_DIV_1E1);
-    int64_t h = wsub(gh, wmul(g, 10));
+    int64_t a = ushr_64_64(ab * M_U32_DIV_1E1, S_U32_DIV_1E1);
+    int64_t b = ab - a * 10;
+    int64_t c = ushr_64_64(cd * M_U32_DIV_1E1, S_U32_DIV_1E1);
+    int64_t d = cd - c * 10;
+    int64_t e = ushr_64_64(ef * M_U32_DIV_1E1, S_U32_DIV_1E1);
+    int64_t f = ef - e * 10;
+    int64_t g = ushr_64_64(gh * M_U32_DIV_1E1, S_U32_DIV_1E1);
+    int64_t h = gh - g * 10;
 
     uint8_t z = ascii_0;
     ascii[(offMaxx - 8) & ASCII_BCE] = (uint8_t)((uint8_t)a + z);
@@ -58,14 +58,14 @@ void renderTailDigitsBeforeIndex(int renderDigitCount, int64_t value, uint8_t *a
 
     while (remainingDigitCount >= 4) {
         int64_t t0 = ushr_64_64(umulHi_64_64x64(t, M_U64_DIV_1E4), S_U64_DIV_1E4_HI);
-        int64_t abcd = wsub(t, wmul(t0, 10000));
+        int64_t abcd = t - t0 * 10000;
         t = t0;
-        int64_t ab = ushr_64_64(wmul(abcd, M_U32_DIV_1E2), S_U32_DIV_1E2);
-        int64_t cd = wsub(abcd, wmul(ab, 100));
-        int64_t a = ushr_64_64(wmul(ab, M_U32_DIV_1E1), S_U32_DIV_1E1);
-        int64_t b = wsub(ab, wmul(a, 10));
-        int64_t c = ushr_64_64(wmul(cd, M_U32_DIV_1E1), S_U32_DIV_1E1);
-        int64_t d = wsub(cd, wmul(c, 10));
+        int64_t ab = ushr_64_64(abcd * M_U32_DIV_1E2, S_U32_DIV_1E2);
+        int64_t cd = abcd - ab * 100;
+        int64_t a = ushr_64_64(ab * M_U32_DIV_1E1, S_U32_DIV_1E1);
+        int64_t b = ab - a * 10;
+        int64_t c = ushr_64_64(cd * M_U32_DIV_1E1, S_U32_DIV_1E1);
+        int64_t d = cd - c * 10;
         ascii[(ib - 4) & ASCII_BCE] = (uint8_t)((uint8_t)a + z);
         ascii[(ib - 3) & ASCII_BCE] = (uint8_t)((uint8_t)b + z);
         ascii[(ib - 2) & ASCII_BCE] = (uint8_t)((uint8_t)c + z);
@@ -74,8 +74,8 @@ void renderTailDigitsBeforeIndex(int renderDigitCount, int64_t value, uint8_t *a
         remainingDigitCount -= 4;
     }
     while (remainingDigitCount > 0) {
-        int64_t divTen = ushr_64_64(wmul(t, INT64_C(0xCCCCCCCD)), 35);
-        uint8_t digit = (uint8_t)wsub(t, wmul(divTen, 10));
+        int64_t divTen = ushr_64_64(t * INT64_C(0xCCCCCCCD), 35);
+        uint8_t digit = (uint8_t)(t - divTen * 10);
         ib -= 1;
         ascii[ib & ASCII_BCE] = (uint8_t)(z + digit);
         t = divTen;
