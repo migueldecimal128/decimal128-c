@@ -9,12 +9,12 @@
 #include "U128Arith.h"          // add/cmp/isZero
 #include "Verify.h"
 
-static D38 scaleDownTailD38(bool sign, int qExp, U128 u128, Residue residue) {
+static D38 scaleDownTailD38(bool sign, int qExp, int64_t u128Dw0, int64_t u128Dw1, Residue residue) {
     U128 roundUp = {.dw0 = 0, .dw1 = 0};
-    if (residue == RESIDUE_GT_HALF || (residue == RESIDUE_HALF && (u128.dw0 & 1) != 0)) {
+    if (residue == RESIDUE_GT_HALF || (residue == RESIDUE_HALF && (u128Dw0 & 1) != 0)) {
         roundUp.dw0 = 1;
     }
-    U128 candidate = add_128_128x128(u128.dw0, u128.dw1, roundUp.dw0, roundUp.dw1);
+    U128 candidate = add_128_128x128(u128Dw0, u128Dw1, roundUp.dw0, roundUp.dw1);
     if (cmp_int_128x128(candidate.dw0, candidate.dw1, pow10_128_dw0(38), pow10_128_dw1(38)) < 0) {
         if (isZero_bool_128(candidate.dw0, candidate.dw1)) {
             return D38_ZERO;
@@ -44,9 +44,8 @@ D38 finalize38_128(bool sign, int qExp, U128 u128, Residue residue) {
     }
     // u128 >= 10^38: scale down by 10, merging residues.
     Quot128Residue qr = div1e1_q128res_128_magic(u128.dw0, u128.dw1);
-    U128 scaled = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
     Residue totalResidue = residueMerge(qr.residue, residue);
-    return scaleDownTailD38(sign, qExp + 1, scaled, totalResidue);
+    return scaleDownTailD38(sign, qExp + 1, qr.quotDw0, qr.quotDw1, totalResidue);
 }
 
 D38 finalize38_256(bool sign, int qExp, U256 u256, Residue residue) {
@@ -58,7 +57,6 @@ D38 finalize38_256(bool sign, int qExp, U256 u256, Residue residue) {
     int qDelta = digitLen - 38;
     verify("", qDelta > 0);
     Quot128Residue qr = div_256_pow10_q128res(u256, qDelta);
-    U128 scaled = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
     Residue totalResidue = residueMerge(qr.residue, residue);
-    return scaleDownTailD38(sign, qExp + qDelta, scaled, totalResidue);
+    return scaleDownTailD38(sign, qExp + qDelta, qr.quotDw0, qr.quotDw1, totalResidue);
 }
