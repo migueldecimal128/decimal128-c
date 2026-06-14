@@ -5,7 +5,6 @@
 
 #include "CalcBitLenDigitLen.h" // bitLen_int_256
 #include "Tier0.h"              // lo32_64, hi32_64, clz_int_64, udiv_64_64x64, ushr_64_64, ucmp_int_64x64
-#include "U128Arith.h"          // fromLoHi_128_64x64
 #include "Verify.h"
 
 // Knuth scratch layout (32 x int64, all zero-initialized): index 0 sentinel,
@@ -171,11 +170,10 @@ Quot256Rem128 div_256_128_q256r128_knuth(U256 x, U128 y0) {
     denormalizeRemainderShiftRight(s, n, shift);
     int64_t r0 = shl(s[(KNUTHD_UN + 1) & KNUTHD_BCE], 32) | s[KNUTHD_UN & KNUTHD_BCE];
     int64_t r1 = shl(s[(KNUTHD_UN + 3) & KNUTHD_BCE], 32) | s[(KNUTHD_UN + 2) & KNUTHD_BCE];
-    U128 remainder = fromLoHi_128_64x64(r0, r1);
 
     U256 quotient = assembleU256FromScratch(s, KNUTHD_Q);
     Quot256Rem128 r = {.quotDw0 = quotient.dw0, .quotDw1 = quotient.dw1,
                        .quotDw2 = quotient.dw2, .quotDw3 = quotient.dw3,
-                       .remDw0 = remainder.dw0, .remDw1 = remainder.dw1};
+                       .remDw0 = r0, .remDw1 = r1};
     return r;
 }

@@ -3,7 +3,7 @@
 
 #include "DivKnuth.h"           // div_256_128_q256r128_knuth
 #include "Residue.h"            // residueFromRemainderDivisor_128
-#include "U128Arith.h"          // cmp_int_128x128, isZero_bool_128, fromLoHi
+#include "U128Arith.h"          // cmp_int_128x128, isZero_bool_128
 #include "U128DivRem.h"         // divRem_q128r128_128x128
 #include "U256.h"               // U256 type
 #include "U256DivRem64.h"       // divRem_q256r64_256x64
@@ -41,8 +41,7 @@ Quot128Rem128 u256DivRem_128(U256 x, U128 y) {
 
 Quot128Residue u256DivResidue_128(U256 x, U128 y) {
     Quot128Rem128 qr = u256DivRem_128(x, y);
-    U128 quot = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
     Residue residue = residueFromRemainderDivisor_128(qr.remDw0, qr.remDw1, y.dw0, y.dw1);
-    Quot128Residue r = {.quotDw0 = quot.dw0, .quotDw1 = quot.dw1, .residue = residue};
+    Quot128Residue r = {.quotDw0 = qr.quotDw0, .quotDw1 = qr.quotDw1, .residue = residue};
     return r;
 }
