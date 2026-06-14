@@ -144,34 +144,6 @@ static void knuthCore(int64_t *s, int m, int n) {
 
 // MARK: - Wrappers
 
-Quot256Rem64 div_256_64_q256r64_knuth(U256 x, int64_t y0) {
-    verify("", ushr_64_64(y0, 32) != 0);
-    verify("", bitLen_int_256(x.dw0, x.dw1, x.dw2, x.dw3) > 64);
-
-    int64_t s[32] = {0};
-
-    loadDividendIntoScratch(s, x);
-    int m = ((bitLen_int_256(x.dw0, x.dw1, x.dw2, x.dw3) - 1) >> 5) + 1;
-
-    int shift = clz_int_64(y0); // y0 top 32 bits nonzero -> shift in 0..31
-    s[KNUTHD_VN & KNUTHD_BCE] = lo32_64(y0);
-    s[(KNUTHD_VN + 1) & KNUTHD_BCE] = hi32_64(y0);
-
-    if (shift != 0) {
-        normalizeShiftLeft(s, KNUTHD_VN + 2, shift);
-    }
-
-    knuthCore(s, m, 2);
-
-    int64_t remNormalized = shl(s[(KNUTHD_UN + 1) & KNUTHD_BCE], 32) | s[KNUTHD_UN & KNUTHD_BCE];
-    int64_t remainder = ushr_64_64(remNormalized, shift);
-
-    U256 quotient = assembleU256FromScratch(s, KNUTHD_Q);
-    Quot256Rem64 r = {.quotDw0 = quotient.dw0, .quotDw1 = quotient.dw1,
-                      .quotDw2 = quotient.dw2, .quotDw3 = quotient.dw3, .remDw0 = remainder};
-    return r;
-}
-
 Quot256Rem128 div_256_128_q256r128_knuth(U256 x, U128 y0) {
     verify("", y0.dw1 != 0); // (y0 >> 64) != 0
     verify("", bitLen_int_256(x.dw0, x.dw1, x.dw2, x.dw3) > 128);
