@@ -35,7 +35,7 @@ static D128 nextFnzAwayFromZero(D128 x) {
             return d128_infinity(signX);
         }
     }
-    return decimalFNZ(signX, qExp, coeff);
+    return decimalFNZ_128(signX, qExp, coeff);
 }
 
 // Walk one ulp toward zero (decrease magnitude).
@@ -61,7 +61,7 @@ static D128 nextFnzTowardZero(D128 x) {
     if (isZero_bool_128(coeff.dw0, coeff.dw1)) {
         return d128_zero(signX, qExp);
     }
-    return decimalFNZ(signX, qExp, coeff);
+    return decimalFNZ_128(signX, qExp, coeff);
 }
 
 static D128 nextUpOrDown(D128 x, bool isUp, Context *ctxnull) {

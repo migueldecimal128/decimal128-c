@@ -106,7 +106,7 @@ static D128 divIntFnzFnz_rnd_ctx(D128 x, D128 y, Context *ctxnull) {
     if (headroom < zQ) {
         return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_DIV_INT_OVERFLOWS_COEFFICIENT);
     }
-    return decimalFNZ(d128_signFlag(q2), 0, mulPow10_128_128(q2.ubdLo64, d128_hi49(q2), zQ));
+    return decimalFNZ_128(d128_signFlag(q2), 0, mulPow10_128_128(q2.ubdLo64, d128_hi49(q2), zQ));
 }
 
 D128 d128_divideInteger_ctxnull(D128 x, D128 y, Context *ctxnull) {

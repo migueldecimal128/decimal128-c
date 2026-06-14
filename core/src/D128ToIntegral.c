@@ -48,7 +48,7 @@ D128 roundToIntegral128(D128 x, Round rounding, Context *ctxnull, bool suppressI
         bool isOdd = false;
         bool roundUp = needsRoundUp(rounding, xSign, isOdd, residue);
         U128 one = {.dw0 = 1, .dw1 = 0};
-        D128 z = roundUp ? decimalFNZ(xSign, 0, one) : d128_zero(xSign, 0);
+        D128 z = roundUp ? decimalFNZ_128(xSign, 0, one) : d128_zero(xSign, 0);
         if (!suppressInexact && ctxnull != NULL) {
             return ctxSignalInexact(ctxnull, z);
         }

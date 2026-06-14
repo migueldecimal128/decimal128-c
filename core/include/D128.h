@@ -194,7 +194,8 @@ extern const D128 D128_NEG_INFINITY;
 // MARK: - Finite factories
 
 D128 d128_zero(bool sign, int32_t qExp);
-D128 decimalFNZ(bool sign, int32_t qExp, U128 coeff);
+D128 decimalFNZ_128(bool sign, int32_t qExp, U128 coeff);
+D128 decimalFNZ_64x64(bool sign, int32_t qExp, int64_t dw0, int64_t dw1);
 
 // MARK: - Equality and integer conversions
 

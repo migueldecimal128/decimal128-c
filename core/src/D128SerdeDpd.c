@@ -217,7 +217,7 @@ D128 dpd128Decode(int64_t dpdHi, int64_t dpdLo) {
     if (isZero_bool_128(coeff.dw0, coeff.dw1)) {
         return d128_zero(sign, qExp);
     }
-    return decimalFNZ(sign, qExp, coeff);
+    return decimalFNZ_128(sign, qExp, coeff);
 }
 
 // MARK: - Encode

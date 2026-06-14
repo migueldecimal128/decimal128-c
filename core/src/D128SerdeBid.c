@@ -130,7 +130,7 @@ D128 bid128Decode(int64_t bidHi, int64_t bidLo) {
         || (dw1Bits == COEFF_MAX_HI && ucmp_int_64x64(dw0Bits, COEFF_MAX_LO) > 0)) {
         return d128_zero(sign, qExp);
     }
-    return decimalFNZ(sign, qExp, coeff);
+    return decimalFNZ_128(sign, qExp, coeff);
 }
 
 // MARK: - D128 convenience surface

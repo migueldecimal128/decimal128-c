@@ -110,8 +110,22 @@ D128 d128_zero(bool sign, int32_t qExp) {
     return d128_fromSignQExpCoeff(sign, qClamped, zero);
 }
 
-D128 decimalFNZ(bool sign, int32_t qExp, U128 coeff) {
+D128 decimalFNZ_128(bool sign, int32_t qExp, U128 coeff) {
     verify("", qExp >= -6176 && qExp <= 6111);
     verify("", coeff.dw0 != 0 || coeff.dw1 != 0);
     return d128_fromSignQExpCoeff(sign, qExp, coeff);
+}
+
+// Limb-native FNZ: pack the D128 straight from the coefficient dwords, without
+// building a U128 (parity with the JVM-family ports that avoid the heap alloc).
+D128 decimalFNZ_64x64(bool sign, int32_t qExp, int64_t dw0, int64_t dw1) {
+    verify("", qExp >= -6176 && qExp <= 6111);
+    verify("", dw0 != 0 || dw1 != 0);
+    verify("", isLt_pow10_34_bool_128(dw0, dw1));
+    int64_t qExpAndSignBit = (int64_t)((uint64_t)(int64_t)qExp << 50)
+                           | (int64_t)((uint64_t)(sign ? 1 : 0) << 49);
+    D128 d;
+    d.ubdLo64 = dw0;
+    d.ubdHi64 = qExpAndSignBit | dw1;
+    return d;
 }

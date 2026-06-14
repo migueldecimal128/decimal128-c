@@ -106,7 +106,7 @@ static D128 finalizeZero_ctx(bool sign, int qExp, Residue residue, Round roundin
         if (qExp < -6176) {
             return finalizeUnderflowRegion_128_ctx(sign, qExp, u128_one(), residue, rounding, ctxnull);
         } else {
-            z = decimalFNZ(sign, qExp, u128_one());
+            z = decimalFNZ_128(sign, qExp, u128_one());
         }
     } else {
         z = d128_zero(sign, qExp);
@@ -199,7 +199,7 @@ static D128 finalizeSubnormal_ctx(bool sign, U128 coeffIn, Residue residue, Roun
             qExpT += 1;
         }
     }
-    D128 z = decimalFNZ(sign, qExpT, coeffT);
+    D128 z = decimalFNZ_128(sign, qExpT, coeffT);
     // IEEE 754 7.5: an exact rounded result does not raise underflow.
     if (residue != RESIDUE_EXACT && ctxnull != NULL) {
         return ctxSignalInexactUnderflow(ctxnull, z);
@@ -235,7 +235,7 @@ static D128 roundAndPack_128_ctx(bool sign, int qExpIn, U128 coeffIn, Residue to
             return finalizeOverflow_ctx(sign, rounding, ctxnull);
         }
     }
-    D128 z = decimalFNZ(sign, qExp, coeff);
+    D128 z = decimalFNZ_128(sign, qExp, coeff);
     if (applyRounding && ctxnull != NULL) {
         return ctxSignalInexact(ctxnull, z);
     }
@@ -254,7 +254,7 @@ static D128 finalizeClamping_128(bool sign, U128 coeffIn, int qExp) {
     verify("", digitLen_int_128(coeffScaled.dw0, coeffScaled.dw1) <= 34);
 
     // Successful clamping does not signal -- the value is numerically equal.
-    return decimalFNZ(sign, 6111, coeffScaled);
+    return decimalFNZ_128(sign, 6111, coeffScaled);
 }
 
 static D128 finalizeZero_quiet(bool sign, int qExp, Residue residue) {
@@ -270,11 +270,11 @@ static D128 finalizeZero_quiet(bool sign, int qExp, Residue residue) {
 
 D128 maxFiniteMagnitude(bool sign) {
     U128 coeff = sub_128_128x128(pow10_128_dw0(34), pow10_128_dw1(34), 1, 0);
-    return decimalFNZ(sign, 6111, coeff);
+    return decimalFNZ_128(sign, 6111, coeff);
 }
 
 D128 minFiniteMagnitude(bool sign) {
-    return decimalFNZ(sign, -6176, u128_one());
+    return decimalFNZ_128(sign, -6176, u128_one());
 }
 
 // MARK: - 256-bit finalize (wide products)
