@@ -18,16 +18,17 @@ typedef struct {
     int32_t qExpSign;
 } D38;
 
-// From a packed qExpSign field and a coefficient.
-static inline D38 d38_fromPacked(int32_t qExpSign, U128 u128) {
-    D38 d = {.coeffLo64 = u128.dw0, .coeffHi64 = u128.dw1, .qExpSign = qExpSign};
-    return d;
-}
-
 // From an explicit sign, qExp, and coefficient.
 static inline D38 d38_fromSignQExp(bool sign, int qExp, U128 u128) {
     D38 d = {.coeffLo64 = u128.dw0, .coeffHi64 = u128.dw1,
              .qExpSign = (int32_t)(((uint32_t)qExp << 1) | (uint32_t)(sign ? 1 : 0))};
+    return d;
+}
+
+// From a packed qExpSign field and the coefficient as raw dword limbs (lo, hi)
+// on the signed int64 surface. The Swift raw-limb D38 ctor.
+static inline D38 d38_fromQExpSignBit_64x64(int32_t qExpSignBit, int64_t coeffLo64, int64_t coeffHi64) {
+    D38 d = {.coeffLo64 = coeffLo64, .coeffHi64 = coeffHi64, .qExpSign = qExpSignBit};
     return d;
 }
 
@@ -37,7 +38,7 @@ static inline bool d38_signFlag(D38 x) { return d38_signBit(x) != 0; }
 static inline bool d38_isZero(D38 x) { return isZero_bool_128(x.coeffLo64, x.coeffHi64); }
 static inline U128 d38_u128(D38 x) { return fromLoHi_128_64x64(x.coeffLo64, x.coeffHi64); }
 static inline int d38_digitLen(D38 x) { return digitLen_int_128(x.coeffLo64, x.coeffHi64); }
-static inline D38 d38_negated(D38 x) { return d38_fromPacked(x.qExpSign ^ 1, d38_u128(x)); }
+static inline D38 d38_negated(D38 x) { return d38_fromQExpSignBit_64x64(x.qExpSign ^ 1, x.coeffLo64, x.coeffHi64); }
 static inline int d38_sciExp(D38 x) { return d38_qExp(x) + d38_digitLen(x) - 1; }
 
 extern const D38 D38_ZERO;

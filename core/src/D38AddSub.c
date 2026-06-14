@@ -17,7 +17,7 @@ static int imin(int a, int b) { return a < b ? a : b; }
 static D38 addAlignedLikeSign(D38 x, D38 y) {
     U128 sum = add_128_128x128(x.coeffLo64, x.coeffHi64, y.coeffLo64, y.coeffHi64);
     if (cmp_int_128x128(sum.dw0, sum.dw1, pow10_128_dw0(38), pow10_128_dw1(38)) < 0) {
-        return d38_fromPacked(x.qExpSign, sum);
+        return d38_fromQExpSignBit_64x64(x.qExpSign, sum.dw0, sum.dw1);
     }
     return finalize38_128(d38_signFlag(x), d38_qExp(x), sum, RESIDUE_EXACT);
 }
@@ -30,8 +30,7 @@ static D38 addAlignedUnlikeSign(D38 x, D38 y) {
         return D38_ZERO;
     }
     // swapped means |x| < |y|: flip the sign.
-    U128 diff = {.dw0 = ds.diffDw0, .dw1 = ds.diffDw1};
-    return d38_fromPacked(x.qExpSign ^ (ds.swap ? 1 : 0), diff);
+    return d38_fromQExpSignBit_64x64(x.qExpSign ^ (ds.swap ? 1 : 0), ds.diffDw0, ds.diffDw1);
 }
 
 static D38 addUnalignedLikeSign(D38 x, D38 y) {
