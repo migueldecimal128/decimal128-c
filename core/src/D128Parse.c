@@ -237,7 +237,7 @@ static D128ParseResult parseNanText(bool sign, uint8_t chFirst, Txt *txt) {
         payloadDigitCount += 1;
         ch = txt_nextChar(txt);
     }
-    return parseSuccess(d128_nan(sign, hasS, payload));
+    return parseSuccess(d128_nan_64x64(sign, hasS, payload.dw0, payload.dw1));
 }
 
 // MARK: - Top-level dispatch

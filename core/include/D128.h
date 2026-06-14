@@ -174,7 +174,7 @@ int d128_ieeeClass(D128 x);
 // MARK: - Non-finite factories and constants
 
 D128 d128_infinity(bool sign);
-D128 d128_nan(bool sign, bool signaling, U128 payload);
+D128 d128_nan_64x64(bool sign, bool signaling, int64_t payloadDw0, int64_t payloadDw1);
 U128 d128_nanPayload(D128 x);
 
 static inline D128 d128_quieted(D128 x) {

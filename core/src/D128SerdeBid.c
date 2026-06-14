@@ -106,17 +106,19 @@ D128 bid128Decode(int64_t bidHi, int64_t bidLo) {
         // NaN: T is the 110-bit payload; payloads exceeding 10^33 - 1 are
         // canonicalized to zero.
         bool isSignaling = ((combination >> (w5 - 6)) & 1) != 0;
-        U128 payload = fromLoHi_128_64x64(bidLo, coeffTHi);
-        U128 payloadCanonical;
-        if (ucmp_int_64x64(payload.dw1, PAYLOAD_MAX_HI) > 0
-            || (payload.dw1 == PAYLOAD_MAX_HI
-                && ucmp_int_64x64(payload.dw0, PAYLOAD_MAX_LO) > 0)) {
-            payloadCanonical.dw0 = 0;
-            payloadCanonical.dw1 = 0;
+        // Payload limbs are bidLo (low 64) and coeffTHi (high 46).
+        int64_t payloadCanonLo;
+        int64_t payloadCanonHi;
+        if (ucmp_int_64x64(coeffTHi, PAYLOAD_MAX_HI) > 0
+            || (coeffTHi == PAYLOAD_MAX_HI
+                && ucmp_int_64x64(bidLo, PAYLOAD_MAX_LO) > 0)) {
+            payloadCanonLo = 0;
+            payloadCanonHi = 0;
         } else {
-            payloadCanonical = payload;
+            payloadCanonLo = bidLo;
+            payloadCanonHi = coeffTHi;
         }
-        return d128_nan(sign, isSignaling, payloadCanonical);
+        return d128_nan_64x64(sign, isSignaling, payloadCanonLo, payloadCanonHi);
     }
 
     // Finite: assemble the 113-bit coefficient from the prefix and T.

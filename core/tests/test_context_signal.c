@@ -63,10 +63,10 @@ int main(void) {
 
     // NaN-operand-1: qNaN passes through quietly; sNaN signals + quiets.
     flags_clearAll(&sink);
-    D128 qn = d128_nan(false, false, u128(0x55, 0));
+    D128 qn = d128_nan_64x64(false, false, 0x55, 0);
     CHECK(d128_bitwiseEQ(ctxNanOperand1(&ctx, qn), qn), "qNaN operand passes through");
     CHECK(!context_isSet(&ctx, EXC754_INVALID_OPERATION), "qNaN raises no flag");
-    D128 sn = d128_nan(false, true, u128(0x55, 0));
+    D128 sn = d128_nan_64x64(false, true, 0x55, 0);
     D128 sn1 = ctxNanOperand1(&ctx, sn);
     CHECK(d128_isQNAN(sn1), "sNaN operand quieted");
     CHECK(context_isSet(&ctx, EXC754_INVALID_OPERATION), "sNaN operand1 flag");
@@ -78,7 +78,7 @@ int main(void) {
     CHECK(d128_isQNAN(ctxNanOperand2(&ctx, finite, qn)), "operand2 picks the NaN (y)");
     flags_clearAll(&sink);
     // Two quiet NaNs, no signaling -> no flag.
-    ctxNanOperand2(&ctx, qn, d128_nan(true, false, u128(1, 0)));
+    ctxNanOperand2(&ctx, qn, d128_nan_64x64(true, false, 1, 0));
     CHECK(!context_isSet(&ctx, EXC754_INVALID_OPERATION), "two qNaNs raise no flag");
     // An sNaN among the operands signals.
     ctxNanOperand2(&ctx, qn, sn);

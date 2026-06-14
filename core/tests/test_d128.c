@@ -29,8 +29,8 @@ static U128 u128(int64_t lo, int64_t hi) {
 int main(void) {
     // --- Non-finite constants must equal their runtime factories (catches a
     // transcription error in the hand-written bit patterns). ---
-    CHECK(d128_bitwiseEQ(d128_nan(false, false, u128(0, 0)), D128_QNAN0), "QNAN0 factory");
-    CHECK(d128_bitwiseEQ(d128_nan(false, true, u128(0, 0)), D128_SNAN0), "SNAN0 factory");
+    CHECK(d128_bitwiseEQ(d128_nan_64x64(false, false, 0, 0), D128_QNAN0), "QNAN0 factory");
+    CHECK(d128_bitwiseEQ(d128_nan_64x64(false, true, 0, 0), D128_SNAN0), "SNAN0 factory");
     CHECK(d128_bitwiseEQ(d128_infinity(false), D128_POS_INFINITY), "POS_INF factory");
     CHECK(d128_bitwiseEQ(d128_infinity(true), D128_NEG_INFINITY), "NEG_INF factory");
 
@@ -53,7 +53,7 @@ int main(void) {
 
     // --- NaN payload round trip. ---
     U128 pl = u128(0x0123456789ABCDEFLL, 0x1A2B);
-    D128 n = d128_nan(true, false, pl);
+    D128 n = d128_nan_64x64(true, false, pl.dw0, pl.dw1);
     CHECK(d128_isNAN(n) && d128_isNegative(n), "nan payload sign");
     U128 got = d128_nanPayload(n);
     CHECK(got.dw0 == pl.dw0 && got.dw1 == pl.dw1, "nan payload round trip: %llx:%llx",

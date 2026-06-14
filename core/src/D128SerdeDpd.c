@@ -200,24 +200,28 @@ D128 dpd128Decode(int64_t dpdHi, int64_t dpdLo) {
 
     // coeff = binHi * 10^18 + binLo. binHi < 10^16 < 2^54, so the total stays
     // below 10^34 < 2^113.
-    U128 coeff;
+    int64_t coeffLo;
+    int64_t coeffHi;
     if (binHi == 0) {
-        coeff = fromLoHi_128_64x64(binLo, 0);
+        coeffLo = binLo;
+        coeffHi = 0;
     } else {
         U128 prodHi = mul_128_64x64(binHi, TEN_POW_18_U64);
-        coeff = add_128_128x128(prodHi.dw0, prodHi.dw1, binLo, 0);
+        U128 sum = add_128_128x128(prodHi.dw0, prodHi.dw1, binLo, 0);
+        coeffLo = sum.dw0;
+        coeffHi = sum.dw1;
     }
 
     if (isNaN) {
         bool isSignaling = ((combination >> (w5 - 6)) & 1) != 0;
-        return d128_nan(sign, isSignaling, coeff);
+        return d128_nan_64x64(sign, isSignaling, coeffLo, coeffHi);
     }
 
     // Finite. A zero coefficient preserves the cohort exponent.
-    if (isZero_bool_128(coeff.dw0, coeff.dw1)) {
+    if (isZero_bool_128(coeffLo, coeffHi)) {
         return d128_zero(sign, qExp);
     }
-    return decimalFNZ_128(sign, qExp, coeff);
+    return decimalFNZ_64x64(sign, qExp, coeffLo, coeffHi);
 }
 
 // MARK: - Encode

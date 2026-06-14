@@ -83,8 +83,8 @@ int main(void) {
     roundTrip(D128_NEG_INFINITY, "-inf");
     roundTrip(D128_QNAN0, "qNaN0");
     roundTrip(D128_SNAN0, "sNaN0");
-    roundTrip(d128_nan(true, false, u128(0xABCDEF, 0x1234)), "qNaN payload");
-    roundTrip(d128_nan(false, true, u128(0x1, 0x0)), "sNaN payload 1");
+    roundTrip(d128_nan_64x64(true, false, 0xABCDEF, 0x1234), "qNaN payload");
+    roundTrip(d128_nan_64x64(false, true, 0x1, 0x0), "sNaN payload 1");
 
     // --- BID and DPD must decode their own encodings of the same value to the
     //     same canonical D128 (already implied by round trips, asserted here on

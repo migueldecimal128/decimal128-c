@@ -59,16 +59,18 @@ D128 d128_infinity(bool sign) {
     return d128_make(0, D128_INF_HI64 | signBit | D128_NON_FINITE_BIAS);
 }
 
-D128 d128_nan(bool sign, bool signaling, U128 payload) {
-    U128 payload110;
-    if (cmp_int_128x128(payload.dw0, payload.dw1, pow10_128_dw0(33), pow10_128_dw1(33)) >= 0) {
-        payload110.dw0 = 0;
-        payload110.dw1 = 0;
+D128 d128_nan_64x64(bool sign, bool signaling, int64_t payloadDw0, int64_t payloadDw1) {
+    int64_t payload110Lo;
+    int64_t payload110Hi;
+    if (cmp_int_128x128(payloadDw0, payloadDw1, pow10_128_dw0(33), pow10_128_dw1(33)) >= 0) {
+        payload110Lo = 0;
+        payload110Hi = 0;
     } else {
-        payload110 = payload;
+        payload110Lo = payloadDw0;
+        payload110Hi = payloadDw1;
     }
-    int64_t payloadLo64 = payload110.dw0;
-    int64_t payloadHi46 = payload110.dw1;
+    int64_t payloadLo64 = payload110Lo;
+    int64_t payloadHi46 = payload110Hi;
     int64_t payloadHi2 = ushr_64_64(payloadHi46, 44);
     int64_t payloadMid44 = payloadHi46 & ((INT64_C(1) << 44) - 1);
     int64_t payloadMid44Biased = D128_NON_FINITE_BIAS + payloadMid44;

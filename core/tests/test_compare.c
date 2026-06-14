@@ -64,7 +64,7 @@ int main(void) {
         CHECK(!context_isSet(&ctx, EXC754_INVALID_OPERATION), "quiet compare qNaN: no flag");
 
         flags_clearAll(&fl);
-        d128_compare_ctx(d128_nan(false, true, (U128){.dw0 = 0, .dw1 = 0}), P("1"), &ctx);
+        d128_compare_ctx(d128_nan_64x64(false, true, 0, 0), P("1"), &ctx);
         CHECK(context_isSet(&ctx, EXC754_INVALID_OPERATION), "quiet compare sNaN: invalid flag");
     }
 
