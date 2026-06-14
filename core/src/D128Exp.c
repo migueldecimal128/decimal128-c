@@ -59,8 +59,8 @@ static D128 expImplFNZ(D128 x, Round rounding, Context *ctxnull) {
     e = d38_square(e);
 
     // exp(x) = exp(r) * 10^n -- shift the exponent by n.
-    U256 eCoeff = {.dw0 = e.coeffLo64, .dw1 = e.coeffHi64, .dw2 = 0, .dw3 = 0};
-    D128 result = finalize_256_ctx(false, d38_qExp(e) + n, eCoeff, RESIDUE_EXACT, rounding, ctxnull);
+    U128 eCoeff = {.dw0 = e.coeffLo64, .dw1 = e.coeffHi64};
+    D128 result = finalize_128_ctx(false, d38_qExp(e) + n, eCoeff, RESIDUE_EXACT, rounding, ctxnull);
     return forceInexact(result, ctxnull);
 }
 
@@ -95,8 +95,8 @@ static D128 exp10ImplFNZ(D128 x, Round rounding, Context *ctxnull) {
     z = d38_square(z);
     z = d38_square(z);
 
-    U256 zCoeff = {.dw0 = z.coeffLo64, .dw1 = z.coeffHi64, .dw2 = 0, .dw3 = 0};
-    D128 result = finalize_256_ctx(false, d38_qExp(z) + n, zCoeff, RESIDUE_EXACT, rounding, ctxnull);
+    U128 zCoeff = {.dw0 = z.coeffLo64, .dw1 = z.coeffHi64};
+    D128 result = finalize_128_ctx(false, d38_qExp(z) + n, zCoeff, RESIDUE_EXACT, rounding, ctxnull);
     return forceInexact(result, ctxnull);
 }
 

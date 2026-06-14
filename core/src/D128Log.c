@@ -90,8 +90,8 @@ static D128 logImplFNZ(D128 x, bool isLog10, Round rounding, Context *ctxnull) {
         r = d38_fma(eVal, LN10, r);
     }
 
-    U256 rCoeff = {.dw0 = r.coeffLo64, .dw1 = r.coeffHi64, .dw2 = 0, .dw3 = 0};
-    D128 result = finalize_256_ctx(d38_signFlag(r), d38_qExp(r), rCoeff, RESIDUE_EXACT, rounding,
+    U128 rCoeff = {.dw0 = r.coeffLo64, .dw1 = r.coeffHi64};
+    D128 result = finalize_128_ctx(d38_signFlag(r), d38_qExp(r), rCoeff, RESIDUE_EXACT, rounding,
                                    ctxnull);
 
     // A non-zero ln/log10 of a finite value is irrational -> always INEXACT.
