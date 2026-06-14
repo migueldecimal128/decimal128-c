@@ -6,7 +6,7 @@
 #include "CalcBitLenDigitLen.h" // digitLen_int_128
 #include "DivPow10.h"           // div_128_pow10_q128res
 #include "MulPow10.h"           // mulPow10_128_128
-#include "PrimitiveTables.h"    // pow10_128_dw0/Dw1, isLt_pow10_34_bool_128, fromLoHi_128_64x64
+#include "PrimitiveTables.h"    // pow10_128_dw0/Dw1, isLt_pow10_34_bool_128
 #include "U128Arith.h"          // add/sub/cmp/isZero
 #include "Verify.h"
 
@@ -20,11 +20,11 @@ static D128 finalizeUnderflowRegion_128_ctx(bool sign, int qExp, U128 coeff, Res
                                             Round rounding, Context *ctxnull);
 static D128 finalizeUnderflowExactBoundary_ctx(bool sign, Residue residue, Round rounding,
                                                Context *ctxnull);
-static D128 finalizeSubnormal_ctx(bool sign, U128 coeffIn, Residue residue, Round rounding,
-                                  Context *ctxnull);
-static D128 roundAndPack_128_ctx(bool sign, int qExpIn, U128 coeffIn, Residue totalResidue,
-                                 Round rounding, Context *ctxnull);
-static D128 finalizeClamping_128(bool sign, U128 coeffIn, int qExp);
+static D128 finalizeSubnormal_ctx(bool sign, int64_t coeffDw0, int64_t coeffDw1, Residue residue,
+                                  Round rounding, Context *ctxnull);
+static D128 roundAndPack_128_ctx(bool sign, int qExpIn, int64_t coeffDw0, int64_t coeffDw1,
+                                 Residue totalResidue, Round rounding, Context *ctxnull);
+static D128 finalizeClamping_128(bool sign, int64_t coeffDw0, int64_t coeffDw1, int qExp);
 static D128 finalizeFullWidth_256_ctx(bool sign, int qExpIn, U256 u256In, Residue residueIn,
                                       Round rounding, Context *ctxnull);
 static D128 finalizeUnderflowRegion_256_ctx(bool sign, int qExp, U256 u256, Residue residue,
@@ -81,20 +81,20 @@ static D128 finalize_128_nonTrivial_ctx(bool sign, int qExpIn, U128 coeffIn,
 
     // Step 5: normalize to <= precision, accumulating residue.
     Residue totalResidue = residueIn;
-    U128 coeff = coeffIn;
+    int64_t coeff0 = coeffIn.dw0;
+    int64_t coeff1 = coeffIn.dw1;
     int qExp = qExpIn;
     if (precisionTruncationNeeded > 0) {
-        Quot128Residue qr = div_128_pow10_q128res(coeff, precisionTruncationNeeded);
-        U128 coeffScaled = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
-        Residue truncationResidue = qr.residue;
-        coeff = coeffScaled;
-        totalResidue = residueMerge(truncationResidue, totalResidue);
+        Quot128Residue qr = div_128_pow10_q128res(coeffIn, precisionTruncationNeeded);
+        coeff0 = qr.quotDw0;
+        coeff1 = qr.quotDw1;
+        totalResidue = residueMerge(qr.residue, totalResidue);
         qExp += precisionTruncationNeeded;
-        verify("", digitLen_int_128(coeff.dw0, coeff.dw1) == 34);
+        verify("", digitLen_int_128(coeff0, coeff1) == 34);
     }
-    verify("", digitLen_int_128(coeff.dw0, coeff.dw1) <= 34);
+    verify("", digitLen_int_128(coeff0, coeff1) <= 34);
 
-    return roundAndPack_128_ctx(sign, qExp, coeff, totalResidue, rounding, ctxnull);
+    return roundAndPack_128_ctx(sign, qExp, coeff0, coeff1, totalResidue, rounding, ctxnull);
 }
 
 static D128 finalizeZero_ctx(bool sign, int qExp, Residue residue, Round rounding,
@@ -146,10 +146,9 @@ static D128 finalizeUnderflowRegion_128_ctx(bool sign, int qExp, U128 coeff, Res
     }
     verify("", truncationNeeded > 0 && truncationNeeded < digitLen);
     Quot128Residue qr = div_128_pow10_q128res(coeff, truncationNeeded);
-    U128 coeffScaled = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
     Residue scaleResidue = qr.residue;
     Residue totalResidue = residueMerge(scaleResidue, residue);
-    return finalizeSubnormal_ctx(sign, coeffScaled, totalResidue, rounding, ctxnull);
+    return finalizeSubnormal_ctx(sign, qr.quotDw0, qr.quotDw1, totalResidue, rounding, ctxnull);
 }
 
 D128 finalizeUnderflowFullySwamped(bool sign, Round rounding, Context *ctxnull) {
@@ -182,24 +181,28 @@ static D128 finalizeUnderflowExactBoundary_ctx(bool sign, Residue residue, Round
     return z;
 }
 
-static D128 finalizeSubnormal_ctx(bool sign, U128 coeffIn, Residue residue, Round rounding,
-                                  Context *ctxnull) {
-    verify("", digitLen_int_128(coeffIn.dw0, coeffIn.dw1) <= 34);
-    U128 coeffT = coeffIn;
+static D128 finalizeSubnormal_ctx(bool sign, int64_t coeffDw0, int64_t coeffDw1, Residue residue,
+                                  Round rounding, Context *ctxnull) {
+    verify("", digitLen_int_128(coeffDw0, coeffDw1) <= 34);
+    int64_t coeffT0 = coeffDw0;
+    int64_t coeffT1 = coeffDw1;
     int qExpT = -6176;
 
-    bool isOdd = (coeffT.dw0 & 1) != 0;
+    bool isOdd = (coeffT0 & 1) != 0;
     if (residue != RESIDUE_EXACT && needsRoundUp(rounding, sign, isOdd, residue)) {
         // Apply rounding. The inbound coefficient may have had > 34 digits, so
         // even after scaling down the round-up can overflow the decade.
-        coeffT = add_128_128x128(coeffT.dw0, coeffT.dw1, 1, 0);
-        verify("", cmp_int_128x128(coeffT.dw0, coeffT.dw1, pow10_128_dw0(34), pow10_128_dw1(34)) <= 0);
-        if (cmp_int_128x128(coeffT.dw0, coeffT.dw1, pow10_128_dw0(34), pow10_128_dw1(34)) == 0) {
-            coeffT = fromLoHi_128_64x64(pow10_128_dw0(33), pow10_128_dw1(33));
+        U128 rounded = add_128_128x128(coeffT0, coeffT1, 1, 0);
+        coeffT0 = rounded.dw0;
+        coeffT1 = rounded.dw1;
+        verify("", cmp_int_128x128(coeffT0, coeffT1, pow10_128_dw0(34), pow10_128_dw1(34)) <= 0);
+        if (cmp_int_128x128(coeffT0, coeffT1, pow10_128_dw0(34), pow10_128_dw1(34)) == 0) {
+            coeffT0 = pow10_128_dw0(33);
+            coeffT1 = pow10_128_dw1(33);
             qExpT += 1;
         }
     }
-    D128 z = decimalFNZ_128(sign, qExpT, coeffT);
+    D128 z = decimalFNZ_64x64(sign, qExpT, coeffT0, coeffT1);
     // IEEE 754 7.5: an exact rounded result does not raise underflow.
     if (residue != RESIDUE_EXACT && ctxnull != NULL) {
         return ctxSignalInexactUnderflow(ctxnull, z);
@@ -207,35 +210,39 @@ static D128 finalizeSubnormal_ctx(bool sign, U128 coeffIn, Residue residue, Roun
     return z;
 }
 
-static D128 roundAndPack_128_ctx(bool sign, int qExpIn, U128 coeffIn, Residue totalResidue,
-                                 Round rounding, Context *ctxnull) {
+static D128 roundAndPack_128_ctx(bool sign, int qExpIn, int64_t coeffDw0, int64_t coeffDw1,
+                                 Residue totalResidue, Round rounding, Context *ctxnull) {
     int qExp = qExpIn;
-    U128 coeff = coeffIn;
-    verify("", digitLen_int_128(coeff.dw0, coeff.dw1) <= 34);
+    int64_t coeff0 = coeffDw0;
+    int64_t coeff1 = coeffDw1;
+    verify("", digitLen_int_128(coeff0, coeff1) <= 34);
     // Step 6: rounding.
     bool applyRounding = totalResidue != RESIDUE_EXACT;
-    bool isOdd = (coeff.dw0 & 1) != 0;
+    bool isOdd = (coeff0 & 1) != 0;
     if (applyRounding && needsRoundUp(rounding, sign, isOdd, totalResidue)) {
-        coeff = add_128_128x128(coeff.dw0, coeff.dw1, 1, 0);
+        U128 incremented = add_128_128x128(coeff0, coeff1, 1, 0);
+        coeff0 = incremented.dw0;
+        coeff1 = incremented.dw1;
         // Step 6.2: rollover.
-        if (cmp_int_128x128(coeff.dw0, coeff.dw1, pow10_128_dw0(34), pow10_128_dw1(34)) == 0) {
-            coeff = fromLoHi_128_64x64(pow10_128_dw0(33), pow10_128_dw1(33));
+        if (cmp_int_128x128(coeff0, coeff1, pow10_128_dw0(34), pow10_128_dw1(34)) == 0) {
+            coeff0 = pow10_128_dw0(33);
+            coeff1 = pow10_128_dw1(33);
             qExp += 1;
         }
     }
 
     // Step 7: check final bounds.
     verify("", qExp >= -6176);
-    verify("", digitLen_int_128(coeff.dw0, coeff.dw1) <= 34);
+    verify("", digitLen_int_128(coeff0, coeff1) <= 34);
     if (qExp > 6111) {
         int qExcess = qExp - 6111;
-        if (digitLen_int_128(coeff.dw0, coeff.dw1) + qExcess <= 34) {
-            return finalizeClamping_128(sign, coeff, qExp);
+        if (digitLen_int_128(coeff0, coeff1) + qExcess <= 34) {
+            return finalizeClamping_128(sign, coeff0, coeff1, qExp);
         } else {
             return finalizeOverflow_ctx(sign, rounding, ctxnull);
         }
     }
-    D128 z = decimalFNZ_128(sign, qExp, coeff);
+    D128 z = decimalFNZ_64x64(sign, qExp, coeff0, coeff1);
     if (applyRounding && ctxnull != NULL) {
         return ctxSignalInexact(ctxnull, z);
     }
@@ -246,15 +253,15 @@ bool isCanonical34_128(int qExp, U128 coeff) {
     return isLt_pow10_34_bool_128(coeff.dw0, coeff.dw1) && qExp >= -6176 && qExp <= 6111;
 }
 
-static D128 finalizeClamping_128(bool sign, U128 coeffIn, int qExp) {
+static D128 finalizeClamping_128(bool sign, int64_t coeffDw0, int64_t coeffDw1, int qExp) {
     int qExcess = qExp - 6111;
-    verify("", qExcess > 0 && qExcess <= 34 - digitLen_int_128(coeffIn.dw0, coeffIn.dw1));
+    verify("", qExcess > 0 && qExcess <= 34 - digitLen_int_128(coeffDw0, coeffDw1));
 
-    U128 coeffScaled = mulPow10_128_128(coeffIn.dw0, coeffIn.dw1, qExcess);
+    U128 coeffScaled = mulPow10_128_128(coeffDw0, coeffDw1, qExcess);
     verify("", digitLen_int_128(coeffScaled.dw0, coeffScaled.dw1) <= 34);
 
     // Successful clamping does not signal -- the value is numerically equal.
-    return decimalFNZ_128(sign, 6111, coeffScaled);
+    return decimalFNZ_64x64(sign, 6111, coeffScaled.dw0, coeffScaled.dw1);
 }
 
 static D128 finalizeZero_quiet(bool sign, int qExp, Residue residue) {
@@ -304,12 +311,11 @@ static D128 finalizeFullWidth_256_ctx(bool sign, int qExpIn, U256 u256In, Residu
     // so at least 5 digits of truncation are needed.
     verify("", precisionTruncationNeeded >= 5);
     Quot256Residue qr = div_256_pow10_q256res(u256In, precisionTruncationNeeded);
-    U128 coeff = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
     Residue totalResidue = residueMerge(qr.residue, residueIn);
     int qExp = qExpIn + precisionTruncationNeeded;
-    verify("", digitLen_int_128(coeff.dw0, coeff.dw1) == 34);
+    verify("", digitLen_int_128(qr.quotDw0, qr.quotDw1) == 34);
 
-    return roundAndPack_128_ctx(sign, qExp, coeff, totalResidue, rounding, ctxnull);
+    return roundAndPack_128_ctx(sign, qExp, qr.quotDw0, qr.quotDw1, totalResidue, rounding, ctxnull);
 }
 
 static D128 finalizeUnderflowRegion_256_ctx(bool sign, int qExp, U256 u256, Residue residue,
@@ -327,7 +333,6 @@ static D128 finalizeUnderflowRegion_256_ctx(bool sign, int qExp, U256 u256, Resi
     }
     verify("", truncationNeeded > 0 && truncationNeeded < digitLen);
     Quot128Residue qr = div_256_pow10_q128res(u256, truncationNeeded);
-    U128 coeffScaled = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
     Residue totalResidue = residueMerge(qr.residue, residue);
-    return finalizeSubnormal_ctx(sign, coeffScaled, totalResidue, rounding, ctxnull);
+    return finalizeSubnormal_ctx(sign, qr.quotDw0, qr.quotDw1, totalResidue, rounding, ctxnull);
 }
