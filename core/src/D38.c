@@ -4,7 +4,7 @@
 #include "D38Finalize.h" // finalize38_256
 #include "U256Mul.h"     // mul_256_128x128
 
-const D38 D38_ZERO = {.coeffLo64 = 0, .coeffHi64 = 0, .qExpSign = 0};
+const D38 D38_ZERO = {.coeffLo64 = 0, .coeffHi64 = 0, .qExpAndSignBit = 0};
 
 D38 d38_multiply(D38 x, D38 y) {
     bool zSign = d38_signFlag(x) != d38_signFlag(y);

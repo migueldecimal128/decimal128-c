@@ -11,34 +11,34 @@
 
 // D38 -- the 38-digit internal extended-precision domain (round-half-even, no
 // flags, no rounding modes) used by the exp/ln/log10 Padé kernels. Coefficient
-// as dword limbs; qExpSign packs the signed quantum exponent over the sign bit.
+// as dword limbs; qExpAndSignBit packs the signed quantum exponent over the sign bit.
 typedef struct {
     int64_t coeffLo64;
     int64_t coeffHi64;
-    int32_t qExpSign;
+    int32_t qExpAndSignBit;
 } D38;
 
 // From an explicit sign, qExp, and coefficient.
 static inline D38 d38_fromSignQExp(bool sign, int qExp, U128 u128) {
     D38 d = {.coeffLo64 = u128.dw0, .coeffHi64 = u128.dw1,
-             .qExpSign = (int32_t)(((uint32_t)qExp << 1) | (uint32_t)(sign ? 1 : 0))};
+             .qExpAndSignBit = (int32_t)(((uint32_t)qExp << 1) | (uint32_t)(sign ? 1 : 0))};
     return d;
 }
 
-// From a packed qExpSign field and the coefficient as raw dword limbs (lo, hi)
+// From a packed qExpAndSignBit field and the coefficient as raw dword limbs (lo, hi)
 // on the signed int64 surface. The Swift raw-limb D38 ctor.
-static inline D38 d38_fromQExpSignBit_64x64(int32_t qExpSignBit, int64_t coeffLo64, int64_t coeffHi64) {
-    D38 d = {.coeffLo64 = coeffLo64, .coeffHi64 = coeffHi64, .qExpSign = qExpSignBit};
+static inline D38 d38_fromQExpAndSignBit_64x64(int32_t qExpAndSignBit, int64_t coeffLo64, int64_t coeffHi64) {
+    D38 d = {.coeffLo64 = coeffLo64, .coeffHi64 = coeffHi64, .qExpAndSignBit = qExpAndSignBit};
     return d;
 }
 
-static inline int d38_qExp(D38 x) { return (int)(x.qExpSign >> 1); }
-static inline int d38_signBit(D38 x) { return (int)(x.qExpSign & 1); }
+static inline int d38_qExp(D38 x) { return (int)(x.qExpAndSignBit >> 1); }
+static inline int d38_signBit(D38 x) { return (int)(x.qExpAndSignBit & 1); }
 static inline bool d38_signFlag(D38 x) { return d38_signBit(x) != 0; }
 static inline bool d38_isZero(D38 x) { return isZero_bool_128(x.coeffLo64, x.coeffHi64); }
 static inline U128 d38_u128(D38 x) { return fromLoHi_128_64x64(x.coeffLo64, x.coeffHi64); }
 static inline int d38_digitLen(D38 x) { return digitLen_int_128(x.coeffLo64, x.coeffHi64); }
-static inline D38 d38_negated(D38 x) { return d38_fromQExpSignBit_64x64(x.qExpSign ^ 1, x.coeffLo64, x.coeffHi64); }
+static inline D38 d38_negated(D38 x) { return d38_fromQExpAndSignBit_64x64(x.qExpAndSignBit ^ 1, x.coeffLo64, x.coeffHi64); }
 static inline int d38_sciExp(D38 x) { return d38_qExp(x) + d38_digitLen(x) - 1; }
 
 extern const D38 D38_ZERO;

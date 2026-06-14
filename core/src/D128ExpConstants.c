@@ -5,7 +5,7 @@
 // strings (Swift D128ExpConstants). The Q weights are P(-z) (odd indices
 // negated). Do not edit by hand -- regenerate.
 
-const D38 D38_EIGHT = {.coeffLo64 = (int64_t)0x0000000000000008ULL, .coeffHi64 = (int64_t)0x0000000000000000ULL, .qExpSign = 0}; // 8
+const D38 D38_EIGHT = {.coeffLo64 = (int64_t)0x0000000000000008ULL, .coeffHi64 = (int64_t)0x0000000000000000ULL, .qExpAndSignBit = 0}; // 8
 
 // ln(10) to 50 digits: LN10_50_COEFF x 10^-49 (limbs from the exact Kotlin value).
 const U256 LN10_50_COEFF = {

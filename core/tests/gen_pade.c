@@ -10,8 +10,8 @@
 static void emit1(const char *name, const char *s) {
     D38 d = d38_parse(s);
     printf("const D38 %s = {.coeffLo64 = (int64_t)0x%016llxULL, .coeffHi64 = "
-           "(int64_t)0x%016llxULL, .qExpSign = %d}; // %s\n",
-           name, (unsigned long long)d.coeffLo64, (unsigned long long)d.coeffHi64, d.qExpSign, s);
+           "(int64_t)0x%016llxULL, .qExpAndSignBit = %d}; // %s\n",
+           name, (unsigned long long)d.coeffLo64, (unsigned long long)d.coeffHi64, d.qExpAndSignBit, s);
 }
 
 static void emitArray(const char *name, const char *const *strs, int n, int negateOdd) {
@@ -20,7 +20,7 @@ static void emitArray(const char *name, const char *const *strs, int n, int nega
         D38 d = d38_parse(strs[i]);
         if (negateOdd && (i & 1)) { d = d38_negated(d); }
         printf("    {(int64_t)0x%016llxULL, (int64_t)0x%016llxULL, %d},\n",
-               (unsigned long long)d.coeffLo64, (unsigned long long)d.coeffHi64, d.qExpSign);
+               (unsigned long long)d.coeffLo64, (unsigned long long)d.coeffHi64, d.qExpAndSignBit);
     }
     printf("};\n");
 }
