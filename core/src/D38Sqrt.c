@@ -8,8 +8,7 @@
 D38 d38_sqrt(D38 x) {
     if (d38_isZero(x)) {
         // sqrt(+-0) = +0 with halved exponent; the internal domain has no -0.
-        U128 zero = {.dw0 = 0, .dw1 = 0};
-        return d38_fromSignQExp(false, d38_qExp(x) >> 1, zero);
+        return d38_fromSignQExp_64x64(false, d38_qExp(x) >> 1, 0, 0);
     }
     verify("", !d38_signFlag(x));
 

@@ -21,8 +21,7 @@ D38 d38_square(D38 x) {
 
 D38 d38_fromInt(int64_t n) {
     uint64_t mag = (n < 0) ? (~(uint64_t)n + 1) : (uint64_t)n; // |n|
-    U128 u = {.dw0 = (int64_t)mag, .dw1 = 0};
-    return d38_fromSignQExp(n < 0, 0, u);
+    return d38_fromSignQExp_64x64(n < 0, 0, (int64_t)mag, 0);
 }
 
 void parseD38Weights(const char *const *strings, int count, D38 *out) {

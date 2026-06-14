@@ -19,11 +19,11 @@ static D38 scaleDownTailD38(bool sign, int qExp, int64_t u128Dw0, int64_t u128Dw
         if (isZero_bool_128(candidate.dw0, candidate.dw1)) {
             return D38_ZERO;
         }
-        return d38_fromSignQExp(sign, qExp, candidate);
+        return d38_fromSignQExp_64x64(sign, qExp, candidate.dw0, candidate.dw1);
     }
     // Round pushed us to == 10^38: scale down by 10 (exact).
     verify("", cmp_int_128x128(candidate.dw0, candidate.dw1, pow10_128_dw0(38), pow10_128_dw1(38)) == 0);
-    return d38_fromSignQExp(sign, qExp + 1, fromLoHi_128_64x64(pow10_128_dw0(37), pow10_128_dw1(37)));
+    return d38_fromSignQExp_64x64(sign, qExp + 1, pow10_128_dw0(37), pow10_128_dw1(37));
 }
 
 D38 finalize38_128(bool sign, int qExp, U128 u128, Residue residue) {
@@ -37,10 +37,10 @@ D38 finalize38_128(bool sign, int qExp, U128 u128, Residue residue) {
             return D38_ZERO;
         }
         if (cmp_int_128x128(rounded.dw0, rounded.dw1, pow10_128_dw0(38), pow10_128_dw1(38)) < 0) {
-            return d38_fromSignQExp(sign, qExp, rounded);
+            return d38_fromSignQExp_64x64(sign, qExp, rounded.dw0, rounded.dw1);
         }
         verify("", cmp_int_128x128(rounded.dw0, rounded.dw1, pow10_128_dw0(38), pow10_128_dw1(38)) == 0);
-        return d38_fromSignQExp(sign, qExp + 1, fromLoHi_128_64x64(pow10_128_dw0(37), pow10_128_dw1(37)));
+        return d38_fromSignQExp_64x64(sign, qExp + 1, pow10_128_dw0(37), pow10_128_dw1(37));
     }
     // u128 >= 10^38: scale down by 10, merging residues.
     Quot128Residue qr = div1e1_q128res_128_magic(u128.dw0, u128.dw1);

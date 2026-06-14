@@ -18,9 +18,11 @@ typedef struct {
     int32_t qExpAndSignBit;
 } D38;
 
-// From an explicit sign, qExp, and coefficient.
-static inline D38 d38_fromSignQExp(bool sign, int qExp, U128 u128) {
-    D38 d = {.coeffLo64 = u128.dw0, .coeffHi64 = u128.dw1,
+// From an explicit sign, qExp, and the coefficient as raw dword limbs (lo, hi).
+// Packs (qExp << 1 | sign) and stores the limbs directly — D38 is built only
+// from limbs (no U128-accepting factory).
+static inline D38 d38_fromSignQExp_64x64(bool sign, int qExp, int64_t coeffLo64, int64_t coeffHi64) {
+    D38 d = {.coeffLo64 = coeffLo64, .coeffHi64 = coeffHi64,
              .qExpAndSignBit = (int32_t)(((uint32_t)qExp << 1) | (uint32_t)(sign ? 1 : 0))};
     return d;
 }

@@ -11,8 +11,7 @@ D38 d38_roundToIntegralTiesToAway(D38 x) {
         return x; // already integral
     }
     if (d38_isZero(x)) {
-        U128 zero = {.dw0 = 0, .dw1 = 0};
-        return d38_fromSignQExp(d38_signFlag(x), 0, zero);
+        return d38_fromSignQExp_64x64(d38_signFlag(x), 0, 0, 0);
     }
     bool sign = d38_signFlag(x);
     int dropDigits = -q;
@@ -23,10 +22,9 @@ D38 d38_roundToIntegralTiesToAway(D38 x) {
         quot = add_128_128x128(quot.dw0, quot.dw1, 1, 0); // ties away from zero
     }
     if (isZero_bool_128(quot.dw0, quot.dw1)) {
-        U128 zero = {.dw0 = 0, .dw1 = 0};
-        return d38_fromSignQExp(sign, 0, zero);
+        return d38_fromSignQExp_64x64(sign, 0, 0, 0);
     }
-    return d38_fromSignQExp(sign, 0, quot);
+    return d38_fromSignQExp_64x64(sign, 0, quot.dw0, quot.dw1);
 }
 
 int64_t d38_toLongOrMin(D38 x) {

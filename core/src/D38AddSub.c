@@ -94,8 +94,7 @@ static D38 subMagUnalignedFnzFnz(bool zSign, D38 m, D38 s) {
                                     sScaled.dw0, sScaled.dw1, sScaled.dw2, sScaled.dw3);
         verify("", isZero_bool_128(diff.dw2, diff.dw3));
         verify("", cmp_int_128x128(diff.dw0, diff.dw1, pow10_128_dw0(38), pow10_128_dw1(38)) < 0);
-        U128 lo = {.dw0 = diff.dw0, .dw1 = diff.dw1};
-        return d38_fromSignQExp(zSign, mQ, lo);
+        return d38_fromSignQExp_64x64(zSign, mQ, diff.dw0, diff.dw1);
     }
 
     verify("", mDigitLen <= 38);

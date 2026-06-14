@@ -312,7 +312,7 @@ D38 d38_parse(const char *s) {
     }
     FiniteParseResult r = parseFiniteValueText(sign, ch, &txt, 38);
     if (r.status == PARSE_STATUS_SUCCESS && r.residue == RESIDUE_EXACT) {
-        return d38_fromSignQExp(r.sign, r.qExp, r.coeff);
+        return d38_fromSignQExp_64x64(r.sign, r.qExp, r.coeff.dw0, r.coeff.dw1);
     }
     impossible("D38 parse error");
 }

@@ -37,7 +37,7 @@ static D128 expImplFNZ(D128 x, Round rounding, Context *ctxnull) {
         return d128_signFlag(x) ? transcendentalUnderflow(rounding, ctxnull)
                                 : transcendentalOverflow(rounding, ctxnull);
     }
-    D38 xd = d38_fromSignQExp(d128_signFlag(x), d128_qExp(x), d128_u128(x));
+    D38 xd = d38_fromSignQExp_64x64(d128_signFlag(x), d128_qExp(x), x.ubdLo64, d128_hi49(x));
 
     // Range reduction: n = round(x/ln10), r = x - n*ln10.
     D38 nDec = d38_roundToIntegralTiesToAway(d38_divide(xd, LN10));
@@ -65,7 +65,7 @@ static D128 expImplFNZ(D128 x, Round rounding, Context *ctxnull) {
 }
 
 static D128 exp10ImplFNZ(D128 x, Round rounding, Context *ctxnull) {
-    D38 xd = d38_fromSignQExp(d128_signFlag(x), d128_qExp(x), d128_u128(x));
+    D38 xd = d38_fromSignQExp_64x64(d128_signFlag(x), d128_qExp(x), x.ubdLo64, d128_hi49(x));
 
     // Exact fast path: 10^(integer) is exact.
     int64_t l = d38_toLongOrMin(xd);

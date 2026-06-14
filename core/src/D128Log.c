@@ -54,15 +54,14 @@ static bool isExactPowerOf10(D128 x) {
 }
 
 static D128 logImplFNZ(D128 x, bool isLog10, Round rounding, Context *ctxnull) {
-    D38 xd = d38_fromSignQExp(false, d128_qExp(x), d128_u128(x));
+    D38 xd = d38_fromSignQExp_64x64(false, d128_qExp(x), x.ubdLo64, d128_hi49(x));
 
     // Argument reduction: x = k*10^e; c' = x / (k*10^e) in [~0.75, 1.5).
     int eExp = d38_sciExp(xd);
     int k = extractKMostSigDigitRounded(xd);
     if (k == 10) { k = 1; eExp += 1; }
 
-    U128 kU = {.dw0 = k, .dw1 = 0};
-    D38 divisor = d38_fromSignQExp(false, eExp, kU);
+    D38 divisor = d38_fromSignQExp_64x64(false, eExp, k, 0);
     D38 cPrime = d38_divide(xd, divisor);
 
     // Variable square-root reduction until z = c'-1 is small enough for the Pade.
