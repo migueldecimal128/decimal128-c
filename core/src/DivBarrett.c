@@ -243,22 +243,6 @@ Quot128Residue div_256_pow10_q128res_barrett(U256 x, int pow10) {
 
 // MARK: - Barrett loops (chunked by BARRETT_POW10_MAX)
 
-Quot128Residue div_128_pow10_q128res_barrett_loop(U128 x, int pow10) {
-    verify("", pow10 >= 0 && pow10 <= 77);
-    int pow10Remaining = pow10;
-    Residue residue = RESIDUE_EXACT;
-    U128 t128 = x;
-    while (pow10Remaining > 0) {
-        int pow10Step = imin(pow10Remaining, BARRETT_POW10_MAX);
-        Quot128Residue qr = div_128_pow10_q128res_barrett(t128, pow10Step);
-        t128 = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
-        residue = residueMerge(qr.residue, residue);
-        pow10Remaining -= BARRETT_POW10_MAX;
-    }
-    Quot128Residue r = {.quotDw0 = t128.dw0, .quotDw1 = t128.dw1, .residue = residue};
-    return r;
-}
-
 Quot128Residue div_256_pow10_q128res_barrett_loop(U256 x, int pow10) {
     verify("", pow10 >= 0 && pow10 <= 77);
     int pow10Remaining = pow10;
