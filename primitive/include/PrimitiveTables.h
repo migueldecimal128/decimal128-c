@@ -57,8 +57,9 @@ static inline U128 pow10U128(int p) { return fromLoHi_128_64x64(pow10_128_dw0(p)
 
 // The canonical-coefficient bound predicates over 10^34, the seam form of
 // Core's `coeff < POW10_34` / `coeff >= POW10_34` (native 128-bit operators on
-// Swift). Naming follows isZero_bool_128. The _38 pair is deferred until D38
-// needs it (matches the Swift/Java/Kotlin ports).
+// Swift). Naming follows isZero_bool_128. No fixed _38 pair was added: the
+// general cmp_int_128x128_pow10 (below) serves the 10^38 and variable-power
+// compares (D40).
 static inline bool isLt_pow10_34_bool_128(int64_t dw0, int64_t dw1) {
     return cmp_int_128x128(dw0, dw1, pow10_128_dw0(34), pow10_128_dw1(34)) < 0;
 }
