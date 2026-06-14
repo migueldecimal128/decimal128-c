@@ -31,8 +31,7 @@ D128 stripTrailingZerosImpl(D128 x, int maxToStrip, Context *ctxnull) {
     if (ss.stripCount == 0) {
         return x;
     }
-    U128 stripped = {.dw0 = ss.strippedDw0, .dw1 = ss.strippedDw1};
-    return decimalFNZ_128(d128_signFlag(x), xQ + ss.stripCount, stripped);
+    return decimalFNZ_64x64(d128_signFlag(x), xQ + ss.stripCount, ss.strippedDw0, ss.strippedDw1);
 }
 
 D128 d128_stripTrailingZeros(D128 x, int maxToStrip) {

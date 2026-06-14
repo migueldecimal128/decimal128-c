@@ -106,7 +106,7 @@ static D128 finalizeZero_ctx(bool sign, int qExp, Residue residue, Round roundin
         if (qExp < -6176) {
             return finalizeUnderflowRegion_128_ctx(sign, qExp, u128_one(), residue, rounding, ctxnull);
         } else {
-            z = decimalFNZ_128(sign, qExp, u128_one());
+            z = decimalFNZ_64x64(sign, qExp, 1, 0);
         }
     } else {
         z = d128_zero(sign, qExp);
@@ -274,7 +274,7 @@ D128 maxFiniteMagnitude(bool sign) {
 }
 
 D128 minFiniteMagnitude(bool sign) {
-    return decimalFNZ_128(sign, -6176, u128_one());
+    return decimalFNZ_64x64(sign, -6176, 1, 0);
 }
 
 // MARK: - 256-bit finalize (wide products)
