@@ -62,7 +62,7 @@ D128 d128_infinity(bool sign) {
 D128 d128_nan_64x64(bool sign, bool signaling, int64_t payloadDw0, int64_t payloadDw1) {
     int64_t payload110Lo;
     int64_t payload110Hi;
-    if (cmp_int_128x128(payloadDw0, payloadDw1, pow10_128_dw0(33), pow10_128_dw1(33)) >= 0) {
+    if (cmp_int_128x128_pow10(payloadDw0, payloadDw1, 33) >= 0) {
         payload110Lo = 0;
         payload110Hi = 0;
     } else {

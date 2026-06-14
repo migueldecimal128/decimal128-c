@@ -67,6 +67,13 @@ static inline bool isGe_pow10_34_bool_128(int64_t dw0, int64_t dw1) {
     return cmp_int_128x128(dw0, dw1, pow10_128_dw0(34), pow10_128_dw1(34)) >= 0;
 }
 
+// Core's `cmp(coeff, 10^p)` against the POW10 table, with both dword lookups
+// folded into the Primitive layer so Core carries no table reads. Returns the
+// cmp_int_128x128 sign code (<0 / 0 / >0); Core applies the relational test.
+static inline int cmp_int_128x128_pow10(int64_t dw0, int64_t dw1, int p) {
+    return cmp_int_128x128(dw0, dw1, pow10_128_dw0(p), pow10_128_dw1(p));
+}
+
 // POW5_64 region -- 5^p (p <= 13) as a single int64_t limb at flat offset
 // POW5_64_BASE + p, folded into the POW10 tail so the read shares the `& 0xFF`
 // BCE mask. Returns int64_t (5^13 < 2^31, so the sign bit is always clear).

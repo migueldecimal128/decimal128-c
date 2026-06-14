@@ -12,8 +12,7 @@
 #include "D38Sqrt.h"             // d38_sqrt
 #include "DivPow10.h"            // div_128_pow10_checked_q128res
 #include "Finalize.h"            // finalize_256_ctx
-#include "PrimitiveTables.h"     // pow10_128_dw0/Dw1, cmp_int_128x128
-#include "U128Arith.h"
+#include "PrimitiveTables.h"     // cmp_int_128x128_pow10
 #include "Verify.h"
 
 D38 padeEval(D38 zArg, const D38 *P, int pCount, const D38 *Q, int qCount) {
@@ -50,7 +49,7 @@ static int extractKMostSigDigitRounded(D38 x) {
 static bool isExactPowerOf10(D128 x) {
     int digitLen = d128_digitLen(x);
     U128 c = d128_u128(x);
-    return cmp_int_128x128(c.dw0, c.dw1, pow10_128_dw0(digitLen - 1), pow10_128_dw1(digitLen - 1)) == 0;
+    return cmp_int_128x128_pow10(c.dw0, c.dw1, digitLen - 1) == 0;
 }
 
 static D128 logImplFNZ(D128 x, bool isLog10, Round rounding, Context *ctxnull) {

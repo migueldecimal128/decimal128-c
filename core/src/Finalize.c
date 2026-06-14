@@ -195,8 +195,8 @@ static D128 finalizeSubnormal_ctx(bool sign, int64_t coeffDw0, int64_t coeffDw1,
         U128 rounded = add_128_128x128(coeffT0, coeffT1, 1, 0);
         coeffT0 = rounded.dw0;
         coeffT1 = rounded.dw1;
-        verify("", cmp_int_128x128(coeffT0, coeffT1, pow10_128_dw0(34), pow10_128_dw1(34)) <= 0);
-        if (cmp_int_128x128(coeffT0, coeffT1, pow10_128_dw0(34), pow10_128_dw1(34)) == 0) {
+        verify("", cmp_int_128x128_pow10(coeffT0, coeffT1, 34) <= 0);
+        if (cmp_int_128x128_pow10(coeffT0, coeffT1, 34) == 0) {
             coeffT0 = pow10_128_dw0(33);
             coeffT1 = pow10_128_dw1(33);
             qExpT += 1;
@@ -224,7 +224,7 @@ static D128 roundAndPack_128_ctx(bool sign, int qExpIn, int64_t coeffDw0, int64_
         coeff0 = incremented.dw0;
         coeff1 = incremented.dw1;
         // Step 6.2: rollover.
-        if (cmp_int_128x128(coeff0, coeff1, pow10_128_dw0(34), pow10_128_dw1(34)) == 0) {
+        if (cmp_int_128x128_pow10(coeff0, coeff1, 34) == 0) {
             coeff0 = pow10_128_dw0(33);
             coeff1 = pow10_128_dw1(33);
             qExp += 1;
