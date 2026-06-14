@@ -122,15 +122,14 @@ D128 bid128Decode(int64_t bidHi, int64_t bidLo) {
     // Finite: assemble the 113-bit coefficient from the prefix and T.
     int64_t dw1Bits = (int64_t)((uint64_t)coeffHiPrefix << (t - 64)) | coeffTHi;
     int64_t dw0Bits = bidLo;
-    U128 coeff = fromLoHi_128_64x64(dw0Bits, dw1Bits);
 
     // Non-canonical finite coefficient (> 10^34 - 1) is treated as zero.
-    if (isZero_bool_128(coeff.dw0, coeff.dw1)
+    if (isZero_bool_128(dw0Bits, dw1Bits)
         || ucmp_int_64x64(dw1Bits, COEFF_MAX_HI) > 0
         || (dw1Bits == COEFF_MAX_HI && ucmp_int_64x64(dw0Bits, COEFF_MAX_LO) > 0)) {
         return d128_zero(sign, qExp);
     }
-    return decimalFNZ_128(sign, qExp, coeff);
+    return decimalFNZ_64x64(sign, qExp, dw0Bits, dw1Bits);
 }
 
 // MARK: - D128 convenience surface
