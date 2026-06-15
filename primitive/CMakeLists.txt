@@ -12,6 +12,7 @@ add_library(primitive
     src/U256DivRem64.c
     src/DivMagic.c
     src/DivPow10Barrett.c
+    src/DivPow10Direct.c
     src/U128Strip.c
     src/Rrmp10Kernel.c
     src/Rrmp10Tables.c

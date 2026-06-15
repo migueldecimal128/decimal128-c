@@ -2,10 +2,10 @@
 #include "DivPow10.h"
 
 #include "CalcBitLenDigitLen.h" // digitLen_int_128, digitLen_int_256
-#include "DivBarrett.h"         // div_128/256_pow10_q*res_barrett[_loop]
-#include "DivDirect.h"          // div_128_pow10_q128res_direct
+#include "DivBarrett.h"         // div_256_pow10_q128res_barrett_loop
 #include "DivMagic.h"           // div1e1_q128res_128_magic
-#include "DivPow10Barrett.h"    // BARRETT_POW10_MAX
+#include "DivPow10Barrett.h"    // divPow10_q*res_*_barrett, BARRETT_POW10_MAX
+#include "DivPow10Direct.h"     // divPow10_q128res_128_direct
 #include "DivRangeRecipMulPow10.h" // div_128_pow10_q128res_rrmp10
 #include "Residue.h"            // residueFromDecadeWithDigitLen_128/256, residueMerge
 #include "U128Arith.h"          // isZero_bool_128
@@ -20,9 +20,9 @@ Quot128Residue div_128_pow10_q128res(U128 x, int pow10) {
             if (pow10 == 1) {
                 return div1e1_q128res_128_magic(x.dw0, x.dw1);
             }
-            return div_128_pow10_q128res_barrett(x, pow10);
+            return divPow10_q128res_128_barrett(x.dw0, x.dw1, pow10);
         }
-        return div_128_pow10_q128res_direct(x, pow10);
+        return divPow10_q128res_128_direct(x.dw0, x.dw1, pow10);
     }
     return div_128_pow10_q128res_rrmp10(x, pow10);
 }
@@ -55,7 +55,7 @@ Quot256Residue div_256_pow10_q256res(U256 x, int pow10) {
     U256 quotient = x;
     while (pow10Remaining > 0 && !isZero_bool_128(quotient.dw2, quotient.dw3)) {
         int chunk = imin(pow10Remaining, BARRETT_POW10_MAX);
-        Quot256Residue qr = div_256_pow10_q256res_barrett(quotient, chunk);
+        Quot256Residue qr = divPow10_q256res_256_barrett(quotient.dw0, quotient.dw1, quotient.dw2, quotient.dw3, chunk);
         U256 quot = {.dw0 = qr.quotDw0, .dw1 = qr.quotDw1, .dw2 = qr.quotDw2, .dw3 = qr.quotDw3};
         totalResidue = residueMerge(qr.residue, totalResidue);
         quotient = quot;
@@ -64,8 +64,7 @@ Quot256Residue div_256_pow10_q256res(U256 x, int pow10) {
     while (pow10Remaining > 0) {
         verify("", isZero_bool_128(quotient.dw2, quotient.dw3));
         int chunk = imin(pow10Remaining, BARRETT_POW10_MAX);
-        U128 lo = {.dw0 = quotient.dw0, .dw1 = quotient.dw1};
-        Quot128Residue qr = div_128_pow10_q128res_barrett(lo, chunk);
+        Quot128Residue qr = divPow10_q128res_128_barrett(quotient.dw0, quotient.dw1, chunk);
         totalResidue = residueMerge(qr.residue, totalResidue);
         U256 next = {.dw0 = qr.quotDw0, .dw1 = qr.quotDw1, .dw2 = 0, .dw3 = 0};
         quotient = next;
@@ -89,7 +88,7 @@ Quot128Residue div_256_pow10_q128res(U256 x, int pow10) {
         return div_128_pow10_q128res(lo, pow10);
     }
     if (pow10 <= BARRETT_POW10_MAX) {
-        return div_256_pow10_q128res_barrett(x, pow10);
+        return divPow10_q128res_256_barrett(x.dw0, x.dw1, x.dw2, x.dw3, pow10);
     }
     return div_256_pow10_q128res_barrett_loop(x, pow10);
 }

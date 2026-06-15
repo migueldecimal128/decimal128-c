@@ -6,8 +6,9 @@
 #include "Quot64Rem64.h"
 #include "Quot256Rem64.h"
 #include "PrimitiveTables.h" // pow5_64, BARRETT_POW5_MU, MASK54L
+#include "Residue.h"     // residueFromRemainderPow10_64
 #include "Tier0.h"  // lo32_64, hi32_64, ushr_64_64
-#include "U128Arith.h"   // shr_128_128
+#include "U128Arith.h"   // shr_128_128, isZero_bool_128
 #include "U256.h"
 #include "U256Shift.h"   // shr_256_256
 #include "Verify.h"
@@ -251,4 +252,36 @@ Quot256Rem64 divPow10_q256r64_256_barrett(
     int64_t remainder5 = qr.remDw0;
     int64_t remainder10 = shl(remainder5, pow10) | loBits;
     return q256r64(qr.quotDw0, qr.quotDw1, qr.quotDw2, qr.quotDw3, remainder10);
+}
+
+// MARK: - Residue-classifying entries (D42)
+
+Quot128Residue divPow10_q128res_128_barrett(int64_t xDw0, int64_t xDw1, int pow10) {
+    verify("", (pow10 >= 1) && (pow10 <= BARRETT_POW10_MAX));
+    Quot128Rem64 qr = divPow10_q128r64_128_barrett(xDw0, xDw1, pow10);
+    Residue residue = residueFromRemainderPow10_64(qr.remDw0, pow10);
+    Quot128Residue r = {.quotDw0 = qr.quotDw0, .quotDw1 = qr.quotDw1, .residue = residue};
+    return r;
+}
+
+Quot128Residue divPow10_q128res_256_barrett(
+        int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3, int pow10) {
+    verify("", pow10 >= 0 && pow10 <= BARRETT_POW10_MAX);
+    Quot256Rem64 qr = divPow10_q256r64_256_barrett(xDw0, xDw1, xDw2, xDw3, pow10);
+    if (!isZero_bool_128(qr.quotDw2, qr.quotDw3)) {
+        impossible("divPow10_q128res_256_barrett: quotient overflows U128");
+    }
+    Residue residue = residueFromRemainderPow10_64(qr.remDw0, pow10);
+    Quot128Residue r = {.quotDw0 = qr.quotDw0, .quotDw1 = qr.quotDw1, .residue = residue};
+    return r;
+}
+
+Quot256Residue divPow10_q256res_256_barrett(
+        int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3, int pow10) {
+    verify("", (pow10 >= 1) && (pow10 <= BARRETT_POW10_MAX));
+    Quot256Rem64 qr = divPow10_q256r64_256_barrett(xDw0, xDw1, xDw2, xDw3, pow10);
+    Residue residue = residueFromRemainderPow10_64(qr.remDw0, pow10);
+    Quot256Residue r = {.quotDw0 = qr.quotDw0, .quotDw1 = qr.quotDw1,
+                        .quotDw2 = qr.quotDw2, .quotDw3 = qr.quotDw3, .residue = residue};
+    return r;
 }

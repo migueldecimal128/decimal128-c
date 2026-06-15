@@ -10,7 +10,6 @@ add_library(core
     src/D128SerdeBid.c
     src/D128SerdeDpd.c
     src/Context.c
-    src/DivDirect.c
     src/DivBarrett.c
     src/DivRangeRecipMulPow10.c
     src/DivPow10.c
