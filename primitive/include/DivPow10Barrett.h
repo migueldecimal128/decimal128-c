@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 #include "Quot128Rem64.h"
+#include "Quot256Rem64.h"
 
 // The 128-bit exact-remainder Barrett pow10 unit (D20). Divides a U128 by
 // 10^k (k in 1..BARRETT_POW10_MAX) returning the full quotient and exact
@@ -14,7 +15,8 @@
 
 Quot128Rem64 divPow10_q128r64_128_barrett(int64_t xDw0, int64_t xDw1, int pow10);
 
-// 32-bit chunk Barrett kernel, shared with core's 256-bit Barrett side.
-Quot128Rem64 barrett_128_32_mu_q128r64(int64_t xDw0, int64_t xDw1, int64_t denom, int64_t mu);
+// x / 10^pow10 (256-bit dividend) with the exact 64-bit remainder.
+Quot256Rem64 divPow10_q256r64_256_barrett(
+        int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3, int pow10);
 
 #endif
