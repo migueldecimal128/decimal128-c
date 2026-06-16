@@ -1,0 +1,179 @@
+// SPDX-License-Identifier: MIT
+#include "bid_inputs.hpp"
+
+// Deterministic generators producing CANONICAL decimal128 values (coefficient
+// strictly < 10^34), which is what makes the correctness gate meaningful: two
+// conforming, correctly-rounded implementations must agree bit-for-bit on
+// canonical finite inputs. Coefficients are built with unsigned __int128.
+//
+// Implemented: N, SE, NE, FE, CX, DQ, DL, SV. RT (Intel readtest corpus) still
+// needs the rosetta operand parser wired in — falls back to N for now.
+
+namespace bench {
+namespace {
+
+using u128 = unsigned __int128;
+
+// 10^k for k in 0..38 (10^34 < 2^113 < 2^128).
+u128 pow10(int k) {
+    u128 p = 1;
+    for (int i = 0; i < k; ++i) p *= 10;
+    return p;
+}
+
+// splitmix64 — deterministic, platform-stable; both libraries see identical
+// inputs across runs and machines.
+struct Rng {
+    uint64_t s;
+    explicit Rng(uint64_t seed) : s(seed) {}
+    uint64_t next() {
+        uint64_t z = (s += 0x9E3779B97F4A7C15ull);
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+        z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+        return z ^ (z >> 31);
+    }
+    u128 next128() { return ((u128)next() << 64) | next(); }
+    int range(int lo, int hi) { return lo + (int)(next() % (uint64_t)(hi - lo + 1)); }
+    bool sign() { return (next() & 1) != 0; }
+};
+
+// A coefficient with exactly k decimal digits: value in [10^(k-1), 10^k - 1].
+// k is clamped to 1..34.
+u128 coeff_kdigits(Rng& r, int k) {
+    if (k < 1) k = 1;
+    if (k > 34) k = 34;
+    u128 lo = pow10(k - 1);
+    u128 span = pow10(k) - lo; // 10^k - 10^(k-1)
+    return lo + (r.next128() % span);
+}
+
+Bid128 make_bid_c(bool sign, int unbiasedExp, u128 coeff) {
+    return make_bid(sign, unbiasedExp, (uint64_t)(coeff >> 64), (uint64_t)coeff);
+}
+
+// Random canonical finite: random digit length, moderate exponent band so
+// arithmetic does not constantly overflow/underflow (which would collapse to
+// special-value fast paths and corrupt timing).
+Bid128 randFinite(Rng& r, int expLo = -40, int expHi = 40) {
+    int k = r.range(1, 34);
+    return make_bid_c(r.sign(), r.range(expLo, expHi), coeff_kdigits(r, k));
+}
+
+const Bid128 kSpecials[6] = {
+    bid_zero(false), bid_zero(true), bid_inf(false),
+    bid_inf(true),   bid_qnan(false), bid_snan(false)
+};
+
+} // namespace
+
+std::vector<BinaryPair> generate_binary(InputClass cls, std::size_t n, uint64_t seed) {
+    Rng r(seed);
+    std::vector<BinaryPair> out;
+    out.reserve(n);
+
+    for (std::size_t i = 0; i < n; ++i) {
+        switch (cls) {
+        case InputClass::N:
+            out.push_back({randFinite(r), randFinite(r)});
+            break;
+
+        case InputClass::SE: { // same exponent
+            int e = r.range(-40, 40);
+            int ka = r.range(1, 34), kb = r.range(1, 34);
+            out.push_back({make_bid_c(r.sign(), e, coeff_kdigits(r, ka)),
+                           make_bid_c(r.sign(), e, coeff_kdigits(r, kb))});
+            break;
+        }
+        case InputClass::NE: { // exponents differ by 2..4
+            int e = r.range(-40, 40), d = r.range(2, 4);
+            int ka = r.range(1, 34), kb = r.range(1, 34);
+            out.push_back({make_bid_c(r.sign(), e,     coeff_kdigits(r, ka)),
+                           make_bid_c(r.sign(), e + d, coeff_kdigits(r, kb))});
+            break;
+        }
+        case InputClass::FE: { // far-apart exponents (large alignment shift)
+            int ka = r.range(1, 34), kb = r.range(1, 34);
+            out.push_back({make_bid_c(r.sign(), r.range(20, 40), coeff_kdigits(r, ka)),
+                           make_bid_c(r.sign(), r.range(-40, -20), coeff_kdigits(r, kb))});
+            break;
+        }
+        case InputClass::CX: { // near-cancellation: x and -(x +/- tiny) at same exp
+            int e = r.range(-40, 40), k = r.range(20, 34);
+            u128 c = coeff_kdigits(r, k);
+            u128 delta = (u128)r.range(0, 9); // collapse ~k digits down to ~1
+            bool s = r.sign();
+            out.push_back({make_bid_c(s, e, c), make_bid_c(!s, e, c + delta)});
+            break;
+        }
+        case InputClass::DQ: { // divide quotient length: short (exact-ish) vs long
+            if (r.next() & 1) {           // short: dividend = q * divisor
+                u128 q = coeff_kdigits(r, r.range(1, 4));
+                u128 d = coeff_kdigits(r, r.range(1, 8));
+                u128 prod = q * d;        // may exceed 34 digits; reduce if so
+                while (prod >= pow10(34)) prod /= 10;
+                out.push_back({make_bid_c(r.sign(), r.range(-10, 10), prod),
+                               make_bid_c(r.sign(), r.range(-10, 10), d ? d : 1)});
+            } else {                      // long: coprime-ish random operands
+                out.push_back({randFinite(r, -10, 10), randFinite(r, -10, 10)});
+            }
+            break;
+        }
+        case InputClass::DL: { // digit-length sweep: both operands k digits, k cycles 1..34
+            int k = 1 + (int)(i % 34);
+            out.push_back({make_bid_c(r.sign(), r.range(-10, 10), coeff_kdigits(r, k)),
+                           make_bid_c(r.sign(), r.range(-10, 10), coeff_kdigits(r, k))});
+            break;
+        }
+        case InputClass::SV: // special value vs finite
+            out.push_back({kSpecials[r.next() % 6], randFinite(r)});
+            break;
+
+        case InputClass::RT: // TODO: load + decode Intel readtest operands
+        default:
+            out.push_back({randFinite(r), randFinite(r)});
+            break;
+        }
+    }
+    return out;
+}
+
+std::vector<Bid128> generate_unary(InputClass cls, std::size_t n, uint64_t seed) {
+    Rng r(seed);
+    std::vector<Bid128> out;
+    out.reserve(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        switch (cls) {
+        case InputClass::SV:
+            out.push_back(kSpecials[r.next() % 6]);
+            break;
+        case InputClass::DL:
+            out.push_back(make_bid_c(r.sign(), r.range(-10, 10), coeff_kdigits(r, 1 + (int)(i % 34))));
+            break;
+        case InputClass::N:
+        default:
+            // NOTE: includes negatives/zero; sqrt/ln of those yield NaN on BOTH
+            // sides (gate is NaN-payload-agnostic). Domain-limit per op for
+            // representative *timing* of transcendentals.
+            out.push_back(randFinite(r));
+            break;
+        }
+    }
+    return out;
+}
+
+std::vector<BinaryPair> generate_latency_binary(std::size_t n, uint64_t seed) {
+    Rng r(seed);
+    std::vector<BinaryPair> out;
+    out.reserve(n);
+    // Near-unit magnitude in [1.0, 2.0): leading digit 1, exp = -(k-1).
+    auto nearUnit = [&](void) -> Bid128 {
+        int k = r.range(2, 6);
+        u128 base = pow10(k - 1);
+        u128 coeff = base + (r.next128() % base); // [10^(k-1), 2*10^(k-1))
+        return make_bid_c(false, -(k - 1), coeff);
+    };
+    for (std::size_t i = 0; i < n; ++i) out.push_back({nearUnit(), nearUnit()});
+    return out;
+}
+
+} // namespace bench

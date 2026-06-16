@@ -1,4 +1,5 @@
 /build/
+/build-bench/
 .DS_Store
 
 # clangd index cache

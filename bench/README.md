@@ -1,0 +1,57 @@
+# libbid vs decimal128-c benchmark (skeleton)
+
+Microbenchmark comparing Intel **libbid** against **decimal128-c** on identical
+BID inputs. See the cross-session design notes in memory
+(`benchmark-libbid-vs-c.md`) for the full plan and op-pairing table.
+
+> **Status: SKELETON.** Tier-1 `add`/`mul`/`div` are wired as worked examples
+> (4 registrations each: {libbid, d128} × {throughput, latency}). Input
+> generators implement `N`/`SE`/`NE`/`FE`/`SV`; the rest are stubbed. The
+> correctness gate and most ops are TODO.
+
+## Files
+- `libbid_shim.h` — minimal `__bid128_*` prototypes in the chosen config (by
+  value, explicit rounding + flags). No dependency on libbid's header tangle.
+- `bid_inputs.{hpp,cpp}` — canonical BID input-class generators (deterministic).
+- `bridge.hpp` — fan a canonical input set into each lib's native form, ONCE,
+  outside the timed loop (kernel-only framing).
+- `bench_main.cpp` — the Google Benchmark registrations.
+
+## Build libbid first (matching config, optimized)
+The stock libbid build is unoptimized (`-O0`); you **must** set opt flags, and
+the config must match `libbid_shim.h`:
+```sh
+cd ~/Downloads/IntelRDFPMathLib20U4/LIBRARY
+make CC=cc CALL_BY_REF=0 GLOBAL_RND=0 GLOBAL_FLAGS=0 \
+     CFLAGS_OPT="-O2"                 # or "-O2 -march=native" (see below)
+# produces ./libbid.a
+```
+Build natively on the target (the ~2019 x86 box for headline numbers; the arm64
+Mac is a secondary "portable C" point). Don't cross-compile.
+
+## Build + run the benchmark
+```sh
+cd ~/VSCodeProjects/decimal128-c
+cmake -B build-bench -DDECIMAL128C_BENCH=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build build-bench --target bench_libbid_vs_d128
+./build-bench/bench/bench_libbid_vs_d128 --benchmark_repetitions=10 \
+     --benchmark_report_aggregates_only=true
+```
+
+## Fairness checklist (do NOT skip)
+- **Same explicit opt flags for both** libraries. `-march`/BMI2/ADX help
+  decimal128-c more than libbid (libbid is portable 32-bit-split C with no
+  `__int128`); measure both at `-O2` and `-O2 -march=native` and report which.
+- **decimal128-c assert posture must be the shipping one** (`verify`/`demand`):
+  benchmark the configuration the library actually ships, or the numbers lie.
+- **Correctness gate before trusting timing**: assert both produce bit-identical
+  BID output on the input set (TODO in `bench_main.cpp`).
+- On x86 **Linux** add `--benchmark_perf_counters=CYCLES,INSTRUCTIONS`, disable
+  turbo, set the `performance` governor. (Unavailable on macOS arm64.)
+
+## Known seam risk
+`bridge.hpp` includes decimal128-c's C headers under `extern "C"` and needs
+C++20 (designated initializers in inline headers). If a header won't compile as
+C++, fall back to a thin **C** shim TU exposing non-inline `extern "C"` wrappers
+— at the cost of a cross-TU call inside the timed loop (use LTO to recover
+inlining, or accept it for the slower ops).

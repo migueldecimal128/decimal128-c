@@ -23,3 +23,7 @@ add_compile_options(-fwrapv)
 add_subdirectory(primitive)
 add_subdirectory(core)
 add_subdirectory(rosetta)
+
+# Benchmark vs Intel libbid. No-op unless configured with -DDECIMAL128C_BENCH=ON
+# (the subdir early-returns otherwise), so normal builds are unaffected.
+add_subdirectory(bench)
