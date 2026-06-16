@@ -1,8 +1,11 @@
 # Benchmark findings: Intel libbid vs decimal128-c
 
 Context and results captured so far, so a session on another machine inherits the
-"why" behind the harness. **All numbers below are arm64 macOS, single unpinned
-runs — preliminary. The x86-2019 run is the real target (see Outstanding work).**
+"why" behind the harness. **Primary: x86-2019 (Intel i9-9880H Coffee Lake, macOS,
+base 2.3 GHz, no turbo/affinity pinning) — the headline arch. arm64 macOS
+retained below as cross-arch comparison (the "portable C" baseline). Linux perf
+controls (cycles/instructions, performance governor, `taskset` pinning) still
+outstanding.**
 
 For build/run mechanics and the fairness checklist, see `README.md` in this dir.
 
@@ -51,11 +54,37 @@ For build/run mechanics and the fairness checklist, see `README.md` in this dir.
 4. **`-march=native` on the target** — on x86 this is what lets decimal128-c's
    `__int128` paths use MULX/ADX; libbid gains little. Apply to both.
 
-## Results (both `-O3`, `VERIFY_ENABLED=0`, arm64, throughput)
+## Results
 
-Add and sub split by alignment regime (one add body; the class selects the path —
-SE/NE with |dexp|<=4 ride the in-body fast path, FE crosses into the
-`addFnzFnzUnaligned*` helpers; sub = x + (-y), same paths):
+Both libraries built `-O3 -march=native`, decimal128-c `VERIFY_ENABLED=0`.
+Throughput in M items/sec; latency in microseconds per kernel call. Repetition
+stddev <=0.5% (CV mostly <0.2%) on both runs. Add and sub split by alignment
+regime (one add body; the class selects the path — SE/NE with |dexp|<=4 ride
+the in-body fast path, FE crosses into the `addFnzFnzUnaligned*` helpers;
+sub = x + (-y), same paths):
+
+### x86-2019 (i9-9880H Coffee Lake, macOS, headline)
+
+| op / class | libbid (M/s) | decimal128-c (M/s) | winner |
+|---|---|---|---|
+| add SE (same exp) | 19.6 | 59.8 | **d128 3.05x** |
+| add NE (near)     | 16.3 | 39.1 | **d128 2.40x** |
+| add FE (far)      | 19.6 | 11.8 | **libbid 1.66x** |
+| sub SE (same exp) | 17.2 | 84.2 | **d128 4.89x** |
+| sub NE (near)     | 14.7 | 32.7 | **d128 2.23x** |
+| sub FE (far)      | 17.4 | 11.4 | **libbid 1.53x** |
+| mul (class N)     | 8.3  | 14.1 | **d128 1.71x** |
+| div (class N)     | 6.8  | 4.8  | **libbid 1.44x** |
+
+Latency (microseconds per kernel call, lower is better):
+
+| op  | libbid (us) | decimal128-c (us) | winner |
+|---|---|---|---|
+| add | 140.6 | 66.5  | **d128 2.12x** |
+| mul | 102.2 | 62.2  | **d128 1.64x** |
+| div | 625.4 | 560.7 | d128 1.12x (chain dynamics, see Outstanding) |
+
+### arm64 macOS (cross-arch comparison, secondary)
 
 | op / class | libbid (M/s) | decimal128-c (M/s) | winner |
 |---|---|---|---|
@@ -68,42 +97,49 @@ SE/NE with |dexp|<=4 ride the in-body fast path, FE crosses into the
 | mul (class N)     | 33  | 46  | **d128 1.41x** |
 | div (class N)     | 26  | 17  | **libbid 1.55x** |
 
-(Run-to-run noise ~ a few %; no turbo/affinity pinning on macOS.)
+(Run-to-run noise ~ a few %; no turbo/affinity pinning on either arch.)
 
-### The structural result (robust, expected to hold qualitatively on x86)
+### The structural result (confirmed on both archs)
 
-- **decimal128-c is alignment-SLOPED:** add 194 -> 125 -> 49 M/s (SE->NE->FE),
-  ~3.9x spread; sub even steeper (297 -> 111 -> 48). Fast when aligned, slow when
-  far.
-- **libbid is alignment-FLAT:** ~100 M/s regardless of exponent gap (constant-cost
-  algorithm).
-- **Crossover between NE and FE.** decimal128-c wins same/near, libbid wins far.
-- decimal128-c's aligned *subtract* is its fastest op (297 M/s / 3.4 ns) — the
-  opposite-sign magnitude-subtract branch skips the >=10^34 / `finalize` check
-  that like-sign addition can trigger.
+- **decimal128-c is alignment-SLOPED.** x86 add 59.8 -> 39.1 -> 11.8 M/s
+  (SE->NE->FE), ~5.1x spread; sub even steeper at 7.4x (84.2 -> 32.7 -> 11.4).
+  arm64 mirrors at ~3.9x / 6.2x. Fast when aligned, slow when far.
+- **libbid is alignment-FLAT** (~17-20 M/s on x86, ~80-110 on arm64, regardless
+  of exponent gap — constant-cost algorithm).
+- **Crossover between NE and FE.** decimal128-c wins same/near; libbid wins far.
+- decimal128-c's aligned *subtract* is its fastest op (x86: 84.2 M/s / 11.9 ns;
+  arm64: 297 M/s / 3.4 ns) — the opposite-sign magnitude-subtract branch skips
+  the >=10^34 / `finalize` check that like-sign addition can trigger.
 - **mul** is a decimal128-c strength (its `__int128` multiply); **div** is a
-  libbid strength.
-- **Caution:** the blended class-N add number (d128 49 vs libbid 91) is dominated
-  by the far case and HIDES the SE/NE wins entirely. Always decompose add/sub by
-  alignment.
+  libbid strength. As predicted, `-march=native` on x86 widened the mul lead
+  (1.41x arm64 -> 1.71x x86) and narrowed the div gap (1.55x -> 1.44x) via
+  MULX/ADX.
+- **Caution: blended class-N add HIDES the SE/NE wins.** On x86 the blended
+  throughput is d128 11.6 vs libbid 12.8 (d128 slightly LOSES blended) because
+  the unaligned class dominates. On arm64 the same blend is d128 49 vs libbid 91.
+  Always decompose add/sub by alignment.
 
 ## Optimization target
 
 **The far/unaligned add path (`addFnzFnzUnaligned*` in `core/src/D128ArithAddSub.c`)
-is decimal128-c's one clear loss** — ~1.8-2x slower than libbid on FE add/sub,
-while SE/NE win 1.3-2.9x. Shared by add AND sub (sub routes through it via
-`x + (-y)`), so a single fix helps both. **Re-measure on x86 before optimizing**
-to confirm the deficit holds on the target arch.
+is decimal128-c's one clear loss** — confirmed on both archs. On x86 it costs
+1.53-1.66x vs libbid on FE add/sub (arm64: 1.86-2.04x); MULX/ADX shave the gap a
+little but it's still the dominant deficit. SE/NE win 2.2-4.9x on x86, 1.3-2.9x
+on arm64. Shared by add AND sub (sub routes through it via `x + (-y)`), so a
+single fix helps both.
 
 ## Outstanding work
 
-- **Run on the x86-2019 target** (the headline; decimal128-c's `__int128`
-  mul/div should gain MULX/ADX under `-march=native` -> likely widen the mul lead
-  and narrow the div gap). Add Linux perf hygiene: `--benchmark_perf_counters`,
-  turbo off, `performance` governor, `taskset` pinning.
+- **x86 base run done on macOS (i9-9880H); both predicted shifts confirmed**
+  (mul lead widened, div gap narrowed under MULX/ADX). Still need a Linux x86
+  run with proper perf hygiene: `--benchmark_perf_counters=CYCLES,INSTRUCTIONS`,
+  turbo off, `performance` governor, `taskset` pinning — for cycle-accurate
+  numbers and to factor out macOS thermal/turbo noise (absolute throughput on
+  the macOS x86 run is 3-5x lower than arm64 in both libs, almost certainly
+  clock state rather than algorithmic; the ratios are what's load-bearing).
 - **mul/div latency still drifts** (near-unit chain pulls acc toward 0/Inf — d128
-  div_lat came out < its throughput). Needs reciprocal pairing or periodic
-  reseed. add latency + all throughput are valid.
+  div_lat came out < its throughput on both archs). Needs reciprocal pairing or
+  periodic reseed. add latency + all throughput are valid.
 - Extend the gate + benchmarks to **unary (sqrt/exp), ternary (fma), and compare**
   shapes.
 - Wire the **RT (Intel readtest) corpus loader** for a realistic mixed input set.
