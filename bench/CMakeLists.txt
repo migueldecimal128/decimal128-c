@@ -13,7 +13,7 @@ enable_language(CXX)
 
 # --- libbid archive (built separately in the matching config) ----------------
 # Build it with:  CALL_BY_REF=0 GLOBAL_RND=0 GLOBAL_FLAGS=0 CFLAGS_OPT="-O2 ..."
-set(LIBBID_DIR "$ENV{HOME}/Downloads/IntelRDFPMathLib20U4/LIBRARY"
+set(LIBBID_DIR "$ENV{HOME}/intel-libbid/IntelRDFPMathLib20U4/LIBRARY"
     CACHE PATH "Intel RDFP math library dir (contains libbid.a after build)")
 find_library(LIBBID_A NAMES bid libbid PATHS "${LIBBID_DIR}" NO_DEFAULT_PATH)
 if(NOT LIBBID_A)
