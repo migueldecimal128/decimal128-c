@@ -49,8 +49,15 @@ For build/run mechanics and the fairness checklist, see `README.md` in this dir.
 3. **decimal128-c's `verify` is ON by default.** It is gated on `VERIFY_ENABLED`
    (Verify.h, default 1), **independent of NDEBUG** — a plain CMake Release does
    NOT disable it. Benchmark the fast path with `-DVERIFY_ENABLED=0` (pass via
-   CMAKE_C_FLAGS + CMAKE_CXX_FLAGS). `demand` is always-on (intended). Measured
-   verify cost: ~30% add, ~12% mul, ~11% div (hits cheap ops hardest).
+   CMAKE_C_FLAGS + CMAKE_CXX_FLAGS). `demand` is always-on (intended). NOTE: a
+   former `target_compile_definitions(core PRIVATE VERIFY_ENABLED=1)` could
+   override that flag (last `-D` wins, generator-dependent); removed so the
+   override no longer masks `-DVERIFY_ENABLED=0`.
+   Measured verify cost (arm64, back-to-back OFF vs ON, both `-march=native`) is
+   **alignment-dependent, not "cheap ops hardest"** — it tracks the number of
+   internal verify sites on the path: add SE ~7%, NE ~11%, **FE ~27%**, mul ~15%,
+   div ~15% (sub mirrors add; sub_SE in the noise). The far/unaligned add path
+   pays the most.
 4. **`-march=native` on the target** — on x86 this is what lets decimal128-c's
    `__int128` paths use MULX/ADX; libbid gains little. Apply to both.
 
@@ -127,6 +134,11 @@ is decimal128-c's one clear loss** — confirmed on both archs. On x86 it costs
 little but it's still the dominant deficit. SE/NE win 2.2-4.9x on x86, 1.3-2.9x
 on arm64. Shared by add AND sub (sub routes through it via `x + (-y)`), so a
 single fix helps both.
+
+It is a **double hotspot**: the same far/unaligned path also carries the heaviest
+`verify` overhead (~27% on arm64, vs ~7% on the aligned path — see Fairness rule
+3). So it loses on both axes — algorithm shape and assert density — and is the
+highest-leverage place to optimize.
 
 ## Outstanding work
 
