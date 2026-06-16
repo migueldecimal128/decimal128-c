@@ -49,7 +49,8 @@ add_library(core
 target_include_directories(core PUBLIC include)
 target_link_libraries(core PUBLIC primitive m) # m: sqrt() in U256Sqrt
 target_compile_options(core PRIVATE -Wall -Wextra)
-target_compile_definitions(core PRIVATE VERIFY_ENABLED=1)
+# VERIFY_ENABLED defaults to 1 via Verify.h; respect a user-supplied override
+# (e.g., -DCMAKE_C_FLAGS="-DVERIFY_ENABLED=0") from the bench build.
 
 # --- tests ---
 # Pure-logic tests -- no GMP oracle needed.
