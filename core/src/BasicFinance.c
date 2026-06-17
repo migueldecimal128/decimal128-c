@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: MIT
+#include "BasicFinance.h"
+
+#include "D128ArithAddSub.h"      // d128_add_tte, d128_subtract_tte
+#include "D128ArithCompare.h"     // d128_isLess, d128_isGreater
+#include "D128ArithDiv.h"         // d128_divide_tte
+#include "D128ArithMul.h"         // d128_multiply_tte
+#include "D128Compound.h"         // d128_compound_tte
+#include "D128NonComputational.h" // d128_abs, d128_negate
+#include "D128Parse.h"            // d128_parseOrNaN
+#include "D128Rootn.h"            // d128_rootn_tte
+#include "Verify.h"
+
+// Ported from the Swift reference (BasicFinance.swift). Ties-to-even, quiet.
+
+D128 d128_simpleInterest_tte(D128 principal, D128 rate, D128 periods) {
+    return d128_multiply_tte(d128_multiply_tte(principal, rate), periods);
+}
+
+D128 d128_compoundInterest_tte(D128 principal, D128 rate, int numPeriods) {
+    return d128_multiply_tte(principal, d128_compound_tte(rate, numPeriods));
+}
+
+D128 d128_effectiveAnnualRate_tte(D128 nominalRate, int timesPerYear) {
+    D128 perPeriod = d128_divide_tte(nominalRate, d128_fromInt(timesPerYear));
+    return d128_subtract_tte(d128_compound_tte(perPeriod, timesPerYear), d128_fromInt(1));
+}
+
+D128 d128_mortgagePayment_tte(D128 principal, D128 periodicRate, int numPayments) {
+    if (d128_isZER(periodicRate)) {
+        return d128_divide_tte(principal, d128_fromInt(numPayments));
+    }
+    D128 factor = d128_compound_tte(periodicRate, numPayments); // (1+r)^n
+    D128 num = d128_multiply_tte(d128_multiply_tte(principal, periodicRate), factor);
+    D128 denom = d128_subtract_tte(factor, d128_fromInt(1));
+    return d128_divide_tte(num, denom);
+}
+
+void d128_amortizationSchedule_tte(D128 principal, D128 periodicRate, int numPayments, AmortizationRow *out) {
+    D128 payment = d128_mortgagePayment_tte(principal, periodicRate, numPayments);
+    D128 halfCent = d128_parseOrNaN("0.005");
+    D128 balance = principal;
+    for (int p = 1; p <= numPayments; p++) {
+        D128 interest = d128_multiply_tte(balance, periodicRate);
+        D128 principalPaid = d128_subtract_tte(payment, interest);
+        balance = d128_subtract_tte(balance, principalPaid);
+        if (p == numPayments && d128_isLess(d128_abs(balance), halfCent)) {
+            balance = d128_zero(false, 0);
+        }
+        out[p - 1].period = p;
+        out[p - 1].payment = payment;
+        out[p - 1].interest = interest;
+        out[p - 1].principalPaid = principalPaid;
+        out[p - 1].balance = balance;
+    }
+}
+
+D128 d128_presentValueAnnuity_tte(D128 payment, D128 periodicRate, int numPeriods) {
+    if (d128_isZER(periodicRate)) {
+        return d128_multiply_tte(payment, d128_fromInt(numPeriods));
+    }
+    D128 discount = d128_divide_tte(d128_fromInt(1), d128_compound_tte(periodicRate, numPeriods));
+    D128 oneMinus = d128_subtract_tte(d128_fromInt(1), discount);
+    return d128_divide_tte(d128_multiply_tte(payment, oneMinus), periodicRate);
+}
+
+D128 d128_futureValueAnnuity_tte(D128 payment, D128 periodicRate, int numPeriods) {
+    if (d128_isZER(periodicRate)) {
+        return d128_multiply_tte(payment, d128_fromInt(numPeriods));
+    }
+    D128 growth = d128_subtract_tte(d128_compound_tte(periodicRate, numPeriods), d128_fromInt(1));
+    return d128_divide_tte(d128_multiply_tte(payment, growth), periodicRate);
+}
+
+D128 d128_presentValue_tte(D128 futureValue, D128 rate, int numPeriods) {
+    return d128_divide_tte(futureValue, d128_compound_tte(rate, numPeriods));
+}
+
+D128 d128_futureValue_tte(D128 presentValue, D128 rate, int numPeriods) {
+    return d128_multiply_tte(presentValue, d128_compound_tte(rate, numPeriods));
+}
+
+D128 d128_cagr_tte(D128 presentValue, D128 futureValue, int numPeriods) {
+    verify("cagr: presentValue must be positive", d128_isGreater(presentValue, d128_zero(false, 0)));
+    verify("cagr: futureValue must be positive", d128_isGreater(futureValue, d128_zero(false, 0)));
+    D128 ratio = d128_divide_tte(futureValue, presentValue);
+    return d128_subtract_tte(d128_rootn_tte(ratio, numPeriods), d128_fromInt(1));
+}
+
+D128 d128_npv_tte(D128 rate, const D128 *cashFlows, int count) {
+    D128 result = d128_zero(false, 0);
+    for (int t = 0; t < count; t++) {
+        D128 factor = d128_compound_tte(rate, t); // (1+rate)^t
+        result = d128_add_tte(result, d128_divide_tte(cashFlows[t], factor));
+    }
+    return result;
+}
+
+D128 d128_irr_tte(const D128 *cashFlows, int count, D128 guess, D128 tolerance, int maxIter) {
+    verify("irr: need at least 2 cash flows", count >= 2);
+    D128 one = d128_fromInt(1);
+    D128 zero = d128_zero(false, 0);
+    D128 rate = guess;
+    for (int iter = 0; iter < maxIter; iter++) {
+        D128 npvVal = zero;
+        D128 npvDeriv = zero;
+        D128 divisor = one;
+        D128 onePlusR = d128_add_tte(one, rate);
+        for (int t = 0; t < count; t++) {
+            D128 cf = cashFlows[t];
+            npvVal = d128_add_tte(npvVal, d128_divide_tte(cf, divisor));
+            if (t > 0) {
+                // derivative term: -t * CF_t / (divisor * (1+r))
+                D128 cfT = d128_multiply_tte(cf, d128_fromInt(t));
+                D128 denom = d128_multiply_tte(divisor, onePlusR);
+                npvDeriv = d128_subtract_tte(npvDeriv, d128_divide_tte(cfT, denom));
+            }
+            divisor = d128_multiply_tte(divisor, onePlusR);
+        }
+        if (d128_isZER(npvDeriv)) {
+            return D128_QNAN0;
+        }
+        D128 step = d128_divide_tte(npvVal, npvDeriv);
+        rate = d128_subtract_tte(rate, step);
+        if (d128_isLess(d128_abs(step), tolerance)) {
+            return rate;
+        }
+    }
+    return D128_QNAN0; // did not converge
+}
+
+D128 d128_mirr_tte(const D128 *cashFlows, int count, D128 financeRate, D128 reinvestRate) {
+    D128 zero = d128_zero(false, 0);
+    D128 pvNeg = zero;
+    D128 fvPos = zero;
+    for (int t = 0; t < count; t++) {
+        D128 cf = cashFlows[t];
+        if (d128_isLess(cf, zero)) {
+            pvNeg = d128_add_tte(pvNeg, d128_divide_tte(cf, d128_compound_tte(financeRate, t)));
+        } else if (d128_isGreater(cf, zero)) {
+            fvPos = d128_add_tte(fvPos, d128_multiply_tte(cf, d128_compound_tte(reinvestRate, count - 1 - t)));
+        }
+    }
+    verify("mirr: no negative cash flows found", !d128_isZER(pvNeg));
+    D128 ratio = d128_divide_tte(fvPos, d128_negate(pvNeg));
+    return d128_subtract_tte(d128_rootn_tte(ratio, count - 1), d128_fromInt(1));
+}
