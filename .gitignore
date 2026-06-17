@@ -1,6 +1,10 @@
 /build/
 /build-bench/
+/build-bench-swift/
 .DS_Store
+
+# CTest output
+/Testing/
 
 # clangd index cache
 .cache/
