@@ -15,4 +15,10 @@ D128 d128_multiply_tte(D128 x, D128 y);
 D128 d128_multiply_rnd(D128 x, D128 y, Round rnd);
 D128 d128_multiply_ctx(D128 x, D128 y, Context *ctx);
 
+// Square: x*x. The _tte form keeps a specialized 64x64 fast-path prologue.
+D128 d128_square_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull);
+D128 d128_square_tte(D128 x);
+D128 d128_square_rnd(D128 x, Round rnd);
+D128 d128_square_ctx(D128 x, Context *ctx);
+
 #endif

@@ -9,7 +9,7 @@
 #include "U256Mul.h"   // mul_256_128x128
 #include "Verify.h"
 
-static D128 mulFnzFnz_rnd_ctx(D128 x, D128 y, Round rounding, Context *ctxnull);
+static D128 mulFnzFnz_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
 
 D128 d128_multiply_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
     U256 prod = mul_256_128x128(x.ubdLo64, d128_hi49(x), y.ubdLo64, d128_hi49(y));
@@ -23,7 +23,7 @@ D128 d128_multiply_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull)
         return d128_fromSignQExpCoeff(prodSignFlag, prodQExp, lo);
     }
     if (bothFinite(x, y)) {
-        return mulFnzFnz_rnd_ctx(x, y, rounding, ctxnull);
+        return mulFnzFnz_rnd_ctxnull(x, y, rounding, ctxnull);
     }
     if (d128_isNAN(x) || d128_isNAN(y)) {
         return ctxNanOperand2(ctxnull, x, y);
@@ -58,7 +58,34 @@ D128 d128_multiply_ctx(D128 x, D128 y, Context *ctx) {
     return d128_multiply_rnd_ctxnull(x, y, ctx->round, ctx);
 }
 
-static D128 mulFnzFnz_rnd_ctx(D128 x, D128 y, Round rounding, Context *ctxnull) {
+// Square: x*x; forwards to the multiply ladder, with the _tte form specialized
+// for the squaring fast path (a square is always non-negative).
+
+D128 d128_square_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
+    return d128_multiply_rnd_ctxnull(x, x, rounding, ctxnull);
+}
+
+D128 d128_square_tte(D128 x) {
+    U128 x128 = d128_u128(x);
+    int prodQExp = d128_qExp(x) + d128_qExp(x);
+    if (x128.dw1 == 0 && prodQExp >= -6176 && prodQExp <= 6111) {
+        U128 prod = mul_128_64x64(x128.dw0, x128.dw0);
+        if (ushr_64_64(prod.dw1, 48) == 0) {
+            return d128_fromSignQExpCoeff(false, prodQExp, prod); // a square is always non-negative
+        }
+    }
+    return d128_multiply_rnd_ctxnull(x, x, ROUND_TIES_TO_EVEN, NULL);
+}
+
+D128 d128_square_rnd(D128 x, Round rnd) {
+    return d128_multiply_rnd_ctxnull(x, x, rnd, NULL);
+}
+
+D128 d128_square_ctx(D128 x, Context *ctx) {
+    return d128_multiply_rnd_ctxnull(x, x, ctx->round, ctx);
+}
+
+static D128 mulFnzFnz_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
     U256 prod = mul_256_128x128(x.ubdLo64, d128_hi49(x), y.ubdLo64, d128_hi49(y));
     bool prodSign = d128_signFlag(x) != d128_signFlag(y);
     int prodQExp = d128_qExp(x) + d128_qExp(y);
