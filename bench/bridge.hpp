@@ -12,6 +12,13 @@
 #include "bid_inputs.hpp"
 #include "libbid_shim.h"
 
+// The Swift wrapper arm (decimal128-swift) is opt-in: -DDECIMAL128C_BENCH_SWIFT,
+// linked against libDecimal128CBench.dylib. When off, no Swift symbols or fields
+// exist and the harness is the original libbid-vs-decimal128-c two-way.
+#ifdef DECIMAL128C_BENCH_SWIFT
+#include "swift_shim.h"
+#endif
+
 // decimal128-c is C; include its headers with C linkage. Requires C++20 for the
 // designated initializers in the inline headers. If any header fails to compile
 // as C++, the fallback is a thin C shim TU exposing non-inline wrappers (see
@@ -36,10 +43,25 @@ inline D128 to_d128(Bid128 v) {
     return bid128Decode((int64_t)v.hi, (int64_t)v.lo);
 }
 
+#ifdef DECIMAL128C_BENCH_SWIFT
+// Swift's pre-decoded native form: an opaque 16-byte Decimal128 blob (two LE
+// 64-bit UBD words), built once via swift_d128_from_bid — the Swift analog of
+// to_libbid / to_d128.
+struct alignas(16) SwiftD128 { uint64_t w[2]; };
+inline SwiftD128 to_swift(Bid128 v) {
+    SwiftD128 s;
+    swift_d128_from_bid(v.lo, v.hi, &s);
+    return s;
+}
+#endif
+
 // Parallel native arrays for a binary op, built once from canonical inputs.
 struct BinaryDataset {
     std::vector<BID_UINT128> lx, ly; // libbid operands
     std::vector<D128> dx, dy;        // decimal128-c operands
+#ifdef DECIMAL128C_BENCH_SWIFT
+    std::vector<SwiftD128> sx, sy;   // decimal128-swift operands
+#endif
     std::size_t size() const { return lx.size(); }
 };
 
@@ -47,9 +69,15 @@ inline BinaryDataset make_binary_dataset(const std::vector<BinaryPair>& in) {
     BinaryDataset d;
     d.lx.reserve(in.size()); d.ly.reserve(in.size());
     d.dx.reserve(in.size()); d.dy.reserve(in.size());
+#ifdef DECIMAL128C_BENCH_SWIFT
+    d.sx.reserve(in.size()); d.sy.reserve(in.size());
+#endif
     for (const auto& p : in) {
         d.lx.push_back(to_libbid(p.first));  d.ly.push_back(to_libbid(p.second));
         d.dx.push_back(to_d128(p.first));    d.dy.push_back(to_d128(p.second));
+#ifdef DECIMAL128C_BENCH_SWIFT
+        d.sx.push_back(to_swift(p.first));   d.sy.push_back(to_swift(p.second));
+#endif
     }
     return d;
 }
