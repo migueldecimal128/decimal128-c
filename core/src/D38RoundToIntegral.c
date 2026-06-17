@@ -27,6 +27,29 @@ D38 d38_roundToIntegralTiesToAway(D38 x) {
     return d38_fromSignQExp_64x64(sign, 0, quot.dw0, quot.dw1);
 }
 
+D38 d38_roundToIntegralTowardNegative(D38 x) {
+    int q = d38_qExp(x);
+    if (q >= 0) {
+        return x; // already integral
+    }
+    if (d38_isZero(x)) {
+        return d38_fromSignQExp_64x64(d38_signFlag(x), 0, 0, 0);
+    }
+    bool sign = d38_signFlag(x);
+    int dropDigits = -q;
+    Quot128Residue qr = div_128_pow10_checked_q128res(d38_u128(x), dropDigits);
+    U128 quot = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
+    // floor: positive truncates toward zero; negative with any remainder steps
+    // one more negative (magnitude + 1).
+    if (sign && qr.residue != RESIDUE_EXACT) {
+        quot = add_128_128x128(quot.dw0, quot.dw1, 1, 0);
+    }
+    if (isZero_bool_128(quot.dw0, quot.dw1)) {
+        return d38_fromSignQExp_64x64(sign, 0, 0, 0);
+    }
+    return d38_fromSignQExp_64x64(sign, 0, quot.dw0, quot.dw1);
+}
+
 int64_t d38_toLongOrMin(D38 x) {
     if (d38_isZero(x)) {
         return 0;

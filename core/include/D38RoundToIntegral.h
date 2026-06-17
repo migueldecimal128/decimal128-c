@@ -10,6 +10,10 @@
 // n = round(x / ln10)).
 D38 d38_roundToIntegralTiesToAway(D38 x);
 
+// Round x to an integral value toward negative infinity (floor); pow's
+// preferred exponent floor(y * Q(x)).
+D38 d38_roundToIntegralTowardNegative(D38 x);
+
 // x's exact integer value when it is an exact integer in Int64 range; else the
 // INT64_MIN sentinel.
 int64_t d38_toLongOrMin(D38 x);

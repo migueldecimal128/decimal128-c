@@ -52,9 +52,10 @@ static bool isExactPowerOf10(D128 x) {
     return cmp_int_128x128_pow10(c.dw0, c.dw1, digitLen - 1) == 0;
 }
 
-static D128 logImplFNZ(D128 x, bool isLog10, Round rounding, Context *ctxnull) {
-    D38 xd = d38_fromSignQExp_64x64(false, d128_qExp(x), x.ubdLo64, d128_hi49(x));
-
+// The 38-digit ln / log10 of a positive finite-nonzero value (sign-stripped
+// `xd`), as a D38 before lowering to D128. `logImplFNZ` finalizes this; `pow`
+// consumes it directly so y*log10(x) keeps full precision (a single final round).
+D38 logMagnitudeD38(D38 xd, bool isLog10) {
     // Argument reduction: x = k*10^e; c' = x / (k*10^e) in [~0.75, 1.5).
     int eExp = d38_sciExp(xd);
     int k = extractKMostSigDigitRounded(xd);
@@ -87,6 +88,12 @@ static D128 logImplFNZ(D128 x, bool isLog10, Round rounding, Context *ctxnull) {
         r = d38_fma(r, twoPowN, LN_TABLE[k]);
         r = d38_fma(eVal, LN10, r);
     }
+    return r;
+}
+
+static D128 logImplFNZ(D128 x, bool isLog10, Round rounding, Context *ctxnull) {
+    D38 xd = d38_fromSignQExp_64x64(false, d128_qExp(x), x.ubdLo64, d128_hi49(x));
+    D38 r = logMagnitudeD38(xd, isLog10);
 
     U128 rCoeff = {.dw0 = r.coeffLo64, .dw1 = r.coeffHi64};
     D128 result = finalize_128_ctx(d38_signFlag(r), d38_qExp(r), rCoeff, RESIDUE_EXACT, rounding,

@@ -64,9 +64,10 @@ static D128 expImplFNZ(D128 x, Round rounding, Context *ctxnull) {
     return forceInexact(result, ctxnull);
 }
 
-static D128 exp10ImplFNZ(D128 x, Round rounding, Context *ctxnull) {
-    D38 xd = d38_fromSignQExp_64x64(d128_signFlag(x), d128_qExp(x), x.ubdLo64, d128_hi49(x));
-
+// 10^xd for a 38-digit argument, lowered to D128 with the caller's rounding.
+// exp10ImplFNZ lifts a D128 into this; pow feeds the full-precision y*log10(x)
+// product directly, so the result is rounded exactly once.
+D128 exp10FromD38(D38 xd, Round rounding, Context *ctxnull) {
     // Exact fast path: 10^(integer) is exact.
     int64_t l = d38_toLongOrMin(xd);
     if (l != INT64_MIN) {
@@ -80,7 +81,7 @@ static D128 exp10ImplFNZ(D128 x, Round rounding, Context *ctxnull) {
     D38 nDec = d38_roundToIntegralTiesToAway(xd);
     int64_t nLong = d38_toLongOrMin(nDec);
     if (nLong == INT64_MIN) {
-        return d128_signFlag(x) ? transcendentalUnderflow(rounding, ctxnull)
+        return d38_signFlag(xd) ? transcendentalUnderflow(rounding, ctxnull)
                                 : transcendentalOverflow(rounding, ctxnull);
     }
     if (nLong > 6200) { return transcendentalOverflow(rounding, ctxnull); }
@@ -98,6 +99,11 @@ static D128 exp10ImplFNZ(D128 x, Round rounding, Context *ctxnull) {
     U128 zCoeff = {.dw0 = z.coeffLo64, .dw1 = z.coeffHi64};
     D128 result = finalize_128_ctx(false, d38_qExp(z) + n, zCoeff, RESIDUE_EXACT, rounding, ctxnull);
     return forceInexact(result, ctxnull);
+}
+
+static D128 exp10ImplFNZ(D128 x, Round rounding, Context *ctxnull) {
+    D38 xd = d38_fromSignQExp_64x64(d128_signFlag(x), d128_qExp(x), x.ubdLo64, d128_hi49(x));
+    return exp10FromD38(xd, rounding, ctxnull);
 }
 
 static D128 expDispatch(D128 x, bool isExp10, Round rounding, Context *ctxnull) {
