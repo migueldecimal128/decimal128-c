@@ -80,6 +80,8 @@ typedef enum {
     OP_d128_scaleB,
     OP_d128_pown_ctx,
     OP_d128_pow_ctx,
+    OP_d128_rootn_ctx,
+    OP_d128_compound_ctx,
     OP_d128_maximumNumber_ctx,
     OP_d128_minimumNumber_ctx,
     OP_d128_maximumMagnitudeNumber_ctx,

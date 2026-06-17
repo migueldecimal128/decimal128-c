@@ -11,6 +11,7 @@
 #include "D128ArithDiv.h"
 #include "D128ArithFma.h"
 #include "D128ArithMul.h"
+#include "D128Compound.h"
 #include "D128Exp.h"
 #include "D128Log.h"
 #include "D128LogBScaleB.h"
@@ -20,6 +21,7 @@
 #include "D128Pow.h"
 #include "D128Pown.h"
 #include "D128Print.h"
+#include "D128Rootn.h"
 #include "D128Sqrt.h"
 #include "D128StripTrailingZeros.h"
 #include "D128ToIntegral.h"
@@ -307,6 +309,14 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
         D128 x = op(tc, ctx, 0);
         D128 y = op(tc, ctx, 1);
         return decBinary(tc, d128_pow_ctx(x, y, ctx), x, y);
+    }
+    case OP_d128_rootn_ctx: {
+        D128 x = op0(tc, ctx);
+        return decUnary(tc, d128_rootn_ctx(x, opInt(tc, 1), ctx));
+    }
+    case OP_d128_compound_ctx: {
+        D128 x = op0(tc, ctx);
+        return decUnary(tc, d128_compound_ctx(x, opInt(tc, 1), ctx));
     }
     case OP_d128_quantize: {
         D128 x = op(tc, ctx, 0);

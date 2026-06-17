@@ -75,6 +75,8 @@ static const char *const OP_NAMES[OP_COUNT] = {
     "d128_scaleB",
     "d128_pown_ctx",
     "d128_pow_ctx",
+    "d128_rootn_ctx",
+    "d128_compound_ctx",
     "d128_maximumNumber_ctx",
     "d128_minimumNumber_ctx",
     "d128_maximumMagnitudeNumber_ctx",
