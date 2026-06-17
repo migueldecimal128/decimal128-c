@@ -73,6 +73,7 @@ static const char *const OP_NAMES[OP_COUNT] = {
     "d128_remainderTrunc_ctx",
     "d128_divideInteger_ctx",
     "d128_scaleB",
+    "d128_pown_ctx",
     "d128_maximumNumber_ctx",
     "d128_minimumNumber_ctx",
     "d128_maximumMagnitudeNumber_ctx",

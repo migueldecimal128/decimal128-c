@@ -45,6 +45,7 @@ add_library(core
     src/D128ExpConstants.c
     src/D128Log.c
     src/D128Exp.c
+    src/D128Pown.c
 )
 target_include_directories(core PUBLIC include)
 target_link_libraries(core PUBLIC primitive m) # m: sqrt() in U256Sqrt

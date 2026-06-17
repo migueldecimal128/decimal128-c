@@ -55,7 +55,7 @@ foreach(f nonfinite.txt isless.txt isequal.txt compare.txt
           roundintegral_ctx.txt roundintegral_quiet.txt
           sqrt.txt minmax.txt totalorder.txt
           printauto.txt printnan.txt printinfinity.txt nanpayload.txt formatstyle.txt
-          logexp.txt)
+          logexp.txt pown.txt)
     add_test(NAME run_native_${f} COMMAND run_native ${f})
 endforeach()
 

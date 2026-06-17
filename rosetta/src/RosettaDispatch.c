@@ -17,6 +17,7 @@
 #include "D128MinMax.h"
 #include "D128NextUpDown.h"
 #include "D128NonComputational.h"
+#include "D128Pown.h"
 #include "D128Print.h"
 #include "D128Sqrt.h"
 #include "D128StripTrailingZeros.h"
@@ -296,6 +297,10 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
     case OP_d128_scaleB: {
         D128 x = op0(tc, ctx);
         return decUnary(tc, d128_scaleB(x, opInt(tc, 1), ctx));
+    }
+    case OP_d128_pown_ctx: {
+        D128 x = op0(tc, ctx);
+        return decUnary(tc, d128_pown_ctx(x, opInt(tc, 1), ctx));
     }
     case OP_d128_quantize: {
         D128 x = op(tc, ctx, 0);
