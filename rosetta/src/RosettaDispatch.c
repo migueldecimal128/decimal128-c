@@ -4,6 +4,15 @@
 #include <stdlib.h> // strtoll
 #include <string.h>
 
+// The dispatch arm is the harness's maximal consumer of the Core: it invokes
+// every public decimal128 operation. Building it with -DROSETTA_PUBLIC_API
+// resolves the whole numeric API through the single public umbrella header
+// (decimal128.h) instead of the granular engine headers -- the C analogue of
+// the other ports' WrapperRosetta, validating that the curated public surface
+// is complete enough to express the entire conformance corpus.
+#ifdef ROSETTA_PUBLIC_API
+#include "decimal128.h"
+#else
 #include "Comparison754.h"
 #include "D128.h"
 #include "D128ArithAddSub.h"
@@ -26,6 +35,7 @@
 #include "D128StripTrailingZeros.h"
 #include "D128ToIntegral.h"
 #include "D128TotalOrder.h"
+#endif
 #include "RosettaCanonicalOp.h"
 #include "RosettaDialect.h"
 #include "RosettaIntelNormalize.h"

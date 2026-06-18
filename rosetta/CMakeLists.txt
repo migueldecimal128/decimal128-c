@@ -4,7 +4,7 @@
 # the shared corpora through one dispatch+reconcile core; links the core
 # decimal128 layer. Regime-exempt test code, but kept in the portable subset so
 # it mirrors the Swift/Java/Kotlin harnesses.
-add_library(rosetta
+set(ROSETTA_SOURCES
     src/RosettaText.c
     src/RosettaCanonicalOp.c
     src/RosettaCase.c
@@ -24,10 +24,23 @@ add_library(rosetta
     src/RosettaSiblings.c
     src/RosettaRunner.c
 )
+add_library(rosetta ${ROSETTA_SOURCES})
 target_include_directories(rosetta PUBLIC include)
 target_link_libraries(rosetta PUBLIC core)
 target_compile_options(rosetta PRIVATE -Wall -Wextra)
 target_compile_definitions(rosetta PRIVATE VERIFY_ENABLED=1)
+
+# Public-API ("wrapper") variant: the identical harness, but the dispatch arm
+# resolves the entire numeric API through the public umbrella header
+# (decimal128.h) via -DROSETTA_PUBLIC_API. The _pub corpus runners below reuse
+# the same tests/*.c sources against this library, so a green run proves the
+# curated public surface is complete enough to drive the whole corpus -- the C
+# analogue of the Swift/Kotlin/Java/Rust WrapperRosetta (no source copied).
+add_library(rosetta_pub ${ROSETTA_SOURCES})
+target_include_directories(rosetta_pub PUBLIC include)
+target_link_libraries(rosetta_pub PUBLIC core)
+target_compile_options(rosetta_pub PRIVATE -Wall -Wextra)
+target_compile_definitions(rosetta_pub PRIVATE VERIFY_ENABLED=1 ROSETTA_PUBLIC_API)
 
 # --- tests ---
 add_executable(test_rosetta_text tests/test_rosetta_text.c)
@@ -116,3 +129,37 @@ target_link_libraries(test_dectest_coverage PRIVATE rosetta)
 target_compile_definitions(test_dectest_coverage PRIVATE VERIFY_ENABLED=1
     DECTEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Resources/dectest")
 add_test(NAME test_dectest_coverage COMMAND test_dectest_coverage)
+
+# --- public-API (umbrella header) Rosetta -----------------------------------
+# The same three official corpora (dectest + fptest + Intel) run through the
+# rosetta_pub harness, whose dispatch reaches the Core only via decimal128.h.
+# Reuses the run_*.c sources verbatim. Identical pass counts to the granular
+# runners above confirm the public umbrella is a complete, sufficient surface.
+
+add_executable(run_dectest_pub tests/run_dectest.c)
+target_link_libraries(run_dectest_pub PRIVATE rosetta_pub)
+target_compile_definitions(run_dectest_pub PRIVATE VERIFY_ENABLED=1
+    DECTEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Resources/dectest")
+add_test(NAME run_dectest_pub COMMAND run_dectest_pub)
+
+add_executable(run_intel_pub tests/run_intel.c)
+target_link_libraries(run_intel_pub PRIVATE rosetta_pub)
+target_compile_definitions(run_intel_pub PRIVATE VERIFY_ENABLED=1
+    INTEL_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Resources/intel")
+add_test(NAME run_intel_pub COMMAND run_intel_pub readtest.in)
+
+add_executable(run_fptest_pub tests/run_fptest.c)
+target_link_libraries(run_fptest_pub PRIVATE rosetta_pub)
+target_compile_definitions(run_fptest_pub PRIVATE VERIFY_ENABLED=1
+    FPTEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Resources/fptest")
+foreach(f Decimal-Basic-Types-Inputs.fptest
+          Decimal-Basic-Types-Intermediate.fptest
+          Decimal-Clamping.fptest
+          Decimal-Mul-Trailing-Zeros.fptest
+          Decimal-Overflow-correctedByMTH.fptest
+          Decimal-Rounding.fptest
+          Decimal-Trailing-And-Leading-Zeros-Input.fptest
+          Decimal-Trailing-And-Leading-Zeros-Result.fptest
+          Decimal-Underflow.fptest)
+    add_test(NAME run_fptest_pub_${f} COMMAND run_fptest_pub ${f})
+endforeach()
