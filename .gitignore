@@ -1,6 +1,5 @@
 /build/
 /build-bench/
-/build-bench-swift/
 .DS_Store
 
 # CTest output

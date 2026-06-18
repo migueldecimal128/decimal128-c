@@ -1,8 +1,7 @@
-# libbid vs decimal128-c (vs decimal128-swift) benchmark (skeleton)
+# libbid vs decimal128-c benchmark (skeleton)
 
 Microbenchmark comparing Intel **libbid** against **decimal128-c** on identical
-BID inputs, with an optional third arm for the **decimal128-swift** public
-wrapper. See the cross-session design notes in memory
+BID inputs. See the cross-session design notes in memory
 (`benchmark-libbid-vs-c.md`) for the full plan and op-pairing table.
 
 > **Status: SKELETON.** Tier-1 `add`/`mul`/`div` are wired as worked examples
@@ -59,43 +58,6 @@ Apply identical flags to both libraries (libbid via `CFLAGS_OPT` above).
   BID output on the input set (TODO in `bench_main.cpp`).
 - On x86 **Linux** add `--benchmark_perf_counters=CYCLES,INSTRUCTIONS`, disable
   turbo, set the `performance` governor. (Unavailable on macOS arm64.)
-
-## Optional third arm: decimal128-swift wrapper
-A `BM_swift_*` arm benchmarks the **public `Decimal128` wrapper** (not the core)
-via an `@_cdecl` shim, so the comparison is libbid vs decimal128-c vs the
-user-facing Swift API at equivalent flag-computing work:
-
-| op | libbid | decimal128-c | decimal128-swift |
-|---|---|---|---|
-| add/sub/mul/div | `__bid128_*` | `d128_*_ctx` | `Decimal128.adding(_:context:)` … |
-
-Pieces: Swift `Sources/BenchShim/` (the `@_cdecl` functions) + the `.dynamic`
-`Decimal128CBench` product in the Swift package → `libDecimal128CBench.dylib`;
-C++ side `swift_shim.h` + the guarded `sx/sy` dataset arm and `BENCH_*_SWIFT`
-macros. Operands are pre-decoded BID → opaque 16-byte `Decimal128` blobs once
-(`swift_d128_from_bid`); the timed op only reinterprets the blob and runs the
-flag-bearing wrapper kernel.
-
-```sh
-cmake -B build-bench -DDECIMAL128C_BENCH=ON -DDECIMAL128C_BENCH_SWIFT=ON \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_C_FLAGS="-DVERIFY_ENABLED=0 -O3 -march=native" \
-  -DCMAKE_CXX_FLAGS="-DVERIFY_ENABLED=0 -O3 -march=native"
-cmake --build build-bench --target bench_libbid_vs_d128
-```
-CMake auto-runs `swift build -c release --product Decimal128CBench` in the Swift
-package (`-DSWIFT_BENCH_PKG=`, default `~/decimal128/swift`) and sets the exe's
-rpath to the `.build/release` dir. The Swift arm is also checked by the
-correctness gate (`run_swift_gate`: wrapper BID vs libbid, bit-identical).
-
-**Read the Swift numbers with this asymmetry in mind:** the shim is a real
-cross-module call into a dylib (like libbid's archive call), whereas
-decimal128-c's inline headers get inlined into the loop and pay no call. That
-inlining edge is decimal128-c's — it shows up most on cheap ops (add ~5 ns,
-where the call + load/store + context ARC are a large fraction) and shrinks as
-kernel work grows (mul/div). A static-lib + `-static-stdlib` build (no PLT
-indirection) and/or a Swift-internal timed loop would tighten the comparison;
-deferred until call overhead is shown to dominate the op being studied.
 
 ## Known seam risk
 `bridge.hpp` includes decimal128-c's C headers under `extern "C"` and needs
