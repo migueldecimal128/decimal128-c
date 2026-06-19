@@ -9,24 +9,24 @@ int main(void) {
     mpz_t E, G;
     mpz_inits(E, G, NULL);
 
-    // Region A: pow10_128_dw0/dw1(p) must read POW10[(p<<1)|{0,1}] and reconstruct 10^p.
+    // Region A: pow10_128_dw0/dw1(p) are the lo/hi dwords of POW10[p] (one u128
+    // per value) and reconstruct 10^p.
     for (int p = 0; p <= 38; p++) {
-        int i = p << 1;
-        CHECK(pow10_128_dw0(p) == POW10[i], "pow10_128_dw0(%d)", p);
-        CHECK(pow10_128_dw1(p) == POW10[i | 1], "pow10_128_dw1(%d)", p);
+        CHECK(pow10_128_dw0(p) == (int64_t)POW10[p], "pow10_128_dw0(%d)", p);
+        CHECK(pow10_128_dw1(p) == (int64_t)(POW10[p] >> 64), "pow10_128_dw1(%d)", p);
         mpz_ui_pow_ui(E, 10, (unsigned long)p);
         mpz_set_u128v(G, pow10_128_dw0(p), pow10_128_dw1(p));
         CHECK(mpz_cmp(E, G) == 0, "pow10 value %d", p);
     }
 
-    // Region B: pow10_256_dw0..3(i) must read POW10[POW10_QUAD_BASE + (i<<2)|{0..3}]
-    // and reconstruct 10^(39+i).
+    // Region B: pow10_256_dw0..3(i) are the dwords of the (lo128, hi128) pair at
+    // POW10_QUAD_BASE + (i<<1), reconstructing 10^(39+i).
     for (int i = 0; i <= 38; i++) {
-        int b = POW10_QUAD_BASE + (i << 2);
-        CHECK(pow10_256_dw0(i) == POW10[b], "pow10_256_dw0(%d)", i);
-        CHECK(pow10_256_dw1(i) == POW10[b + 1], "pow10_256_dw1(%d)", i);
-        CHECK(pow10_256_dw2(i) == POW10[b + 2], "pow10_256_dw2(%d)", i);
-        CHECK(pow10_256_dw3(i) == POW10[b + 3], "pow10_256_dw3(%d)", i);
+        int b = POW10_QUAD_BASE + (i << 1);
+        CHECK(pow10_256_dw0(i) == (int64_t)POW10[b], "pow10_256_dw0(%d)", i);
+        CHECK(pow10_256_dw1(i) == (int64_t)(POW10[b] >> 64), "pow10_256_dw1(%d)", i);
+        CHECK(pow10_256_dw2(i) == (int64_t)POW10[b + 1], "pow10_256_dw2(%d)", i);
+        CHECK(pow10_256_dw3(i) == (int64_t)(POW10[b + 1] >> 64), "pow10_256_dw3(%d)", i);
         mpz_ui_pow_ui(E, 10, (unsigned long)(39 + i));
         mpz_set_u256v(G, pow10_256_dw0(i), pow10_256_dw1(i), pow10_256_dw2(i), pow10_256_dw3(i));
         CHECK(mpz_cmp(E, G) == 0, "pow10_256 value %d", 39 + i);

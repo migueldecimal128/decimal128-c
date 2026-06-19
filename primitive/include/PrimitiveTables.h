@@ -9,47 +9,49 @@
 #include "Verify.h"    // verify (pow10_128_dw0/dw1 domain guard)
 
 // Shared read-only power-of-ten table (PrimitiveLayer.md Section 4.5, D16),
-// defined once in tables.c, directly readable by core. A single flat
-// int64_t limb array (lo first) laid out in two stride regions, concatenated:
-//   * 10^0 .. 10^38 as U128 (lo, hi) pairs   -> offset (p << 1),            0..77
-//   * 10^39 .. 10^77 as U256 (dw0..dw3) quads -> offset 78 + ((p-39) << 2), 78..233
-// 22 longs of tail padding round the store up to 256 so a single `& 0xFF`
-// (POW10_BCE) on any limb index proves it in-bounds -- one mask eliminates the
-// bounds check for both regions and every limb (BCE). Core reads only the
-// dword surface below; Primitive composes whole values from those accessors.
+// defined once in PrimitiveTables.c, directly readable by core. Held as native
+// `unsigned __int128` (GNU/Clang extension), laid out in two regions:
+//   * 10^0 .. 10^38  -> one unsigned __int128 each, at index p                 (0..38)
+//   * 10^39 .. 10^77 -> a (lo128, hi128) pair per U256 value,                   (39..116)
+//                       at index POW10_QUAD_BASE + ((p-39) << 1)
+// 117 entries round up to 128 so a single `& 0x7F` (POW10_BCE) on any index
+// proves it in-bounds (BCE). Native `unsigned __int128` is 16-byte aligned, so a
+// whole element loads as a single 128-bit access. Core reads only the dword
+// surface below; Primitive composes whole values from those accessors.
 
-// Whole-table BCE mask: the store is 256 longs, so masking any limb index with
-// 0xFF proves 0 <= idx < 256 to the optimizer. Valid indices never exceed 233,
-// so the mask is a no-op on every in-contract access.
-#define POW10_BCE 0xFF
+// Whole-table BCE mask: the store is 128 elements, so masking any index with
+// 0x7F proves 0 <= idx < 128. Valid indices never exceed 116, so the mask is a
+// no-op on every in-contract access.
+#define POW10_BCE 0x7F
 
-// Offset (in longs) where the 4-limb (U256) region begins: 39 two-limb pairs.
-#define POW10_QUAD_BASE 78
+// Index where the U256 (lo128, hi128) pair region begins: right after the 39
+// single-unsigned-__int128 entries for 10^0..10^38.
+#define POW10_QUAD_BASE 39
 
-// Offset (in longs) of the POW5_64 region (5^0..5^13) folded into the POW10
-// tail: Region B ends at 233, so POW5 occupies 234..247.
-#define POW5_64_BASE 234
+// BCE mask for the 16-element POW5_64 store (5^0..5^13).
+#define POW5_BCE 0xF
 
 // Low 54 bits set -- the 54-bit chunk mask used by the Barrett pow5 kernels
 // (Swift Primitive MASK54L). Carried as int64_t (the chunk kernels mask dwords).
 #define MASK54L INT64_C(0x003FFFFFFFFFFFFF)
 
-extern const int64_t POW10[256]; // Region A: 10^0..10^38 (lo,hi) pairs;
-                                 // Region B: 10^39..10^77 (dw0..dw3) quads at +78
+extern const unsigned __int128 POW10[128]; // Region A: 10^0..10^38, one u128 at p;
+                                           // Region B: 10^39..10^77 (lo128,hi128) at +QUAD_BASE
+extern const int64_t POW5_64[16];          // 5^0..5^13
 
-// Dword read surface (core-facing): transliterates Swift's POW10.dw[...]
-// indexing. The lo/hi limbs of 10^p live at POW10[(p<<1)|{0,1}] (Region A);
-// a U256 entry's four limbs at POW10[POW10_QUAD_BASE + (i<<2)|{0..3}] (Region B).
-// The final index is masked with POW10_BCE so the read is provably in-bounds
-// (BCE); for in-contract p the mask is a no-op. Core reads only this dword
-// surface; Primitive composes whole values from these accessors.
-static inline int64_t pow10_128_dw0(int p) { verify("", p <= 38); return POW10[(p << 1) & POW10_BCE]; }
-static inline int64_t pow10_128_dw1(int p) { verify("", p <= 38); return POW10[((p << 1) | 1) & POW10_BCE]; }
+// Dword read surface (core-facing): the lo/hi i64 dwords of the native u128
+// element. Region A's 10^p is one element at index p; a Region B U256 value is a
+// (lo128, hi128) pair at POW10_QUAD_BASE + (i<<1). The index is masked with
+// POW10_BCE so the read is provably in-bounds (BCE); for in-contract p the mask
+// is a no-op. Core reads only this dword surface; Primitive composes whole values
+// from these accessors.
+static inline int64_t pow10_128_dw0(int p) { verify("", p <= 38); return (int64_t)POW10[p & POW10_BCE]; }
+static inline int64_t pow10_128_dw1(int p) { verify("", p <= 38); return (int64_t)(POW10[p & POW10_BCE] >> 64); }
 
-static inline int64_t pow10_256_dw0(int i) { return POW10[(POW10_QUAD_BASE + (i << 2)) & POW10_BCE]; }
-static inline int64_t pow10_256_dw1(int i) { return POW10[(POW10_QUAD_BASE + (i << 2) + 1) & POW10_BCE]; }
-static inline int64_t pow10_256_dw2(int i) { return POW10[(POW10_QUAD_BASE + (i << 2) + 2) & POW10_BCE]; }
-static inline int64_t pow10_256_dw3(int i) { return POW10[(POW10_QUAD_BASE + (i << 2) + 3) & POW10_BCE]; }
+static inline int64_t pow10_256_dw0(int i) { return (int64_t)POW10[(POW10_QUAD_BASE + (i << 1)) & POW10_BCE]; }
+static inline int64_t pow10_256_dw1(int i) { return (int64_t)(POW10[(POW10_QUAD_BASE + (i << 1)) & POW10_BCE] >> 64); }
+static inline int64_t pow10_256_dw2(int i) { return (int64_t)POW10[(POW10_QUAD_BASE + (i << 1) + 1) & POW10_BCE]; }
+static inline int64_t pow10_256_dw3(int i) { return (int64_t)(POW10[(POW10_QUAD_BASE + (i << 1) + 1) & POW10_BCE] >> 64); }
 
 // Whole-value 10^p as a U128 (composed from the dword accessors). Mirrors the
 // Java/Kotlin pow10U128; used to build the POW10_34/_38 verify bounds.
@@ -75,10 +77,9 @@ static inline int cmp_int_128x128_pow10(int64_t dw0, int64_t dw1, int p) {
     return cmp_int_128x128(dw0, dw1, pow10_128_dw0(p), pow10_128_dw1(p));
 }
 
-// POW5_64 region -- 5^p (p <= 13) as a single int64_t limb at flat offset
-// POW5_64_BASE + p, folded into the POW10 tail so the read shares the `& 0xFF`
-// BCE mask. Returns int64_t (5^13 < 2^31, so the sign bit is always clear).
-static inline int64_t pow5_64(int p) { verify("", p <= 13); return POW10[(POW5_64_BASE + p) & POW10_BCE]; }
+// POW5_64 region -- 5^p (p <= 13) as a single int64_t limb in its own small
+// store. Returns int64_t (5^13 < 2^31, so the sign bit is always clear).
+static inline int64_t pow5_64(int p) { verify("", p <= 13); return POW5_64[p & POW5_BCE]; }
 
 // Barrett reciprocals mu[i] = floor(2^64 / 5^i) (D20).
 extern const int64_t BARRETT_POW5_MU[14];

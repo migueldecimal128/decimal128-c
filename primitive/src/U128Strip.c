@@ -19,7 +19,7 @@ static inline int ctz64(uint64_t v) {
 // powers of two. Returns the stripped value; *stripCount receives the count.
 static uint64_t u64StripTrailingZeroDigits(uint64_t dw, int maxToStrip, int *stripCount) {
     verify("", dw != 0);
-    verify("", dw < (uint64_t)POW10[14 << 1]); // 10^14
+    verify("", dw < (uint64_t)POW10[14]); // 10^14 (Region A: one u128 per index)
     uint64_t t = dw;
     int ntzBits = ctz64(t);
     int limit = maxToStrip;

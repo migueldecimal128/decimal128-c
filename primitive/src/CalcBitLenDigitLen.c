@@ -18,10 +18,9 @@ static inline int clz128(unsigned __int128 v) {
     return 128;
 }
 
-// 10^p as a 128-bit value from the flat (lo, hi) pair layout.
+// 10^p as a 128-bit value: a direct native-u128 element read (Region A).
 static inline unsigned __int128 pow10_128(int p) {
-    int i = p << 1;
-    return u128_pack(POW10[i], POW10[i | 1]);
+    return POW10[p & POW10_BCE];
 }
 
 int bitLen_int_128(int64_t xDw0, int64_t xDw1) {

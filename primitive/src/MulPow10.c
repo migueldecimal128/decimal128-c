@@ -7,23 +7,20 @@
 #include "U256Mul.h"
 #include "Verify.h"
 
-// mulPow10 (PrimitiveLayer.md D4): table-driven multiply by 10^pow10. Swift's
-// reference indexes POW10 by power directly; C's flat layout stores 10^p as the
-// (lo, hi) pair POW10[i], POW10[i|1] with i = (p & POW10_BCE) << 1, and 10^p
-// for p in [39,77] as the quad read via the pow10_256_dw0..3(b) accessors with
-// the 0-based quad index b = p - 39.
+// mulPow10 (PrimitiveLayer.md D4): table-driven multiply by 10^pow10. 10^p for
+// p in [0,38] is read as the (lo, hi) i64 dword pair via pow10_128_dw0/dw1(p);
+// 10^p for p in [39,77] as the quad read via the pow10_256_dw0..3(b) accessors
+// with the 0-based quad index b = p - 39.
 
 // Returns the low 128 bits of x * 10^pow10 (wrapping).
 U128 mulPow10_128_128(int64_t xDw0, int64_t xDw1, int pow10) {
-    int i = (pow10 & POW10_BCE) << 1;
-    return mul_128_128x128(xDw0, xDw1, POW10[i], POW10[i | 1]);
+    return mul_128_128x128(xDw0, xDw1, pow10_128_dw0(pow10), pow10_128_dw1(pow10));
 }
 
 // Returns x * 10^pow10 as a U256, trapping where the result must fit.
 U256 mulPow10_256_128(int64_t xDw0, int64_t xDw1, int pow10) {
     if (pow10 <= 38) {
-        int i = pow10 << 1;
-        return mul_256_128x128(xDw0, xDw1, POW10[i], POW10[i | 1]);
+        return mul_256_128x128(xDw0, xDw1, pow10_128_dw0(pow10), pow10_128_dw1(pow10));
     } else if (pow10 <= 77) {
         int b = pow10 - 39;
         return mul_256_256x128(pow10_256_dw0(b), pow10_256_dw1(b), pow10_256_dw2(b),
@@ -42,19 +39,18 @@ U256 mulPow10_256_256(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3, in
         return r;
     }
     if (pow10 <= 19) {
-        int i = (pow10 & POW10_BCE) << 1;
-        int64_t p64 = POW10[i]; // 10^19 < 2^64: high dword is zero
+        int64_t p64 = pow10_128_dw0(pow10); // 10^19 < 2^64: high dword is zero
         if (hiZero) {
             return mul_256_128x64(xDw0, xDw1, p64);
         }
         return mul_256_256x64(xDw0, xDw1, xDw2, xDw3, p64);
     }
     if (pow10 <= 38) {
-        int i = (pow10 & POW10_BCE) << 1;
+        int64_t lo = pow10_128_dw0(pow10), hi = pow10_128_dw1(pow10);
         if (hiZero) {
-            return mul_256_128x128(xDw0, xDw1, POW10[i], POW10[i | 1]);
+            return mul_256_128x128(xDw0, xDw1, lo, hi);
         }
-        return mul_256_256x128(xDw0, xDw1, xDw2, xDw3, POW10[i], POW10[i | 1]);
+        return mul_256_256x128(xDw0, xDw1, xDw2, xDw3, lo, hi);
     }
     if (pow10 <= 77) {
         int b = pow10 - 39;
