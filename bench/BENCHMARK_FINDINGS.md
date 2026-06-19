@@ -106,6 +106,26 @@ Latency (microseconds per kernel call, lower is better):
 
 (Run-to-run noise ~ a few %; no turbo/affinity pinning on either arch.)
 
+### POW10 native-128 storage re-run (2026-06-19, arm64)
+
+Re-ran the full suite after the per-port POW10 storage conversion (PrimitiveLayer.md
+**D44**: C/Swift/Rust moved to native 128-bit; C = `unsigned __int128[128]`, commit
+`96f08cb`). **The structural results above are unchanged** — d128 still wins SE/NE
+add+sub and mul (throughput *and* latency), libbid still wins FE add/sub and div
+throughput. Fresh arm64 medians (10 reps, `-O3 -march=native`, `VERIFY_ENABLED=0`),
+consistent with the arm64 table above within run noise — throughput libbid -> d128:
+add SE 111 -> 175 M/s, add NE 100 -> 113, add FE 99 -> 50, sub SE 111 -> 269,
+mul 31.7 -> 44.1, div 25.9 -> 15.8; latency add 69.2 -> 26.3 us, mul 29.4 -> 19.5,
+div 291.9 -> 139.9.
+
+**The POW10 conversion itself was perf-neutral-to-better.** Before/after on the
+pow10-heavy `mul` (flat-int64 vs native-u128, same machine, back-to-back) was within
+noise — throughput 46.6 vs 46.5 M/s, latency 19.55 vs 19.54 us. And the `mulPow10`
+Region-A table read DROPPED a load in the disasm: **3 (base + two 8-byte `ldr`) -> 2
+(base + one 16-byte `ldp`** of the aligned u128 element), since native `unsigned
+__int128` is 16-byte aligned. The dword-accessor surface (`pow10_128_dw0/_dw1`, etc.)
+is unchanged, so this is a private storage-spelling change only — no algorithmic effect.
+
 ### The structural result (confirmed on both archs)
 
 - **decimal128-c is alignment-SLOPED.** x86 add 59.8 -> 39.1 -> 11.8 M/s
