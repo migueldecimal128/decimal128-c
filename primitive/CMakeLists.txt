@@ -12,7 +12,7 @@ add_library(primitive
     src/U256DivRem64.c
     src/DivMagic.c
     src/DivPow10Barrett.c
-    src/DivPow10Direct.c
+    src/DivPow10RecipMul128.c
     src/U128Strip.c
     src/Rrmp10Kernel.c
     src/Rrmp10Tables.c
@@ -32,6 +32,7 @@ find_library(GMP_LIBRARY NAMES gmp HINTS /opt/homebrew/opt/gmp/lib /usr/local/op
 # GMP-oracle tests (link primitive for impossible/, gmp for the oracle).
 foreach(t test_tier0 test_u128 test_u256add test_u256mul test_tables test_mulpow10
           test_shift test_length test_div128 test_u256divrem64 test_divpow10 test_strip
+          test_divpow10_recipmul
           test_pow10_accessors test_calcdigitlen test_cmp256 test_u256double)
     add_executable(${t} tests/${t}.c)
     target_link_libraries(${t} PRIVATE primitive ${GMP_LIBRARY})

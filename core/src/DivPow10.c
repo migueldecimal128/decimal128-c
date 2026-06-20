@@ -5,8 +5,7 @@
 #include "DivBarrett.h"         // div_256_pow10_q128res_barrett_loop
 #include "DivMagic.h"           // div1e1_q128res_128_magic
 #include "DivPow10Barrett.h"    // divPow10_q*res_*_barrett, BARRETT_POW10_MAX
-#include "DivPow10Direct.h"     // divPow10_q128res_128_direct
-#include "DivRangeRecipMulPow10.h" // div_128_pow10_q128res_rrmp10
+#include "DivPow10RecipMul128.h" // divPow10_q128res_128_recipmul
 #include "Residue.h"            // residueFromDecadeWithDigitLen_128/256, residueMerge
 #include "U128Arith.h"          // isZero_bool_128
 #include "Verify.h"
@@ -15,16 +14,16 @@ static int imin(int a, int b) { return a < b ? a : b; }
 
 Quot128Residue div_128_pow10_q128res(U128 x, int pow10) {
     verify("", pow10 >= 1 && pow10 < digitLen_int_128(x.dw0, x.dw1));
-    if (pow10 <= 19) {
-        if (pow10 <= BARRETT_POW10_MAX) {
-            if (pow10 == 1) {
-                return div1e1_q128res_128_magic(x.dw0, x.dw1);
-            }
-            return divPow10_q128res_128_barrett(x.dw0, x.dw1, pow10);
-        }
-        return divPow10_q128res_128_direct(x.dw0, x.dw1, pow10);
+    // A single reciprocal-multiply kernel covers pow10 2..38 uniformly,
+    // replacing the former barrett/direct/rrmp10 three-way split (a win or
+    // break-even at every pow10 on both arm64 and x86, and it closes the 37/38
+    // gap the rrmp10 path could not reach). pow10 == 1 keeps the divide-by-10
+    // magic: divisor 10 collapses the residue to a single-digit lookup, which
+    // the generic kernel cannot match at runtime pow10.
+    if (pow10 == 1) {
+        return div1e1_q128res_128_magic(x.dw0, x.dw1);
     }
-    return div_128_pow10_q128res_rrmp10(x, pow10);
+    return divPow10_q128res_128_recipmul(x.dw0, x.dw1, pow10);
 }
 
 Quot128Residue div_128_pow10_checked_q128res(U128 x, int pow10) {
