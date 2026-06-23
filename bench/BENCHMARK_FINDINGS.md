@@ -234,7 +234,7 @@ Gotcha worth recording: a **stale non-LTO `build-bench`** measured d128 at
 
 ## 2026-06-23: Möller–Granlund reciprocal divide (prototype, branch `mg-divide-proto`)
 
-> ### ▶ x86 i9 RUN-BOOK — do this on the i9-9880H, paste results into the `_TODO_` tables below
+> ### ▶ x86 i9 RUN-BOOK — DONE 2026-06-23 (tables below filled); kept for reproduction
 >
 > All commands are copy-paste. The branch is `mg-divide-proto` (this file lives on it).
 > arm64 already shows both divides flipping libbid; the i9 is the headline confirmation
@@ -305,21 +305,27 @@ one op libbid was winning becomes a d128 win. (This arm64 run's Knuth-vs-libbid
 gap is narrower than the published 1.55x — fresh run / thermal — so read the
 within-run ratios, not the absolutes; libbid is the invariant control.)
 
-### x86 i9-9880H (Coffee Lake, macOS) — TODO, fill in from the branch
+### x86 i9-9880H (Coffee Lake, macOS) — measured 2026-06-23
 
-Expected to favor M&G *more* than arm64: `-march=native` = Skylake ISA, and M&G is
-`unsigned __int128`-multiply-heavy → MULX/ADX. Procedure: `git fetch && git checkout
-mg-divide-proto` on the i9, rebuild `libbid.a` natively (`CFLAGS_OPT="-O3
--march=native"`), build the bench (`-DVERIFY_ENABLED=0 -march=native`), run
-`--benchmark_filter='div_thr|div_mg' --benchmark_repetitions=12
---benchmark_report_aggregates_only=true`. Confirm BOTH gate passes print 0
-mismatch before trusting timings.
+Within-run medians, `-O3 -march=native`, `VERIFY_ENABLED=0`, Release `-flto`,
+12 reps; both gate passes printed **135,000 checked / 0 mismatch**. libbid is the
+invariant control (its absolute drifts ~20% run-to-run on this unpinned laptop, so
+read the within-run ratios):
 
 | arm | M/s | vs libbid |
 |---|---|---|
-| `BM_libbid_div_thr` | _TODO_ | — |
-| `BM_d128_div_thr` (Knuth) | _TODO_ | _TODO_ |
-| `BM_d128_div_mg_thr` (M&G) | _TODO_ | _TODO_ |
+| `BM_libbid_div_thr` | 10.1 | — |
+| `BM_d128_div_thr` (Knuth) | 8.6 | libbid **1.18x ahead** |
+| `BM_d128_div_mg_thr` (M&G) | 10.8 | **d128 1.07x ahead** |
+
+M&G is **1.25x faster than Knuth** end-to-end and **flips the div result on x86
+too**: the one op libbid was winning (the 1.18x Knuth gap matches the published
+div-throughput deficit exactly) becomes a d128 win. The x86 flip margin (1.07x) is
+*smaller* than arm64's (1.28x) — the **opposite** of the "MULX/ADX should favor M&G
+more" prediction. Most likely the same effect the Alg. 4 caveat names: x86 Knuth
+issues real hardware `divq`s, so the Knuth baseline it has to beat is relatively
+stronger here than arm64's software long-division. MULX/ADX help M&G's multiplies
+but they also can't un-win the (now-faster) hardware divide on the Knuth side.
 
 ### Algorithm 4 (DIV2BY1) — the 64-bit-divisor path
 
@@ -345,14 +351,24 @@ Alg. 4 is **1.20x faster** than the hardware path end-to-end (kernel-only it's
 to ahead of libbid on small-divisor divides. **Caveat:** arm64 has no hardware
 128÷64 instruction, so `dividingFullWidth` is a stdlib *software* routine — on x86
 it's a real `divq`, so the margin may differ (still expected to win: mul ≫ div,
-reciprocal amortized over 4 steps). x86 i9 run TODO (same procedure; filter
-`smalldiv`).
+reciprocal amortized over 4 steps).
+
+x86 i9 medians (`DS` class, same build/procedure, filter `smalldiv`, 12 reps;
+gate 135k/0 both passes) — measured 2026-06-23:
 
 | arm | M/s | vs libbid |
 |---|---|---|
-| `BM_libbid_div_smalldiv_thr` | _TODO_ | — |
-| `BM_d128_div_smalldiv_thr` (hardware) | _TODO_ | _TODO_ |
-| `BM_d128_div_smalldiv_mg_thr` (Alg. 4) | _TODO_ | _TODO_ |
+| `BM_libbid_div_smalldiv_thr` | 11.3 | — |
+| `BM_d128_div_smalldiv_thr` (hardware) | 10.8 | libbid 1.05x (tied) |
+| `BM_d128_div_smalldiv_mg_thr` (Alg. 4) | 12.2 | **d128 1.07x ahead** |
+
+The caveat held: with a **real `divq`**, x86's hardware long-division is more
+competitive than arm64's software one — d128-hardware sits at tied-1.05x-behind
+(arm64 was also ~tied, 1.02x). Alg. 4 still wins, **1.13x faster than the hardware
+path** (arm64 was 1.20x end-to-end), taking d128 from tied to **1.07x ahead** of
+libbid on small-divisor divides. So both M&G algorithms flip their respective div
+class to a d128 win on x86, just by a thinner margin than arm64 because the x86
+baselines (hardware `divq`) are stronger.
 
 Open follow-ups before productionizing: drop the `_PROTO` scaffolding + toggle and
 make the M&G divides the default path (all five ports); replace the `invert_limb`
