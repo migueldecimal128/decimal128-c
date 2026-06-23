@@ -34,10 +34,21 @@ Quot256Rem128 u256DivRem128(U256 x, U128 y) {
 
 Quot128Rem128 u256DivRem_128(U256 x, U128 y) {
     // PROTO toggle: the D128 divide path (quotient <= 128 bits by contract) routes
-    // its class-N case through the Möller–Granlund reciprocal divide. Only the
-    // x > 2^128, y > 2^64 sub-case is replaced; sqrt/D38 use u256DivRem128 directly.
-    if (g_div_use_mg_proto && !isZero_bool_128(x.dw2, x.dw3) && y.dw1 != 0) {
-        return u256DivRem_128_mg(x, y);
+    // through Möller–Granlund reciprocal divides. Only divide-path sub-cases are
+    // replaced; sqrt/D38 use u256DivRem128 directly.
+    if (g_div_use_mg_proto) {
+        // > 64-bit divisor, x > 2^128: Algorithm 5 (DIV3BY2).
+        if (!isZero_bool_128(x.dw2, x.dw3) && y.dw1 != 0) {
+            return u256DivRem_128_mg(x, y);
+        }
+        // 33–64-bit divisor: Algorithm 4 (DIV2BY1).
+        if (y.dw1 == 0 && ((uint64_t)y.dw0 >> 32) != 0) {
+            Quot256Rem64 qr256 = divRem256by64_div2by1(x, (uint64_t)y.dw0);
+            verify("", (qr256.quotDw2 | qr256.quotDw3) == 0);
+            Quot128Rem128 r = {.quotDw0 = qr256.quotDw0, .quotDw1 = qr256.quotDw1,
+                               .remDw0 = qr256.remDw0, .remDw1 = 0};
+            return r;
+        }
     }
     Quot256Rem128 qr = u256DivRem128(x, y);
     verify("", (qr.quotDw2 | qr.quotDw3) == 0);

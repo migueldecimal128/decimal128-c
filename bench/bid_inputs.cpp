@@ -128,6 +128,14 @@ std::vector<BinaryPair> generate_binary(InputClass cls, std::size_t n, uint64_t 
             out.push_back({kSpecials[r.next() % 6], randFinite(r)});
             break;
 
+        case InputClass::DS: { // divide, small divisor: 33..64-bit (Alg.4 path)
+            int kx = r.range(28, 34);   // ~full-length dividend
+            int kd = r.range(11, 19);   // divisor 11..19 digits => (2^32, 2^64)
+            out.push_back({make_bid_c(r.sign(), r.range(-10, 10), coeff_kdigits(r, kx)),
+                           make_bid_c(r.sign(), r.range(-10, 10), coeff_kdigits(r, kd))});
+            break;
+        }
+
         case InputClass::RT: // TODO: load + decode Intel readtest operands
         default:
             out.push_back({randFinite(r), randFinite(r)});

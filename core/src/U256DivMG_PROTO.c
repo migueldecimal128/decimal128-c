@@ -100,3 +100,63 @@ Quot128Rem128 u256DivRem_128_mg(U256 x, U128 y) {
                          .remDw1 = (int64_t)(uint64_t)(remainder >> 64)};
     return res;
 }
+
+// Single-word reciprocal (Möller–Granlund Alg. 3, GMP invert_limb): the value
+// Alg. 4 (DIV2BY1) consumes. d normalized (top bit set). One 128/64 divide.
+static inline uint64_t invertLimb_proto(uint64_t d) {
+    return (uint64_t)(((u128)-1) / (u128)d);  // floor((2^128-1)/d) - 2^64
+}
+
+// 2-by-1 word division (Möller–Granlund Alg. 4, GMP udiv_qrnnd_preinv). Divides
+// (u1:u0) by the normalized 1-word divisor d (top bit set) via reciprocal v;
+// requires u1 < d. Returns the quotient; *remOut = remainder (< d). No divide.
+static inline uint64_t div2by1_proto(uint64_t u1, uint64_t u0, uint64_t d, uint64_t v,
+                                     uint64_t *remOut) {
+    u128 prod = (u128)u1 * v;
+    uint64_t pHi = (uint64_t)(prod >> 64), pLo = (uint64_t)prod;
+    u128 qfull = (((u128)pHi << 64) | pLo) + (((u128)u1 << 64) | u0);
+    uint64_t q = (uint64_t)(qfull >> 64);
+    uint64_t q0 = (uint64_t)qfull;
+    q += 1;
+    uint64_t r = u0 - q * d;
+    if (r > q0) { q -= 1; r += d; }   // estimate one too large
+    if (r >= d) { q += 1; r -= d; }   // still one short (rare)
+    *remOut = r;
+    return q;
+}
+
+// M&G Algorithm 4 wrapper for the 33–64-bit-divisor path: U256 / 64-bit d0
+// (d0 > 2^32), one reciprocal build + four DIV2BY1 steps, replacing
+// divRem256by64's four serial hardware divides.
+Quot256Rem64 divRem256by64_div2by1(U256 x, uint64_t d0) {
+    verify("", (d0 >> 32) != 0);  // 33–64-bit divisor: shift <= 31, so u4 < d
+    int shift = clz_int_64((int64_t)d0);  // 0..31
+    uint64_t dn = (shift == 0) ? d0 : (d0 << shift);
+    uint64_t v = invertLimb_proto(dn);
+
+    uint64_t x0 = (uint64_t)x.dw0, x1 = (uint64_t)x.dw1;
+    uint64_t x2 = (uint64_t)x.dw2, x3 = (uint64_t)x.dw3;
+    uint64_t u0, u1, u2, u3, u4;
+    if (shift == 0) {
+        u0 = x0; u1 = x1; u2 = x2; u3 = x3; u4 = 0;
+    } else {
+        int rs = 64 - shift;
+        u0 = x0 << shift;
+        u1 = (x1 << shift) | (x0 >> rs);
+        u2 = (x2 << shift) | (x1 >> rs);
+        u3 = (x3 << shift) | (x2 >> rs);
+        u4 = x3 >> rs;
+    }
+
+    uint64_t r = u4, r3, r2, r1, r0;
+    uint64_t q3 = div2by1_proto(r, u3, dn, v, &r3); r = r3;
+    uint64_t q2 = div2by1_proto(r, u2, dn, v, &r2); r = r2;
+    uint64_t q1 = div2by1_proto(r, u1, dn, v, &r1); r = r1;
+    uint64_t q0 = div2by1_proto(r, u0, dn, v, &r0); r = r0;
+
+    uint64_t remainder = (shift == 0) ? r : (r >> shift);
+    Quot256Rem64 res = {.quotDw0 = (int64_t)q0, .quotDw1 = (int64_t)q1,
+                        .quotDw2 = (int64_t)q2, .quotDw3 = (int64_t)q3,
+                        .remDw0 = (int64_t)remainder};
+    return res;
+}

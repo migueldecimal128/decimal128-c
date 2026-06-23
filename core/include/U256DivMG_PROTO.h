@@ -3,6 +3,7 @@
 #define DECIMAL128C_CORE_U256DIVMG_PROTO_H
 
 #include "Quot128Rem128.h"
+#include "Quot256Rem64.h"
 #include "U128.h"
 #include "U256.h"
 
@@ -20,6 +21,9 @@ extern "C" {
 extern int g_div_use_mg_proto;
 
 Quot128Rem128 u256DivRem_128_mg(U256 x, U128 y);
+
+// M&G Algorithm 4 (DIV2BY1) replacement for the 33–64-bit-divisor path.
+Quot256Rem64 divRem256by64_div2by1(U256 x, uint64_t d0);
 
 #ifdef __cplusplus
 }

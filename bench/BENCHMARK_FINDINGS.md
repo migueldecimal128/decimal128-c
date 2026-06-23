@@ -280,10 +280,44 @@ mismatch before trusting timings.
 | `BM_d128_div_thr` (Knuth) | _TODO_ | _TODO_ |
 | `BM_d128_div_mg_thr` (M&G) | _TODO_ | _TODO_ |
 
+### Algorithm 4 (DIV2BY1) — the 64-bit-divisor path
+
+The class-N work above is the **>64-bit-divisor** case (Algorithm 5 / DIV3BY2).
+The **≤64-bit-divisor** case (`y.dw1==0`, hit by divides with a ≤19-digit divisor)
+is a *separate* dispatch: `divRem256by64` does four serial **hardware** 128÷64
+divides (`dividingFullWidth` / `divq`), not Knuth. M&G **Algorithm 4 (DIV2BY1)**
+applies there — one single-word reciprocal build (`invert_limb`, Alg. 3) + four
+DIV2BY1 steps, no per-limb hardware divide. Gated under the same
+`g_div_use_mg_proto`; the bench's new `DS` input class (33–64-bit divisor) exercises
+it, and the gate validates it bit-identical to libbid (135k/0, second pass).
+
+arm64 medians (`DS` class, `-O3 -march=native`, `VERIFY_ENABLED=0`, 12 reps):
+
+| arm | M/s | vs libbid |
+|---|---|---|
+| `BM_libbid_div_smalldiv_thr` | 24.8 | — |
+| `BM_d128_div_smalldiv_thr` (hardware long-division) | 24.2 | libbid 1.02x (tied) |
+| `BM_d128_div_smalldiv_mg_thr` (Alg. 4 DIV2BY1) | 29.0 | **d128 1.17x ahead** |
+
+Alg. 4 is **1.20x faster** than the hardware path end-to-end (kernel-only it's
+~1.47x on arm64; the rest is scale/strip/finalize dilution), taking d128 from tied
+to ahead of libbid on small-divisor divides. **Caveat:** arm64 has no hardware
+128÷64 instruction, so `dividingFullWidth` is a stdlib *software* routine — on x86
+it's a real `divq`, so the margin may differ (still expected to win: mul ≫ div,
+reciprocal amortized over 4 steps). x86 i9 run TODO (same procedure; filter
+`smalldiv`).
+
+| arm | M/s | vs libbid |
+|---|---|---|
+| `BM_libbid_div_smalldiv_thr` | _TODO_ | — |
+| `BM_d128_div_smalldiv_thr` (hardware) | _TODO_ | _TODO_ |
+| `BM_d128_div_smalldiv_mg_thr` (Alg. 4) | _TODO_ | _TODO_ |
+
 Open follow-ups before productionizing: drop the `_PROTO` scaffolding + toggle and
-make M&G the default divide path (all five ports); replace the one `invert_limb`
-128÷64 build-divide with a table+Newton build (true M&G Alg. 2, zero divides); wire
-the M&G latency arm (only throughput is wired today).
+make the M&G divides the default path (all five ports); replace the `invert_limb`
+128÷64 build-divides with a table+Newton build (the single-word reciprocal,
+Alg. 3, computed with zero divides); wire the M&G latency arms (only throughput
+is wired today).
 
 ## Optimization target
 

@@ -32,7 +32,8 @@ enum class InputClass {
     DQ,  // divide-quotient-length variants
     DL,  // digit-length sweep (feed GB Complexity())
     SV,  // special values (0 / Inf / NaN)
-    RT   // reuse Intel readtest operands (realistic mixed)
+    RT,  // reuse Intel readtest operands (realistic mixed)
+    DS   // divide, small divisor (10..19-digit divisor => 33..64-bit; Alg.4 path)
 };
 
 // --- Encoding helpers --------------------------------------------------------

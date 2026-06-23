@@ -46,6 +46,7 @@ const BinaryDataset& dataset(InputClass cls) {
     case InputClass::SE: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::SE)); return d; }
     case InputClass::NE: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::NE)); return d; }
     case InputClass::FE: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::FE)); return d; }
+    case InputClass::DS: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::DS)); return d; }
     default:             return dataset_N();
     }
 }
@@ -204,6 +205,53 @@ static void BM_d128_div_mg_thr(benchmark::State& st) {
     g_div_use_mg_proto = 0;
 }
 BENCHMARK(BM_d128_div_mg_thr);
+
+// PROTO: small-divisor (33–64-bit) div throughput — exercises the y.dw1==0 path
+// the class-N dataset never hits. Three arms: libbid, d128 hardware long-division,
+// d128 M&G Algorithm 4 (DIV2BY1).
+static void BM_libbid_div_smalldiv_thr(benchmark::State& st) {
+    const auto& d = dataset(InputClass::DS);
+    _IDEC_flags fl = 0;
+    for (auto _ : st)
+        for (std::size_t i = 0; i < d.size(); ++i) {
+            BID_UINT128 r = __bid128_div(d.lx[i], d.ly[i], LIBBID_RND_NEAREST_EVEN, &fl);
+            benchmark::DoNotOptimize(r);
+        }
+    st.SetItemsProcessed((int64_t)st.iterations() * d.size());
+    benchmark::DoNotOptimize(fl);
+}
+BENCHMARK(BM_libbid_div_smalldiv_thr);
+
+static void BM_d128_div_smalldiv_thr(benchmark::State& st) {  // hardware long-division
+    g_div_use_mg_proto = 0;
+    const auto& d = dataset(InputClass::DS);
+    Flags fl = flags_make();
+    Context ctx = make_ctx(&fl);
+    for (auto _ : st)
+        for (std::size_t i = 0; i < d.size(); ++i) {
+            D128 r = d128_divide_ctx(d.dx[i], d.dy[i], &ctx);
+            benchmark::DoNotOptimize(r);
+        }
+    st.SetItemsProcessed((int64_t)st.iterations() * d.size());
+    benchmark::DoNotOptimize(fl);
+}
+BENCHMARK(BM_d128_div_smalldiv_thr);
+
+static void BM_d128_div_smalldiv_mg_thr(benchmark::State& st) {  // M&G Alg. 4 (DIV2BY1)
+    g_div_use_mg_proto = 1;
+    const auto& d = dataset(InputClass::DS);
+    Flags fl = flags_make();
+    Context ctx = make_ctx(&fl);
+    for (auto _ : st)
+        for (std::size_t i = 0; i < d.size(); ++i) {
+            D128 r = d128_divide_ctx(d.dx[i], d.dy[i], &ctx);
+            benchmark::DoNotOptimize(r);
+        }
+    st.SetItemsProcessed((int64_t)st.iterations() * d.size());
+    benchmark::DoNotOptimize(fl);
+    g_div_use_mg_proto = 0;
+}
+BENCHMARK(BM_d128_div_smalldiv_mg_thr);
 
 // Lower rungs (tte/rnd) beside the ctx rows above: C-native, same datasets. The
 // flag-sink-cost comparison the discussion is about — each rung's row sits next
