@@ -94,6 +94,38 @@ D128 finalizeAddSubFnz_128_ctx(bool sign, int qExp, U128 coeff, Residue residue,
     return roundAndPack_128_ctx(sign, qExp, coeff0, coeff1, residue, rounding, ctxnull);
 }
 
+D128 finalizeSwampedFnz_128_ctx(bool sign, int qExp, U128 coeff, Residue residue,
+                                Round rounding, Context *ctxnull) {
+    // Contract (see Finalize.h): coeff != 0, coeff < 10^34, qExp in [-6176, 6111],
+    // residue != RESIDUE_EXACT (a swamped operand is always inexact, so there is
+    // never a precision trim and the result always signals inexact).
+    verify("", qExp >= -6176 && qExp <= 6111);
+    verify("", !isZero_bool_128(coeff.dw0, coeff.dw1));
+    verify("", cmp_int_128x128_pow10(coeff.dw0, coeff.dw1, 34) < 0);
+    verify("", residue != RESIDUE_EXACT);
+    int64_t coeff0 = coeff.dw0;
+    int64_t coeff1 = coeff.dw1;
+    bool isOdd = (coeff0 & 1) != 0;
+    if (needsRoundUp(rounding, sign, isOdd, residue)) {
+        U128 incremented = add_128_128x128(coeff0, coeff1, 1, 0);
+        coeff0 = incremented.dw0;
+        coeff1 = incremented.dw1;
+        if (cmp_int_128x128_pow10(coeff0, coeff1, 34) == 0) { // rolled over the decade
+            coeff0 = pow10_128_dw0(33);
+            coeff1 = pow10_128_dw1(33);
+            qExp += 1;
+            if (qExp > 6111) {
+                // 10^33 cannot absorb the excess exponent within 34 digits, so a
+                // rollover at the max exponent always overflows (never clamps).
+                return finalizeOverflow_ctx(sign, rounding, ctxnull);
+            }
+        }
+    }
+    D128 z = decimalFNZ_64x64(sign, qExp, coeff0, coeff1);
+    // The residue is never exact, so the result is always inexact.
+    return ctxnull != NULL ? ctxSignalInexact(ctxnull, z) : z;
+}
+
 static D128 finalize_128_nonTrivial_ctx(bool sign, int qExpIn, U128 coeffIn,
                                         Residue residueIn, Round rounding, Context *ctxnull) {
     // Step 4: underflow -- divert iff range truncation exceeds precision truncation.

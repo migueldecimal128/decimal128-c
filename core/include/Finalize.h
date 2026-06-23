@@ -34,6 +34,22 @@ D128 finalize_128_quiet(bool sign, int qExpIn, U128 coeffIn, Residue residueIn);
 D128 finalizeAddSubFnz_128_ctx(bool sign, int qExp, U128 coeff, Residue residue,
                                Round rounding, Context *ctxnull);
 
+// Further-specialized entry for the Fully/Borderline Swamped add and subtract
+// cases, where the smaller operand lies at or below the result's least-
+// significant digit and so contributes only a sub-ULP residue. The caller
+// guarantees a narrower contract still:
+//   - coeff != 0 and coeff < 10^34   (the larger operand filled to <= 34 digits;
+//                                      no precision trim is ever needed)
+//   - qExp in [-6176, 6111]
+//   - residue != RESIDUE_EXACT       (a swamped operand is always inexact)
+// This collapses finalize to: round, pack, and signal inexact -- skipping the
+// 10^34 trim compare and the general round/pack machinery. The lone non-trivial
+// case is a round-up that rolls 10^34-1 over the decade at the max exponent.
+// (Add passes LT_HALF; subtract passes the borrow-inverted residue. The subtract
+// caller pre-screens out coeff == 10^33, whose borrow would need the guard digit.)
+D128 finalizeSwampedFnz_128_ctx(bool sign, int qExp, U128 coeff, Residue residue,
+                                Round rounding, Context *ctxnull);
+
 // Overflow / fully-swamped-underflow saturation (shared with the arithmetic
 // cores). Signal on ctxnull when non-NULL.
 D128 finalizeOverflow_ctx(bool sign, Round rounding, Context *ctxnull);
