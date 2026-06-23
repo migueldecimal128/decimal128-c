@@ -232,6 +232,57 @@ Gotcha worth recording: a **stale non-LTO `build-bench`** measured d128 at
 ~1.48x swing on this path and flips d128 from behind to ahead; always confirm
 `-flto` is on the actual compile/link lines, not just the source/CMakeLists.
 
+## 2026-06-23: Möller–Granlund reciprocal divide (prototype, branch `mg-divide-proto`)
+
+Addresses the one remaining libbid win — **div throughput**. Knuth Algorithm D on
+the divide hot path issues ~5 serial hardware `div`s (one per quotient limb, base
+2^32); libbid issues one FP-reciprocal-seeded estimate + correction. The prototype
+replaces Knuth on the class-N case (x > 2^128, y > 2^64, quotient ≤ 128 bits) with
+a **Möller–Granlund 2011 reciprocal divide** (`invert_pi1` + `DIV3BY2`, native
+`unsigned __int128`): one reciprocal-build divide + multiplies, no per-limb divide.
+Lives in `core/src/U256DivMG_PROTO.{c,h}`, gated behind `g_div_use_mg_proto`
+(default 0 → production byte-identical, core ctest 97/97 green). The bench adds a
+`BM_d128_div_mg_thr` arm and a **second correctness-gate pass** with the toggle on.
+
+**Correctness:** gate runs twice (Knuth + M&G), both **120,000 / 120,000
+bit-identical to libbid, 0 mismatch**. (Plus ~170k cross-checks vs Knuth in the
+Swift reference, where the kernel was first written + validated against the full
+Rosetta/dectest/Intel divide corpora.)
+
+### arm64 macOS (measured — within-run medians, `-O3 -march=native`, `VERIFY_ENABLED=0`, 12 reps)
+
+| arm | M/s | vs libbid |
+|---|---|---|
+| `BM_libbid_div_thr` | 26.6 | — |
+| `BM_d128_div_thr` (Knuth) | 23.8 | libbid **1.12x ahead** |
+| `BM_d128_div_mg_thr` (M&G) | 34.1 | **d128 1.28x ahead** |
+
+M&G is **1.43x faster than Knuth** end-to-end, and **flips the div result**: the
+one op libbid was winning becomes a d128 win. (This arm64 run's Knuth-vs-libbid
+gap is narrower than the published 1.55x — fresh run / thermal — so read the
+within-run ratios, not the absolutes; libbid is the invariant control.)
+
+### x86 i9-9880H (Coffee Lake, macOS) — TODO, fill in from the branch
+
+Expected to favor M&G *more* than arm64: `-march=native` = Skylake ISA, and M&G is
+`unsigned __int128`-multiply-heavy → MULX/ADX. Procedure: `git fetch && git checkout
+mg-divide-proto` on the i9, rebuild `libbid.a` natively (`CFLAGS_OPT="-O3
+-march=native"`), build the bench (`-DVERIFY_ENABLED=0 -march=native`), run
+`--benchmark_filter='div_thr|div_mg' --benchmark_repetitions=12
+--benchmark_report_aggregates_only=true`. Confirm BOTH gate passes print 0
+mismatch before trusting timings.
+
+| arm | M/s | vs libbid |
+|---|---|---|
+| `BM_libbid_div_thr` | _TODO_ | — |
+| `BM_d128_div_thr` (Knuth) | _TODO_ | _TODO_ |
+| `BM_d128_div_mg_thr` (M&G) | _TODO_ | _TODO_ |
+
+Open follow-ups before productionizing: drop the `_PROTO` scaffolding + toggle and
+make M&G the default divide path (all five ports); replace the one `invert_limb`
+128÷64 build-divide with a table+Newton build (true M&G Alg. 2, zero divides); wire
+the M&G latency arm (only throughput is wired today).
+
 ## Optimization target
 
 **UPDATE 2026-06-22 — addressed; see the section above.** The original analysis,
