@@ -162,11 +162,20 @@ static D128 addFnzFnzUnalignedLikeSign_rnd_ctx(D128 x, D128 y, Round rounding, C
     U128 zCoeff = mulPow10_128_128(m.ubdLo64, d128_hi49(m), shiftLeft);
     int qAlign = mQ - shiftLeft;
     int shiftRight = qAlign - nQ;
+    // Swamped fast path: n lies strictly below the result's least-significant
+    // digit (shiftRight > digitLen(n)), so its whole value is a strictly-less-
+    // than-half sticky residue and adds nothing to the coefficient. This is the
+    // dominant (~95%) far case; skip the wide divide and the add. Output is
+    // identical to the divide path, which returns quot=0 / RESIDUE_LT_HALF here.
+    if (shiftRight > d128_digitLen(n)) {
+        return finalizeAddSubFnz_128_ctx(d128_signFlag(m), qAlign, zCoeff, RESIDUE_LT_HALF,
+                                         rounding, ctxnull);
+    }
     Quot128Residue qr = div_128_pow10_checked_q128res(d128_u128(n), shiftRight);
     U128 q = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
     Residue residue = qr.residue;
     zCoeff = add_128_128x128(zCoeff.dw0, zCoeff.dw1, q.dw0, q.dw1);
-    return finalize_128_ctx(d128_signFlag(m), qAlign, zCoeff, residue, rounding, ctxnull);
+    return finalizeAddSubFnz_128_ctx(d128_signFlag(m), qAlign, zCoeff, residue, rounding, ctxnull);
 }
 
 static D128 addFnzFnzUnalignedUnlikeSign_rnd_ctx(D128 x, D128 y, Round rounding, Context *ctxnull) {
@@ -242,6 +251,16 @@ static D128 subMagUnalignedFnzFnz_rnd_ctx(bool zSign, D128 m, D128 s, Round roun
     verify("", shiftSRight >= 0);
 
     U128 zCoeff = mulPow10_128_128(mCoeff.dw0, mCoeff.dw1, shiftMLeft);
+    // Swamped fast path: s lies strictly below the result's least-significant
+    // digit, so its whole value is a strictly-less-than-half sticky residue.
+    // The subtraction borrow inverts that to strictly-greater-than-half with a
+    // -1 on the coefficient. Identical to the divide path's quot=0 outcome.
+    if (shiftSRight > sDigitLen) {
+        U128 z = sub_128_128x128(zCoeff.dw0, zCoeff.dw1, 1, 0);
+        return finalizeAddSubFnz_128_ctx(zSign, qAlign, z,
+                                         residueSubtractionInverse(RESIDUE_LT_HALF),
+                                         rounding, ctxnull);
+    }
     Quot128Residue qr = div_128_pow10_checked_q128res(sCoeff, shiftSRight);
     U128 t = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
     Residue rawResidue = qr.residue;
@@ -253,5 +272,5 @@ static D128 subMagUnalignedFnzFnz_rnd_ctx(bool zSign, D128 m, D128 s, Round roun
         residue = residueSubtractionInverse(rawResidue);
         zCoeff = sub_128_128x128(zCoeff.dw0, zCoeff.dw1, 1, 0);
     }
-    return finalize_128_ctx(zSign, qAlign, zCoeff, residue, rounding, ctxnull);
+    return finalizeAddSubFnz_128_ctx(zSign, qAlign, zCoeff, residue, rounding, ctxnull);
 }

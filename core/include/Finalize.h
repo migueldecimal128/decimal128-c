@@ -22,6 +22,18 @@ D128 finalize_128_ctx(bool sign, int qExpIn, U128 coeffIn, Residue residueIn,
 
 D128 finalize_128_quiet(bool sign, int qExpIn, U128 coeffIn, Residue residueIn);
 
+// Specialized finalizer for the unaligned add/subtract far paths. Same result
+// as finalize_128_ctx, but with a narrowed contract the callers can prove:
+//   - qExp >= -6176          (the aligned exponent never enters the underflow
+//                             region: qAlign = mQ - shift, shift <= qDelta, so
+//                             qAlign >= the smaller operand's exponent >= -6176)
+//   - coeff < 10^35          (sum/difference of <=34-digit operands plus a guard
+//                             digit -> at most one decade of precision trim)
+// This lets it skip the underflow divert and the general digit-length scan,
+// replacing them with a single 10^34 compare and (at most) a divide-by-10.
+D128 finalizeAddSubFnz_128_ctx(bool sign, int qExp, U128 coeff, Residue residue,
+                               Round rounding, Context *ctxnull);
+
 // Overflow / fully-swamped-underflow saturation (shared with the arithmetic
 // cores). Signal on ctxnull when non-NULL.
 D128 finalizeOverflow_ctx(bool sign, Round rounding, Context *ctxnull);

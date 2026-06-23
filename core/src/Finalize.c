@@ -70,6 +70,30 @@ D128 finalize_128_quiet(bool sign, int qExpIn, U128 coeffIn, Residue residueIn) 
     return finalize_128_nonTrivial_ctx(sign, qExpIn, coeffIn, residueIn, ROUND_TIES_TO_EVEN, NULL);
 }
 
+D128 finalizeAddSubFnz_128_ctx(bool sign, int qExp, U128 coeff, Residue residue,
+                               Round rounding, Context *ctxnull) {
+    // Contract (see Finalize.h): qExp >= -6176 and coeff < 10^35. The coefficient
+    // may be zero (cancellation in the subtract path).
+    verify("", qExp >= -6176);
+    verify("", cmp_int_128x128_pow10(coeff.dw0, coeff.dw1, 35) < 0);
+    if (isZero_bool_128(coeff.dw0, coeff.dw1)) {
+        return finalizeZero_ctx(sign, qExp, residue, rounding, ctxnull);
+    }
+    // At most one decade over precision: a single 10^34 compare replaces the
+    // general digit-length scan, and the trim is exactly divide-by-10.
+    int64_t coeff0 = coeff.dw0;
+    int64_t coeff1 = coeff.dw1;
+    if (cmp_int_128x128_pow10(coeff0, coeff1, 34) >= 0) {
+        U128 c = {.dw0 = coeff0, .dw1 = coeff1};
+        Quot128Residue qr = div_128_pow10_q128res(c, 1);
+        coeff0 = qr.quotDw0;
+        coeff1 = qr.quotDw1;
+        residue = residueMerge(qr.residue, residue);
+        qExp += 1;
+    }
+    return roundAndPack_128_ctx(sign, qExp, coeff0, coeff1, residue, rounding, ctxnull);
+}
+
 static D128 finalize_128_nonTrivial_ctx(bool sign, int qExpIn, U128 coeffIn,
                                         Residue residueIn, Round rounding, Context *ctxnull) {
     // Step 4: underflow -- divert iff range truncation exceeds precision truncation.
