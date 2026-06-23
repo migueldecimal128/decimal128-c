@@ -31,7 +31,7 @@
 //             code enums (ROUND_*, EXC754_*, CMP754_*, CLASS_*, FORMAT_*), and
 //             the Context / Flags facade -- all re-exported below.
 //   Internal: the D38 intermediate type, the division engines (DivBarrett /
-//             DivKnuth / DivPow10 / U256Div), Finalize, the *Constants tables,
+//             U256DivMG / DivPow10 / U256Div), Finalize, the *Constants tables,
 //             IntegerParsePrint, and the helper functions that ride along in
 //             the headers below (e.g. cmpMagFnzFnz, bid128Encode, padeEval,
 //             *Impl bodies). These are not part of the stable API; do not rely

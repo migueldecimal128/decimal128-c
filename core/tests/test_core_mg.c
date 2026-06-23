@@ -5,8 +5,9 @@
 #include <gmp.h>
 
 #include "U256Div.h"
+#include "U256DivMG.h"  // div_256_128_q128r128_mg (the <=128-bit-quotient hot path)
 
-// Phase D: the Knuth Algorithm D divider (DivKnuth via U256Div) against a GMP
+// The Möller–Granlund reciprocal divider (U256DivMG via U256Div) against a GMP
 // oracle. Exercises the 128-bit-divisor paths (n=2 and n=4 limbs) over random
 // 256-bit dividends, checking q*y + r == x and 0 <= r < y -- the highest
 // transcription risk for division.
@@ -89,12 +90,57 @@ int main(void) {
 
     CHECK(n2 > 0 && n4 > 0, "exercised n=2/4 divisor paths (%d/%d)", n2, n4);
 
+    // --- div_256_128_q128r128_mg: the <=128-bit-quotient divide hot path. ---
+    // Construct in-contract inputs x = q*y + r with q < 2^128 (so the quotient
+    // fits 128 bits), y > 2^64, r < y, x > 2^128; then check the divider recovers
+    // (q, r). This 2-step wrapper is reached only via the D128 divide contract,
+    // not via the general u256DivRem128 above.
+    int n2step = 0;
+    for (int it = 0; it < 80000; it++) {
+        int64_t ql[4];
+        randLimbs(ql, 1 + (int)(nextRand() % 2));  // q: 1..2 limbs (<= 128 bits)
+        int64_t yl[2] = {(int64_t)nextRand(), (int64_t)(nextRand() | 1)};  // y.dw1 != 0
+
+        mpz_set_un(mq, ql, 2);
+        mpz_set_un(my, yl, 2);
+        int64_t rl[2] = {(int64_t)nextRand(), (int64_t)nextRand()};
+        mpz_set_un(mr, rl, 2);
+        mpz_mod(mr, mr, my);  // r in [0, y)
+
+        mpz_mul(mx, mq, my);
+        mpz_add(mx, mx, mr);  // x = q*y + r
+        if (mpz_sizeinbase(mx, 2) > 256) { continue; }  // x must fit 256 bits
+        if (mpz_sizeinbase(mx, 2) <= 128) { continue; } // contract: x > 2^128
+
+        int64_t xl[4];
+        mpz_set(mcheck, mx);
+        for (int i = 0; i < 4; i++) {
+            xl[i] = (int64_t)mpz_get_ui(mcheck);  // least-significant 64 bits
+            mpz_fdiv_q_2exp(mcheck, mcheck, 64);
+        }
+
+        U256 xv = {.dw0 = xl[0], .dw1 = xl[1], .dw2 = xl[2], .dw3 = xl[3]};
+        U128 y128 = {.dw0 = yl[0], .dw1 = yl[1]};
+        Quot128Rem128 qr = div_256_128_q128r128_mg(xv, y128);
+        int64_t gotq[4] = {qr.quotDw0, qr.quotDw1, 0, 0};
+        int64_t gotr[2] = {qr.remDw0, qr.remDw1};
+        mpz_set_un(mqgot, gotq, 4);
+        mpz_set_un(mrgot, gotr, 2);
+        if (mpz_cmp(mqgot, mq) != 0 || mpz_cmp(mrgot, mr) != 0) {
+            CHECK(0, "div_256_128_q128r128_mg mismatch at it=%d", it);
+            if (failures > 10) { break; }
+        }
+        n2step++;
+    }
+
+    CHECK(n2step > 10000, "exercised the 2-step hot path (%d)", n2step);
+
     mpz_clears(mx, my, mq, mr, mcheck, mqgot, mrgot, NULL);
 
     if (failures == 0) {
-        printf("core_knuth: all checks passed (n2=%d n4=%d)\n", n2, n4);
+        printf("core_mg: all checks passed (n2=%d n4=%d n2step=%d)\n", n2, n4, n2step);
         return 0;
     }
-    fprintf(stderr, "core_knuth: %d failure(s)\n", failures);
+    fprintf(stderr, "core_mg: %d failure(s)\n", failures);
     return 1;
 }

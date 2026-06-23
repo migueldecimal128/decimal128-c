@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 #include "U256Div.h"
 
-#include "DivKnuth.h"           // div_256_128_q256r128_knuth
 #include "Residue.h"            // residueFromRemainderDivisor_128
 #include "U128Arith.h"          // cmp_int_128x128, isZero_bool_128
 #include "U128DivRem.h"         // divRem_q128r128_128x128
 #include "U256.h"               // U256 type
+#include "U256DivMG.h"          // div_256_128_q128r128_mg, div_256_128_q256r128_mg
 #include "U256DivRem64.h"       // divRem_q256r64_256x64
 #include "Verify.h"
 
@@ -27,11 +27,19 @@ Quot256Rem128 u256DivRem128(U256 x, U128 y) {
                            .quotDw3 = 0, .remDw0 = qr.remDw0, .remDw1 = qr.remDw1};
         return r;
     }
-    // x > 2^128 and y > 2^64: full Knuth D.
-    return div_256_128_q256r128_knuth(x, y);
+    // x > 2^128 and y > 2^64: Möller–Granlund reciprocal divide, full quotient
+    // (the sqrt / D38 callers consume the whole U256 quotient; the <=128-bit
+    // divide path is intercepted earlier in u256DivRem_128).
+    return div_256_128_q256r128_mg(x, y);
 }
 
 Quot128Rem128 u256DivRem_128(U256 x, U128 y) {
+    // The D128 divide path (quotient <= 128 bits by contract) routes its class-N
+    // case (x > 2^128, y > 2^64) through the branch-light 2-step M&G divide;
+    // sqrt/D38 reach the wide-quotient loop via u256DivRem128 directly.
+    if (!isZero_bool_128(x.dw2, x.dw3) && y.dw1 != 0) {
+        return div_256_128_q128r128_mg(x, y);
+    }
     Quot256Rem128 qr = u256DivRem128(x, y);
     verify("", (qr.quotDw2 | qr.quotDw3) == 0);
     Quot128Rem128 r = {.quotDw0 = qr.quotDw0, .quotDw1 = qr.quotDw1,

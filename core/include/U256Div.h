@@ -9,7 +9,7 @@
 #include "U256.h"
 
 // 256-bit division dispatch: fast paths for narrow divisors / narrow dividends,
-// otherwise Knuth Algorithm D (DivKnuth).
+// otherwise Möller–Granlund reciprocal division (U256DivMG).
 
 // x / y, x % y (256-bit quotient, 128-bit divisor).
 Quot256Rem128 u256DivRem128(U256 x, U128 y);
