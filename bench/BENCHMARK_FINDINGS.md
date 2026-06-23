@@ -238,8 +238,10 @@ Addresses the one remaining libbid win — **div throughput**. Knuth Algorithm D
 the divide hot path issues ~5 serial hardware `div`s (one per quotient limb, base
 2^32); libbid issues one FP-reciprocal-seeded estimate + correction. The prototype
 replaces Knuth on the class-N case (x > 2^128, y > 2^64, quotient ≤ 128 bits) with
-a **Möller–Granlund 2011 reciprocal divide** (`invert_pi1` + `DIV3BY2`, native
-`unsigned __int128`): one reciprocal-build divide + multiplies, no per-limb divide.
+a **Möller–Granlund 2011 reciprocal divide** — Algorithm 5, three-word ÷ two-word
+using a precomputed single-word reciprocal (`DIV3BY2`/`udiv_qr_3by2`, fed by the
+two-word reciprocal `invert_pi1`), native `unsigned __int128`: one reciprocal-build
+divide + multiplies, no per-limb divide.
 Lives in `core/src/U256DivMG_PROTO.{c,h}`, gated behind `g_div_use_mg_proto`
 (default 0 → production byte-identical, core ctest 97/97 green). The bench adds a
 `BM_d128_div_mg_thr` arm and a **second correctness-gate pass** with the toggle on.

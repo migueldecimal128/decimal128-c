@@ -12,8 +12,10 @@ int g_div_use_mg_proto = 0;
 
 typedef unsigned __int128 u128;
 
-// 3/2 reciprocal (Möller–Granlund Alg. 2, GMP invert_pi1). Normalized (d1:d0),
-// d1's top bit set. Returns v the DIV3BY2 step consumes. One 128/64 divide.
+// Single-word reciprocal of the normalized 2-limb divisor (d1:d0), d1's top bit
+// set (GMP invert_pi1): extends the single-word reciprocal of d1 (Möller–Granlund
+// Alg. 3) to the two-word divisor. Returns v the Alg. 5 (DIV3BY2) step consumes.
+// One 128/64 divide.
 static inline uint64_t invertPi1_proto(uint64_t d1, uint64_t d0) {
     uint64_t v = (uint64_t)(((u128)-1) / (u128)d1);  // floor((2^128-1)/d1) - 2^64
     uint64_t p = d1 * v + d0;
@@ -32,7 +34,7 @@ static inline uint64_t invertPi1_proto(uint64_t d1, uint64_t d0) {
     return v;
 }
 
-// 3-by-2 word division (Möller–Granlund Alg. 4, GMP udiv_qr_3by2). Divides
+// 3-by-2 word division (Möller–Granlund Alg. 5, GMP udiv_qr_3by2). Divides
 // (n2:n1:n0) by normalized d=(d1:d0) via reciprocal dinv; requires (n2:n1) < d.
 // Returns the 64-bit quotient; *remOut gets the < d remainder. No hardware divide.
 static inline uint64_t div3by2_proto(uint64_t n2, uint64_t n1, uint64_t n0,
