@@ -72,6 +72,9 @@ sub = x + (-y), same paths):
 
 ### x86-2019 (i9-9880H Coffee Lake, macOS, headline)
 
+**Pre-fix baseline** (before the FE fast path + LTO; kept for the record — see the
+post-fix table below and the "2026-06-22: FE add/sub fast path + LTO" section):
+
 | op / class | libbid (M/s) | decimal128-c (M/s) | winner |
 |---|---|---|---|
 | add SE (same exp) | 19.6 | 59.8 | **d128 3.05x** |
@@ -90,6 +93,39 @@ Latency (microseconds per kernel call, lower is better):
 | add | 140.6 | 66.5  | **d128 2.12x** |
 | mul | 102.2 | 62.2  | **d128 1.64x** |
 | div | 625.4 | 560.7 | d128 1.12x (chain dynamics, see Outstanding) |
+
+**Post-fix (2026-06-22, FE fast path + `-flto`, `VERIFY_ENABLED=0`, 10 reps,
+within-run ratios).** All paired classes re-run; the FE deficit is gone and d128
+now leads every add/sub/mul class. libbid's absolute times drift ~20% run-to-run
+on this unpinned laptop (it is the same prebuilt `libbid.a`), so read the
+same-process ratios, not the absolute M/s; libbid's alignment-flat ~16 M/s on
+add SE *and* FE is the within-run stability check.
+
+| op / class | libbid (M/s) | decimal128-c (M/s) | winner |
+|---|---|---|---|
+| add SE (same exp) | 16.0 | 32.8 | **d128 2.04x** |
+| add NE (near)     | 13.6 | 28.9 | **d128 2.12x** |
+| add FE (far)      | 16.1 | 17.4 | **d128 1.08x** |
+| sub SE (same exp) | 13.9 | 40.3 | **d128 2.90x** |
+| sub NE (near)     | 12.2 | 26.6 | **d128 2.18x** |
+| sub FE (far)      | 14.0 | 16.7 | **d128 1.20x** |
+| mul (thr)         | 7.5  | 16.4 | **d128 2.18x** |
+| div (thr)         | 6.3  | 5.3  | **libbid 1.18x** |
+
+Latency (microseconds per kernel call, lower is better):
+
+| op  | libbid (us) | decimal128-c (us) | winner |
+|---|---|---|---|
+| add | 183.6 | 104.8 | **d128 1.75x** |
+| mul | 132.3 | 87.2  | **d128 1.52x** |
+| div | 653.1 | 486.6 | **d128 1.34x** |
+
+**Div is the one split decision on x86: libbid wins div *throughput* (1.18x) but
+d128 wins div *latency* (1.34x).** A genuine throughput/latency inversion — the
+divide kernel's serial dependency chain is shorter on d128 (latency win) but its
+back-to-back issue rate is lower (throughput loss). Every other class is a clean
+d128 win on both axes. Matches the pre-fix div picture (libbid won div throughput
+1.44x there too); the FE/LTO work did not touch the divide path.
 
 ### arm64 macOS (cross-arch comparison, secondary)
 
@@ -183,9 +219,18 @@ needs the consumer to also `-flto`-link (the cross-TU inlining is realized at th
 final link; documented in the root `CMakeLists.txt`). LTO is Release-only with a
 `-DDECIMAL128C_NO_LTO=ON` opt-out (it trades build time + code size).
 
-Still pending: the **x86 (i9) re-run** of both changes — on x86 the FE deficit
-started smaller (1.53-1.66x) and MULX/ADX shift weight toward the divide, so the
-LTO/peak balance may differ.
+**x86 (i9) re-run — done 2026-06-22.** Both changes confirmed on the headline
+box (i9-9880H, `-O3 -march=native -flto`, `VERIFY_ENABLED=0`, Release; within-run
+ratios — libbid is the invariant control but its *absolute* times drift ~20%
+run-to-run on this unpinned laptop, so only same-process libbid-vs-d128 is
+trustworthy). Fast-path + LTO end-to-end, FE medians (10 reps, two runs agree):
+**add FE d128 1.09x AHEAD** (d128 ~234.7us vs libbid ~255.1us),
+**sub FE d128 1.20x AHEAD** (d128 ~244.3us vs libbid ~292.8us). So x86 lands the
+same add result as arm64 (1.09x) and a *wider* sub lead (1.20x vs arm64's 1.06x).
+Gotcha worth recording: a **stale non-LTO `build-bench`** measured d128 at
+1.53-1.66x *behind* (matching the pre-fix x86 deficit) — i.e. LTO alone is a
+~1.48x swing on this path and flips d128 from behind to ahead; always confirm
+`-flto` is on the actual compile/link lines, not just the source/CMakeLists.
 
 ## Optimization target
 
