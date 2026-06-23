@@ -20,6 +20,28 @@ enable_testing()
 # spelled as unsigned shifts, which are defined everywhere regardless.
 add_compile_options(-fwrapv)
 
+# Link-Time Optimization in Release builds. The core's hot arithmetic chain
+# (add -> divPow10 -> finalize) spans translation units by design -- the
+# cross-platform code-size regime keeps these as separate, non-inline units.
+# Full LTO recovers that cross-TU inlining at link, closing the far-exponent
+# add/subtract gap to Intel libbid (arm64 FE add/sub: ~1.97x behind -> ~parity)
+# with no change to the source shape. Explicit `-flto` (full, not CMake's
+# thin-LTO IPO default on AppleClang) on both compile and link, because the
+# cross-TU inlining is realized at the FINAL LINK. Release-only: LTO trades
+# build time and code size, exactly what the regime otherwise avoids.
+#
+# NOTE for downstream consumers: a static library is just an archive of objects,
+# so the cross-TU inlining happens when the final binary is linked. A consumer
+# that links the prebuilt archive with a plain (non-LTO) link gets only part of
+# the win; build consumers Release/`-flto` (or link the core via `-flto`) for the
+# full effect. Disable with -DDECIMAL128C_NO_LTO=ON.
+option(DECIMAL128C_NO_LTO "Disable Link-Time Optimization in Release builds" OFF)
+if(NOT DECIMAL128C_NO_LTO)
+    string(APPEND CMAKE_C_FLAGS_RELEASE " -flto")
+    string(APPEND CMAKE_CXX_FLAGS_RELEASE " -flto")
+    string(APPEND CMAKE_EXE_LINKER_FLAGS_RELEASE " -flto")
+endif()
+
 add_subdirectory(primitive)
 add_subdirectory(core)
 add_subdirectory(rosetta)

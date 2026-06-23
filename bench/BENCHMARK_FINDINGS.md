@@ -146,7 +146,51 @@ is unchanged, so this is a private storage-spelling change only — no algorithm
   the unaligned class dominates. On arm64 the same blend is d128 49 vs libbid 91.
   Always decompose add/sub by alignment.
 
+## 2026-06-22: FE add/sub fast path + LTO — the far gap closed
+
+The far/unaligned add/subtract loss below has now been **addressed** in two
+stacked changes (arm64, `-O3 -march=native`, `VERIFY_ENABLED=0`; libbid is the
+invariant control, ratios are load-bearing):
+
+**1. A specialized finalize entry + swamped-operand fast path (shipped, all five
+ports).** Probe attribution localized ~47% of the FE cost to the finalize engine:
+the general `finalize_128_ctx` is entered with a residue-bearing coefficient on a
+path that can never reach its `RESIDUE_EXACT` fast exit, so it always runs the
+full underflow-divert + digit-length scan. Fix: `finalizeAddSubFnz_128_ctx`, a
+finalize entry under a *provable* contract (`qExp >= -6176`, `coeff < 10^35`) the
+unaligned helpers satisfy, replacing the digit-length scan with one `10^34`
+compare + at-most-one divide-by-10; plus a swamped-operand fast path that skips
+the wide `divPow10` and the add when the smaller operand falls strictly below the
+result's LSD (output identical to the divide path's `quot=0`). Correctly-rounded:
+full Rosetta/dectest/fptest green, 0 mismatches, in every port. Back-to-back FE
+result: **add 1.99x -> 1.58x behind, sub 1.96x -> 1.53x behind** (d128's share of
+libbid throughput 50->64% / 51->65%); aligned SE/NE unchanged.
+
+**2. LTO closes the rest (`-flto` wired into the Release build).** A gap-sweep
+showed two things: (a) the bench's FE generator (exp gap 40-80) is ~95%
+fully-swamped and samples the *cheap* tail — the real cost **peaks at moderate
+gaps (20-34, ~45 M/s)** where partial-overlap divides dominate, which the bench
+under-samples; (b) the dominant remaining cost is the **cross-TU call** into the
+finalize/divPow10 engine (the core's hot `add -> divPow10 -> finalize` chain
+spans translation units by design — the xplat code-size regime). Full `-flto`
+recovers that inlining at link and flattens the moderate-gap peak ~1.4-1.6x.
+Full harness, Release `-flto` end-to-end (libbid harness-inflated here, so read
+the ratios): **add FE d128 1.09x AHEAD, sub FE d128 1.06x AHEAD** — d128 now wins
+or ties every add/sub/mul class, div narrowed to 1.20x. The transparent
+plain-link-consumer config (library LTO, consumer does not LTO-link) lands FE at
+libbid ~1.18x ahead — most of the win with zero consumer effort; full parity
+needs the consumer to also `-flto`-link (the cross-TU inlining is realized at the
+final link; documented in the root `CMakeLists.txt`). LTO is Release-only with a
+`-DDECIMAL128C_NO_LTO=ON` opt-out (it trades build time + code size).
+
+Still pending: the **x86 (i9) re-run** of both changes — on x86 the FE deficit
+started smaller (1.53-1.66x) and MULX/ADX shift weight toward the divide, so the
+LTO/peak balance may differ.
+
 ## Optimization target
+
+**UPDATE 2026-06-22 — addressed; see the section above.** The original analysis,
+kept for the record:
 
 **The far/unaligned add path (`addFnzFnzUnaligned*` in `core/src/D128ArithAddSub.c`)
 is decimal128-c's one clear loss** — confirmed on both archs. On x86 it costs
