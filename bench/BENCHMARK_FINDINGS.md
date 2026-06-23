@@ -370,6 +370,47 @@ libbid on small-divisor divides. So both M&G algorithms flip their respective di
 class to a d128 win on x86, just by a thinner margin than arm64 because the x86
 baselines (hardware `divq`) are stronger.
 
+### General full-quotient wrapper + whole-surface Knuth-vs-M&G sweep
+
+The class-N / DS work above is the **divide hot path** (quotient ≤ 128 bits, the
+2-step Alg. 5 and Alg. 4 wrappers). Knuth has two *other* callers that consume the
+full U256 quotient — **`U256Sqrt`** and **`D38Div`** (the latter feeds ln/log10/
+exp/exp10/pow). `u256DivRem_q256r128_recip` covers them: the same DIV3BY2 (Alg. 5)
+kernel looped over the quotient limbs (GMP `sbpi1`, dn=2) instead of a hardcoded 2.
+Wired into `u256DivRem128`'s Knuth branch under `g_div_use_mg_proto`. With it on,
+**core ctest is 97/97** (sqrt/D38/dectest/fptest all ride it) and the Swift
+reference is full-suite green (149 tests incl. Rosetta + sqrt + golden log/exp) +
+**200k** direct recip-vs-Knuth cross-checks (bit-identical quot+rem). So M&G is now
+a **complete** functional replacement for Knuth.
+
+Swift internal Knuth-vs-M&G sweep across every divide-touching op (arm64, release,
+toggling the global; `#expect` confirms bit-identical sinks both ways — a
+correctness cross-check, all passed). **No op regresses:**
+
+| op | M&G vs Knuth | path |
+|---|---|---|
+| wide-quotient kernel (raw) | **3.25x** | recip-loop vs `div_256_128_q256r128_knuth` |
+| divide | 2.11x | 2-step Alg. 5 (hot path) |
+| sqrt | 1.58x | general wrapper + Alg. 4 (divide-heavy) |
+| ln / log10 | 1.11x / 1.11x | `d38_divide` → general wrapper |
+| pow (non-integer exp) | 1.07x | rides log10+exp |
+| exp / exp10 | 1.03x / 1.02x | `d38_divide` → general wrapper |
+
+Findings: (1) **nothing regresses** — every op is M&G ≥ Knuth, bit-identical
+everywhere; (2) **sqrt is a strong second winner (1.58x)** — it hammers divide in
+its iteration; (3) transcendentals get a small free bonus (2–11%; divide is a
+minority of their cost, so the speedup dilutes — ln/log10 more divide-bound than
+exp/exp10); (4) **integer-exponent pow/pown is unaffected** (never divides).
+
+**CAVEAT — these are verify-ON** (Swift default). Knuth has far more `verify`
+sites than M&G (base-2^32 scratch bounds, m/n checks, add-back), so verify-on
+**inflates** M&G's edge. The production-representative (verify-off) divide ratio is
+the **1.43x** from the C bench above, NOT 2.11x; the transcendental gains shrink
+similarly. Read the sweep as *direction + ranking* (no regression; sqrt ≫
+transcendentals), not absolute multipliers. On x86 the ratios compress further
+(hardware `divq` is a stronger Knuth baseline, same as the div headline). x86
+sweep + C-bench arms for these ops = TODO.
+
 Open follow-ups before productionizing: drop the `_PROTO` scaffolding + toggle and
 make the M&G divides the default path (all five ports); replace the `invert_limb`
 128÷64 build-divides with a table+Newton build (the single-word reciprocal,
