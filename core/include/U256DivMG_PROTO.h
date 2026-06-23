@@ -4,6 +4,7 @@
 
 #include "Quot128Rem128.h"
 #include "Quot256Rem64.h"
+#include "Quot256Rem128.h"
 #include "U128.h"
 #include "U256.h"
 
@@ -24,6 +25,9 @@ Quot128Rem128 u256DivRem_128_mg(U256 x, U128 y);
 
 // M&G Algorithm 4 (DIV2BY1) replacement for the 33–64-bit-divisor path.
 Quot256Rem64 divRem256by64_div2by1(U256 x, uint64_t d0);
+
+// General full-quotient M&G replacement for Knuth (sqrt / D38 wide-quotient path).
+Quot256Rem128 u256DivRem_q256r128_recip(U256 x, U128 y);
 
 #ifdef __cplusplus
 }

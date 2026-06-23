@@ -160,3 +160,45 @@ Quot256Rem64 divRem256by64_div2by1(U256 x, uint64_t d0) {
                         .remDw0 = (int64_t)remainder};
     return res;
 }
+
+// General full-quotient M&G replacement for div_256_128_q256r128_knuth: x > 2^128,
+// y > 2^64, quotient up to ~192 bits (sqrt / D38 consume the full U256 quotient).
+// Loops DIV3BY2 (Alg. 5) over the quotient limbs — same kernel, nn-2 steps.
+Quot256Rem128 u256DivRem_q256r128_recip(U256 x, U128 y) {
+    verify("", y.dw1 != 0);
+    int shift = clz_int_64(y.dw1);  // 0..63
+    u128 yU = u128_pack(y.dw0, y.dw1);
+    u128 d = (shift == 0) ? yU : (yU << shift);
+    uint64_t d1 = (uint64_t)(d >> 64), d0 = (uint64_t)d;
+    uint64_t dinv = invertPi1_proto(d1, d0);
+
+    uint64_t x0 = (uint64_t)x.dw0, x1 = (uint64_t)x.dw1;
+    uint64_t x2 = (uint64_t)x.dw2, x3 = (uint64_t)x.dw3;
+    uint64_t u0, u1, u2, u3, u4;
+    if (shift == 0) {
+        u0 = x0; u1 = x1; u2 = x2; u3 = x3; u4 = 0;
+    } else {
+        int rs = 64 - shift;
+        u0 = x0 << shift;
+        u1 = (x1 << shift) | (x0 >> rs);
+        u2 = (x2 << shift) | (x1 >> rs);
+        u3 = (x3 << shift) | (x2 >> rs);
+        u4 = x3 >> rs;
+    }
+
+    // Schoolbook over the 5-limb dividend / 2-limb divisor (GMP sbpi1, dn=2).
+    u128 rem = ((u128)u4 << 64) | u3;
+    uint64_t qh = 0;
+    if (rem >= d) { rem -= d; qh = 1; }  // 2^192 quotient digit (0 or 1)
+    u128 r2, r1, r0;
+    uint64_t q2 = div3by2_proto((uint64_t)(rem >> 64), (uint64_t)rem, u2, d, d1, d0, dinv, &r2); rem = r2;
+    uint64_t q1 = div3by2_proto((uint64_t)(rem >> 64), (uint64_t)rem, u1, d, d1, d0, dinv, &r1); rem = r1;
+    uint64_t q0 = div3by2_proto((uint64_t)(rem >> 64), (uint64_t)rem, u0, d, d1, d0, dinv, &r0); rem = r0;
+
+    u128 remainder = (shift == 0) ? rem : (rem >> shift);
+    Quot256Rem128 res = {.quotDw0 = (int64_t)q0, .quotDw1 = (int64_t)q1,
+                         .quotDw2 = (int64_t)q2, .quotDw3 = (int64_t)qh,
+                         .remDw0 = (int64_t)(uint64_t)remainder,
+                         .remDw1 = (int64_t)(uint64_t)(remainder >> 64)};
+    return res;
+}

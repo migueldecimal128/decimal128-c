@@ -29,6 +29,11 @@ Quot256Rem128 u256DivRem128(U256 x, U128 y) {
         return r;
     }
     // x > 2^128 and y > 2^64: full Knuth D.
+    // PROTO toggle: full-quotient M&G recip divide (serves the wide-quotient sqrt /
+    // D38 callers; the ≤128-bit divide path is intercepted earlier in u256DivRem_128).
+    if (g_div_use_mg_proto) {
+        return u256DivRem_q256r128_recip(x, y);
+    }
     return div_256_128_q256r128_knuth(x, y);
 }
 
