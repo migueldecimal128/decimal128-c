@@ -234,6 +234,47 @@ Gotcha worth recording: a **stale non-LTO `build-bench`** measured d128 at
 
 ## 2026-06-23: Möller–Granlund reciprocal divide (prototype, branch `mg-divide-proto`)
 
+> ### ▶ x86 i9 RUN-BOOK — do this on the i9-9880H, paste results into the `_TODO_` tables below
+>
+> All commands are copy-paste. The branch is `mg-divide-proto` (this file lives on it).
+> arm64 already shows both divides flipping libbid; the i9 is the headline confirmation
+> (Skylake MULX/ADX should favor the `__int128`-heavy M&G more, esp. Alg. 5).
+>
+> ```sh
+> # 1. get the branch
+> cd ~/decimal128/c && git fetch && git checkout mg-divide-proto && git pull
+>
+> # 2. build libbid natively (per-arch — never copy libbid.a across machines)
+> cd ~/intel-libbid/IntelRDFPMathLib20U4/LIBRARY
+> make CC=cc CALL_BY_REF=0 GLOBAL_RND=0 GLOBAL_FLAGS=0 CFLAGS_OPT="-O3 -march=native"
+>
+> # 3. build the bench
+> cd ~/decimal128/c
+> cmake -B build-bench -DDECIMAL128C_BENCH=ON -DCMAKE_BUILD_TYPE=Release \
+>   -DCMAKE_C_FLAGS="-DVERIFY_ENABLED=0 -march=native" \
+>   -DCMAKE_CXX_FLAGS="-DVERIFY_ENABLED=0 -march=native"
+> cmake --build build-bench --target bench_libbid_vs_d128 -j
+>
+> # 4a. Algorithm 5 (>64-bit divisor, class-N): libbid vs d128-Knuth vs d128-M&G
+> ./build-bench/bench/bench_libbid_vs_d128 --benchmark_filter='div_thr|div_mg' \
+>   --benchmark_repetitions=12 --benchmark_report_aggregates_only=true
+>
+> # 4b. Algorithm 4 (33–64-bit divisor): libbid vs d128-hardware vs d128-DIV2BY1
+> ./build-bench/bench/bench_libbid_vs_d128 --benchmark_filter='smalldiv' \
+>   --benchmark_repetitions=12 --benchmark_report_aggregates_only=true
+> ```
+>
+> **Before trusting any timing:** both runs print the gate TWICE (Knuth/hardware, then
+> M&G with the toggle on) — each must say `gate PASSED … 0 mismatch`. If either fails,
+> stop; the kernel is wrong on x86, don't report numbers.
+>
+> **Read the `_median` rows**, and trust the **within-run libbid-vs-d128 ratio**, not
+> absolute M/s — libbid's absolute times drift ~20% run-to-run on this unpinned laptop
+> (it's the invariant control). macOS = no perf counters / `taskset` / turbo control;
+> manage thermal throttle with the 12 reps. Paste the three medians from 4a into the
+> Alg. 5 x86 table and the three from 4b into the Alg. 4 x86 table (both marked
+> `_TODO_` below), then commit.
+
 Addresses the one remaining libbid win — **div throughput**. Knuth Algorithm D on
 the divide hot path issues ~5 serial hardware `div`s (one per quotient limb, base
 2^32); libbid issues one FP-reciprocal-seeded estimate + correction. The prototype
