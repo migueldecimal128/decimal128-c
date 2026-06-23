@@ -7,6 +7,7 @@
 #include "U128DivRem.h"         // divRem_q128r128_128x128
 #include "U256.h"               // U256 type
 #include "U256DivRem64.h"       // divRem_q256r64_256x64
+#include "U256DivMG_PROTO.h"     // PROTO: g_div_use_mg_proto, u256DivRem_128_mg
 #include "Verify.h"
 
 Quot256Rem128 u256DivRem128(U256 x, U128 y) {
@@ -32,6 +33,12 @@ Quot256Rem128 u256DivRem128(U256 x, U128 y) {
 }
 
 Quot128Rem128 u256DivRem_128(U256 x, U128 y) {
+    // PROTO toggle: the D128 divide path (quotient <= 128 bits by contract) routes
+    // its class-N case through the Möller–Granlund reciprocal divide. Only the
+    // x > 2^128, y > 2^64 sub-case is replaced; sqrt/D38 use u256DivRem128 directly.
+    if (g_div_use_mg_proto && !isZero_bool_128(x.dw2, x.dw3) && y.dw1 != 0) {
+        return u256DivRem_128_mg(x, y);
+    }
     Quot256Rem128 qr = u256DivRem128(x, y);
     verify("", (qr.quotDw2 | qr.quotDw3) == 0);
     Quot128Rem128 r = {.quotDw0 = qr.quotDw0, .quotDw1 = qr.quotDw1,

@@ -20,6 +20,8 @@
 #include "bridge.hpp"
 #include "correctness_gate.hpp"
 
+#include "U256DivMG_PROTO.h"  // PROTO: g_div_use_mg_proto (M&G divide arm)
+
 using namespace bench;
 
 namespace {
@@ -185,6 +187,24 @@ BENCH_BINARY(add, __bid128_add, d128_add_ctx); // add_thr (class-N blend) + add_
 BENCH_BINARY(mul, __bid128_mul, d128_multiply_ctx);
 BENCH_BINARY(div, __bid128_div, d128_divide_ctx);
 
+// PROTO: third div throughput arm routing through the Möller–Granlund reciprocal
+// divide (g_div_use_mg_proto=1), to race it against libbid + the Knuth d128 arm.
+static void BM_d128_div_mg_thr(benchmark::State& st) {
+    g_div_use_mg_proto = 1;
+    const auto& d = dataset_N();
+    Flags fl = flags_make();
+    Context ctx = make_ctx(&fl);
+    for (auto _ : st)
+        for (std::size_t i = 0; i < d.size(); ++i) {
+            D128 r = d128_divide_ctx(d.dx[i], d.dy[i], &ctx);
+            benchmark::DoNotOptimize(r);
+        }
+    st.SetItemsProcessed((int64_t)st.iterations() * d.size());
+    benchmark::DoNotOptimize(fl);
+    g_div_use_mg_proto = 0;
+}
+BENCHMARK(BM_d128_div_mg_thr);
+
 // Lower rungs (tte/rnd) beside the ctx rows above: C-native, same datasets. The
 // flag-sink-cost comparison the discussion is about — each rung's row sits next
 // to its _ctx sibling.
@@ -212,6 +232,16 @@ int main(int argc, char** argv) {
     if (!(skip && std::strcmp(skip, "0") != 0)) {
         if (!run_correctness_gate()) {
             std::fprintf(stderr, "correctness gate FAILED -- refusing to report timings\n");
+            return 1;
+        }
+        // PROTO: re-run the gate with the M&G divide path active, so the reciprocal
+        // kernel is proven bit-identical to libbid before its arm is timed.
+        std::fprintf(stderr, "-- re-running gate with M&G divide (g_div_use_mg_proto=1) --\n");
+        g_div_use_mg_proto = 1;
+        bool mgOk = run_correctness_gate();
+        g_div_use_mg_proto = 0;
+        if (!mgOk) {
+            std::fprintf(stderr, "M&G correctness gate FAILED -- refusing to report timings\n");
             return 1;
         }
     } else {

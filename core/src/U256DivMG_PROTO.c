@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: MIT
+#include "U256DivMG_PROTO.h"
+
+#include "Tier0.h"  // clz_int_64
+#include "U128.h"   // u128_pack
+#include "Verify.h"
+
+// Transliterated from decimal128-swift Sources/Core/U256DivMG_PROTO.swift.
+// Native unsigned __int128 carries the 128-bit intermediates exactly.
+
+int g_div_use_mg_proto = 0;
+
+typedef unsigned __int128 u128;
+
+// 3/2 reciprocal (Möller–Granlund Alg. 2, GMP invert_pi1). Normalized (d1:d0),
+// d1's top bit set. Returns v the DIV3BY2 step consumes. One 128/64 divide.
+static inline uint64_t invertPi1_proto(uint64_t d1, uint64_t d0) {
+    uint64_t v = (uint64_t)(((u128)-1) / (u128)d1);  // floor((2^128-1)/d1) - 2^64
+    uint64_t p = d1 * v + d0;
+    if (p < d0) {
+        v -= 1;
+        if (p >= d1) { v -= 1; p -= d1; }
+        p -= d1;
+    }
+    u128 t = (u128)d0 * v;
+    uint64_t t1 = (uint64_t)(t >> 64), t0 = (uint64_t)t;
+    p += t1;
+    if (p < t1) {
+        v -= 1;
+        if (p >= d1 && (p > d1 || t0 >= d0)) { v -= 1; }
+    }
+    return v;
+}
+
+// 3-by-2 word division (Möller–Granlund Alg. 4, GMP udiv_qr_3by2). Divides
+// (n2:n1:n0) by normalized d=(d1:d0) via reciprocal dinv; requires (n2:n1) < d.
+// Returns the 64-bit quotient; *remOut gets the < d remainder. No hardware divide.
+static inline uint64_t div3by2_proto(uint64_t n2, uint64_t n1, uint64_t n0,
+                                     u128 d, uint64_t d1, uint64_t d0, uint64_t dinv,
+                                     u128 *remOut) {
+    (void)d1; (void)d0;
+    u128 prod = (u128)n2 * dinv;
+    uint64_t pHi = (uint64_t)(prod >> 64), pLo = (uint64_t)prod;
+    u128 qfull = (((u128)pHi << 64) | pLo) + (((u128)n2 << 64) | n1);
+    uint64_t q = (uint64_t)(qfull >> 64);
+    uint64_t q0 = (uint64_t)qfull;
+
+    // rem = (n1:n0) - (q+1)*d  (low 128 bits exact; true rem < d)
+    u128 n10 = ((u128)n1 << 64) | n0;
+    u128 rem = n10 - ((u128)q * d) - d;
+    q += 1;
+
+    if ((uint64_t)(rem >> 64) >= q0) { q -= 1; rem += d; }  // estimate one too large
+    if (rem >= d) { q += 1; rem -= d; }                     // still one short (rare)
+    *remOut = rem;
+    return q;
+}
+
+// M&G replacement for the Knuth path: x > 2^128, y > 2^64, quotient <= 2^128.
+Quot128Rem128 u256DivRem_128_mg(U256 x, U128 y) {
+    verify("", y.dw1 != 0);
+
+    int shift = clz_int_64(y.dw1);  // 0..63 (y.dw1 != 0)
+    u128 yU = u128_pack(y.dw0, y.dw1);
+    u128 d = (shift == 0) ? yU : (yU << shift);  // normalized, top bit set
+    uint64_t d1 = (uint64_t)(d >> 64), d0 = (uint64_t)d;
+    uint64_t dinv = invertPi1_proto(d1, d0);
+
+    uint64_t x0 = (uint64_t)x.dw0, x1 = (uint64_t)x.dw1;
+    uint64_t x2 = (uint64_t)x.dw2, x3 = (uint64_t)x.dw3;
+    uint64_t u0, u1, u2, u3, u4;
+    if (shift == 0) {
+        u0 = x0; u1 = x1; u2 = x2; u3 = x3; u4 = 0;
+    } else {
+        int rs = 64 - shift;
+        u0 = x0 << shift;
+        u1 = (x1 << shift) | (x0 >> rs);
+        u2 = (x2 << shift) | (x1 >> rs);
+        u3 = (x3 << shift) | (x2 >> rs);
+        u4 = x3 >> rs;
+    }
+    verify("quotient exceeds 128 bits", u4 == 0);
+
+    u128 rem = ((u128)u3 << 64) | u2;  // top 128 bits of normalized dividend; < d
+    verify("quotient exceeds 128 bits (qh)", rem < d);
+
+    u128 r1;
+    uint64_t qHi = div3by2_proto((uint64_t)(rem >> 64), (uint64_t)rem, u1, d, d1, d0, dinv, &r1);
+    rem = r1;
+    u128 r2;
+    uint64_t qLo = div3by2_proto((uint64_t)(rem >> 64), (uint64_t)rem, u0, d, d1, d0, dinv, &r2);
+    rem = r2;
+
+    u128 remainder = (shift == 0) ? rem : (rem >> shift);
+    Quot128Rem128 res = {.quotDw0 = (int64_t)qLo,
+                         .quotDw1 = (int64_t)qHi,
+                         .remDw0 = (int64_t)(uint64_t)remainder,
+                         .remDw1 = (int64_t)(uint64_t)(remainder >> 64)};
+    return res;
+}

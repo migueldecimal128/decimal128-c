@@ -21,6 +21,7 @@ add_library(core
     src/D128ArithMul.c
     src/DivKnuth.c
     src/U256Div.c
+    src/U256DivMG_PROTO.c
     src/D128ArithDiv.c
     src/D128ArithFma.c
     src/D128ToIntegral.c
