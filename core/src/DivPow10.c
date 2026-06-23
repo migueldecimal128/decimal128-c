@@ -2,10 +2,10 @@
 #include "DivPow10.h"
 
 #include "CalcBitLenDigitLen.h" // digitLen_int_128, digitLen_int_256
-#include "DivBarrett.h"         // div_256_pow10_q128res_barrett_loop
 #include "DivMagic.h"           // div1e1_q128res_128_magic
 #include "DivPow10Barrett.h"    // divPow10_q*res_*_barrett, BARRETT_POW10_MAX
 #include "DivPow10RecipMul128.h" // divPow10_q128res_128_recipmul
+#include "DivPow10RecipMul256.h" // divPow10_q128res_256_recipmul
 #include "Residue.h"            // residueFromDecadeWithDigitLen_128/256, residueMerge
 #include "U128Arith.h"          // isZero_bool_128
 #include "Verify.h"
@@ -86,10 +86,12 @@ Quot128Residue div_256_pow10_q128res(U256 x, int pow10) {
         U128 lo = {.dw0 = x.dw0, .dw1 = x.dw1};
         return div_128_pow10_q128res(lo, pow10);
     }
-    if (pow10 <= BARRETT_POW10_MAX) {
-        return divPow10_q128res_256_barrett(x.dw0, x.dw1, x.dw2, x.dw3, pow10);
-    }
-    return div_256_pow10_q128res_barrett_loop(x, pow10);
+    // A single reciprocal-multiply kernel (D47) covers the whole 256-bit-dividend
+    // q128res range pow10 1..77, replacing the former barrett(<=13)/barrett-loop(>13)
+    // split. It is flat in k where the barrett-loop grew with k, so it is a win
+    // across the range (and retires the rrmp10-256 machinery). Mirrors the 128-bit
+    // recipmul collapse (D45).
+    return divPow10_q128res_256_recipmul(x.dw0, x.dw1, x.dw2, x.dw3, pow10);
 }
 
 Quot256Residue div_256_pow10_checked_q256res(U256 x, int pow10) {

@@ -264,18 +264,6 @@ Quot128Residue divPow10_q128res_128_barrett(int64_t xDw0, int64_t xDw1, int pow1
     return r;
 }
 
-Quot128Residue divPow10_q128res_256_barrett(
-        int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3, int pow10) {
-    verify("", pow10 >= 0 && pow10 <= BARRETT_POW10_MAX);
-    Quot256Rem64 qr = divPow10_q256r64_256_barrett(xDw0, xDw1, xDw2, xDw3, pow10);
-    if (!isZero_bool_128(qr.quotDw2, qr.quotDw3)) {
-        impossible("divPow10_q128res_256_barrett: quotient overflows U128");
-    }
-    Residue residue = residueFromRemainderPow10_64(qr.remDw0, pow10);
-    Quot128Residue r = {.quotDw0 = qr.quotDw0, .quotDw1 = qr.quotDw1, .residue = residue};
-    return r;
-}
-
 Quot256Residue divPow10_q256res_256_barrett(
         int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3, int pow10) {
     verify("", (pow10 >= 1) && (pow10 <= BARRETT_POW10_MAX));

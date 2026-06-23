@@ -22,17 +22,13 @@ Quot256Rem64 divPow10_q256r64_256_barrett(
         int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3, int pow10);
 
 // Residue-classifying entries (D42): divide and classify the discarded
-// remainder in one call, returning Quot*Residue directly (the rrmp10 shape,
-// D17). These are what the Core divPow10 dispatch calls; the Rem-returning
-// entries above remain for the chunk loop and any exact-remainder need.
+// remainder in one call, returning Quot*Residue directly (the D17 shape).
+// The q256res entry backs the Core div_256_pow10_q256res chunk loop; the
+// Rem-returning entries above remain for the chunk loop and any exact-remainder
+// need.
 
 // x / 10^pow10 (128-bit dividend): quotient + classified residue.
 Quot128Residue divPow10_q128res_128_barrett(int64_t xDw0, int64_t xDw1, int pow10);
-
-// x / 10^pow10 (256-bit dividend, quotient demanded to fit U128): quotient +
-// classified residue.
-Quot128Residue divPow10_q128res_256_barrett(
-        int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3, int pow10);
 
 // x / 10^pow10 (256-bit dividend): 256-bit quotient + classified residue.
 Quot256Residue divPow10_q256res_256_barrett(

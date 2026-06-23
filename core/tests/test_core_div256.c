@@ -109,7 +109,7 @@ int main(void) {
         }
 
         // Cross-check the q128res path where it is in contract: x is at most 38
-        // digits (so the underlying div_128_pow10 rrmp10 range holds) and
+        // digits (so the underlying div_128_pow10 recipmul range holds) and
         // pow10 < digitLen(x) (quotient non-zero, fits 128 bits).
         int dl256 = digitLen_int_256(xl[0], xl[1], xl[2], xl[3]);
         if (dl256 <= 38 && pow10 < dl256) {

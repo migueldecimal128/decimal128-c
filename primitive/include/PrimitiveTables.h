@@ -84,7 +84,7 @@ static inline int64_t pow5_64(int p) { verify("", p <= 13); return POW5_64[p & P
 // Barrett reciprocals mu[i] = floor(2^64 / 5^i) (D20).
 extern const int64_t BARRETT_POW5_MU[14];
 
-// The range-reciprocal (rrmp10) tables live in Rrmp10Tables.h (matching the
-// Swift/Java/Kotlin Rrmp10Tables split).
+// The 5^k reciprocal tables for the recipmul divPow10 kernels live alongside
+// their kernels (DivPow10RecipMul128.c, DivPow10RecipMul256Tables.h) per D45/D47.
 
 #endif

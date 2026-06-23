@@ -114,22 +114,23 @@ int main(void) {
         if (pow10 < 40) { tested[pow10]++; }
     }
 
-    // Confirm we actually exercised each strategy band: magic (1), Barrett
-    // (2..13), direct (14..19), RRMP10 (20..37).
+    // Confirm we exercised the 128-bit divPow10 dispatch across its range:
+    // magic (pow10==1) and the recipmul kernel (low 2..13, mid 14..19, high
+    // 20..37 -- one uniform kernel since D45, no longer separate strategy bands).
     CHECK(tested[1] > 0, "covered magic (pow10==1)");
-    int barrett = 0, direct = 0, rrmp10 = 0;
-    for (int p = 2; p <= 13; p++) { barrett += tested[p]; }
-    for (int p = 14; p <= 19; p++) { direct += tested[p]; }
-    for (int p = 20; p <= 37; p++) { rrmp10 += tested[p]; }
-    CHECK(barrett > 0, "covered Barrett band");
-    CHECK(direct > 0, "covered direct band");
-    CHECK(rrmp10 > 0, "covered RRMP10 band");
+    int recipLow = 0, recipMid = 0, recipHigh = 0;
+    for (int p = 2; p <= 13; p++) { recipLow += tested[p]; }
+    for (int p = 14; p <= 19; p++) { recipMid += tested[p]; }
+    for (int p = 20; p <= 37; p++) { recipHigh += tested[p]; }
+    CHECK(recipLow > 0, "covered recipmul low band");
+    CHECK(recipMid > 0, "covered recipmul mid band");
+    CHECK(recipHigh > 0, "covered recipmul high band");
 
     mpz_clears(x, ten, p10, halfDivisor, expQuot, expRem, gotQuot, pow10_38, NULL);
 
     if (failures == 0) {
-        printf("core_divpow10: all checks passed (magic/barrett=%d/direct=%d/rrmp10=%d)\n",
-               barrett, direct, rrmp10);
+        printf("core_divpow10: all checks passed (recipmul low/mid/high=%d/%d/%d)\n",
+               recipLow, recipMid, recipHigh);
         return 0;
     }
     fprintf(stderr, "core_divpow10: %d failure(s)\n", failures);
