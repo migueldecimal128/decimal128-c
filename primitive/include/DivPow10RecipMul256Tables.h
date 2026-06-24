@@ -175,7 +175,7 @@ static const unsigned __int128 RMP10_256_MHI[78] = {
     U128C(0x0000000000000000ULL, 0x001286D80EC190DCULL),
 };
 
-static const uint16_t RMP10_256_S256[78] = {
+static const uint8_t RMP10_256_S256[78] = {
     0,  // index 0 unused
     0,
     0,
