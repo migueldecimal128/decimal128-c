@@ -23,12 +23,15 @@ struct Bid128 {
 };
 
 // The pairing-table input classes.
+// Add/sub alignment bands follow the BenchmarkMatrix.md taxonomy
+// (SQ/NQ/OQ/FQ); see www/BenchmarkMatrix.md §3.1.
 enum class InputClass {
     N,   // finite-normal random
-    SE,  // same-exponent pair
-    NE,  // near-exponent pair (|Δexp| ~ 2..4)
-    FE,  // far-apart-exponent pair
-    CX,  // cancellation (near-equal subtract)
+    SQ,  // same qExp pair (Δ=0); was SE
+    NQ,  // near qExp, NO rounding (trim=0): result still fits 34 digits
+    OQ,  // overlapping qExp: align + round (trim≥1, smaller operand overlaps); was NE
+    FQ,  // far qExp: smaller operand fully swamped; was FE
+    CX,  // cancellation (near-equal subtract) — the SQ-x/NQ-x modifier
     DQ,  // divide-quotient-length variants
     DL,  // digit-length sweep (feed GB Complexity())
     SV,  // special values (0 / Inf / NaN)
@@ -65,7 +68,7 @@ using BinaryPair = std::pair<Bid128, Bid128>;
 inline constexpr std::size_t kDefaultN = 4096;
 
 // Generate `n` operand pairs for a binary op of the given class.
-// IMPLEMENTED: N, SE, NE, FE, SV (representative). STUBBED: CX, DQ, DL, RT.
+// IMPLEMENTED: N, SQ, NQ, OQ, FQ, CX, DQ, DL, SV (representative). STUBBED: RT.
 std::vector<BinaryPair> generate_binary(InputClass cls, std::size_t n = kDefaultN, uint64_t seed = 0x1234567);
 
 // Generate `n` operands for a unary op (sqrt, exp, predicates, ...).

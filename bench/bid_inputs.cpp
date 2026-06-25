@@ -6,7 +6,7 @@
 // conforming, correctly-rounded implementations must agree bit-for-bit on
 // canonical finite inputs. Coefficients are built with unsigned __int128.
 //
-// Implemented: N, SE, NE, FE, CX, DQ, DL, SV. RT (Intel readtest corpus) still
+// Implemented: N, SQ, NQ, OQ, FQ, CX, DQ, DL, SV. RT (Intel readtest corpus) still
 // needs the rosetta operand parser wired in — falls back to N for now.
 
 namespace bench {
@@ -77,21 +77,32 @@ std::vector<BinaryPair> generate_binary(InputClass cls, std::size_t n, uint64_t 
             out.push_back({randFinite(r), randFinite(r)});
             break;
 
-        case InputClass::SE: { // same exponent
+        case InputClass::SQ: { // same qExp (Δ=0)
             int e = r.range(-40, 40);
             int ka = r.range(1, 34), kb = r.range(1, 34);
             out.push_back({make_bid_c(r.sign(), e, coeff_kdigits(r, ka)),
                            make_bid_c(r.sign(), e, coeff_kdigits(r, kb))});
             break;
         }
-        case InputClass::NE: { // exponents differ by 2..4
-            int e = r.range(-40, 40), d = r.range(2, 4);
-            int ka = r.range(1, 34), kb = r.range(1, 34);
+        case InputClass::NQ: { // near qExp, NO rounding: narrow operands + small
+            // gap so the aligned result still fits <=34 digits (trim=0). Widths
+            // <=14 and gap <=6 => span <=20 digits.
+            int e = r.range(-40, 40), d = r.range(1, 6);
+            int ka = r.range(1, 14), kb = r.range(1, 14);
             out.push_back({make_bid_c(r.sign(), e,     coeff_kdigits(r, ka)),
                            make_bid_c(r.sign(), e + d, coeff_kdigits(r, kb))});
             break;
         }
-        case InputClass::FE: { // far-apart exponents (large alignment shift)
+        case InputClass::OQ: { // overlapping qExp: align + round (trim>=1, smaller
+            // operand still overlaps, not swamped). Wide operands (25..34 digits)
+            // with a moderate gap (2..12 << width) force a real divPow10 + residue.
+            int e = r.range(-40, 40), d = r.range(2, 12);
+            int ka = r.range(25, 34), kb = r.range(25, 34);
+            out.push_back({make_bid_c(r.sign(), e,     coeff_kdigits(r, ka)),
+                           make_bid_c(r.sign(), e + d, coeff_kdigits(r, kb))});
+            break;
+        }
+        case InputClass::FQ: { // far qExp: smaller operand fully swamped (gap >> 34)
             int ka = r.range(1, 34), kb = r.range(1, 34);
             out.push_back({make_bid_c(r.sign(), r.range(20, 40), coeff_kdigits(r, ka)),
                            make_bid_c(r.sign(), r.range(-40, -20), coeff_kdigits(r, kb))});

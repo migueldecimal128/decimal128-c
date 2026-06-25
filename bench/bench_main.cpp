@@ -38,12 +38,14 @@ const BinaryDataset& dataset_lat() {
 }
 
 // Per-input-class throughput dataset, built once per class. Used to measure an
-// op across the alignment regimes (SE same-exp / NE near / FE far).
+// op across the alignment bands (SQ same-qExp / NQ near-no-round / OQ overlap
+// +round / FQ far-swamped). See www/BenchmarkMatrix.md §3.1.
 const BinaryDataset& dataset(InputClass cls) {
     switch (cls) {
-    case InputClass::SE: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::SE)); return d; }
-    case InputClass::NE: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::NE)); return d; }
-    case InputClass::FE: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::FE)); return d; }
+    case InputClass::SQ: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::SQ)); return d; }
+    case InputClass::NQ: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::NQ)); return d; }
+    case InputClass::OQ: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::OQ)); return d; }
+    case InputClass::FQ: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::FQ)); return d; }
     default:             return dataset_N();
     }
 }
@@ -105,9 +107,9 @@ const BinaryDataset& dataset(InputClass cls) {
     BENCHMARK(BM_d128_##TAG##_lat)
 
 // Per-alignment THROUGHPUT pair for a binary op over one input class. Lets us
-// measure add across same/near/far exponent regimes (one add body; the class
-// selects how much alignment work it does — SE/NE ride the in-body fast path,
-// FE crosses into the unaligned helpers).
+// measure add across the alignment bands (one add body; the class selects how
+// much alignment work it does — SQ/NQ ride the in-body pack-direct fast path,
+// OQ aligns+rounds, FQ crosses into the unaligned/swamped helpers).
 #define BENCH_THR_CLASS(TAG, CLS, LIBBID_FN, D128_FN)                           \
     static void BM_libbid_##TAG(benchmark::State& st) {                         \
         const auto& d = dataset(CLS);                                          \
@@ -168,18 +170,22 @@ const BinaryDataset& dataset(InputClass cls) {
     BENCHMARK(BM_d128_##TAG##_rnd)
 
 // Tier-1 worked examples.
-// add: decomposed by alignment regime (SE same-exp / NE near / FE far) instead
-// of the blended class-N throughput, which is skewed toward the far/unaligned
-// path. (_lat below stays near-unit = aligned fast path.)
-BENCH_THR_CLASS(add_SE, InputClass::SE, __bid128_add, d128_add_ctx);
-BENCH_THR_CLASS(add_NE, InputClass::NE, __bid128_add, d128_add_ctx);
-BENCH_THR_CLASS(add_FE, InputClass::FE, __bid128_add, d128_add_ctx);
+// add: decomposed by alignment band (SQ same-qExp / NQ near-no-round / OQ
+// overlap+round / FQ far-swamped) instead of the blended class-N throughput,
+// which is skewed toward the far/unaligned path. (_lat below stays near-unit =
+// aligned fast path.) Operand widths are uniform digit-length 1..34 ≈ P-gen;
+// the P-fin (64-bit) profile sweep is a follow-up. See www/BenchmarkMatrix.md.
+BENCH_THR_CLASS(add_SQ, InputClass::SQ, __bid128_add, d128_add_ctx);
+BENCH_THR_CLASS(add_NQ, InputClass::NQ, __bid128_add, d128_add_ctx);
+BENCH_THR_CLASS(add_OQ, InputClass::OQ, __bid128_add, d128_add_ctx);
+BENCH_THR_CLASS(add_FQ, InputClass::FQ, __bid128_add, d128_add_ctx);
 
-// sub: same alignment split. d128 subtract is x + (-y), so SE/NE/FE hit the same
-// fast/unaligned paths as add but with the opposite like/unlike-sign branch.
-BENCH_THR_CLASS(sub_SE, InputClass::SE, __bid128_sub, d128_subtract_ctx);
-BENCH_THR_CLASS(sub_NE, InputClass::NE, __bid128_sub, d128_subtract_ctx);
-BENCH_THR_CLASS(sub_FE, InputClass::FE, __bid128_sub, d128_subtract_ctx);
+// sub: same alignment split. d128 subtract is x + (-y), so SQ/NQ/OQ/FQ hit the
+// same fast/unaligned paths as add but with the opposite like/unlike-sign branch.
+BENCH_THR_CLASS(sub_SQ, InputClass::SQ, __bid128_sub, d128_subtract_ctx);
+BENCH_THR_CLASS(sub_NQ, InputClass::NQ, __bid128_sub, d128_subtract_ctx);
+BENCH_THR_CLASS(sub_OQ, InputClass::OQ, __bid128_sub, d128_subtract_ctx);
+BENCH_THR_CLASS(sub_FQ, InputClass::FQ, __bid128_sub, d128_subtract_ctx);
 
 BENCH_BINARY(add, __bid128_add, d128_add_ctx); // add_thr (class-N blend) + add_lat
 BENCH_BINARY(mul, __bid128_mul, d128_multiply_ctx);
@@ -188,17 +194,19 @@ BENCH_BINARY(div, __bid128_div, d128_divide_ctx);
 // Lower rungs (tte/rnd) beside the ctx rows above: C-native, same datasets. The
 // flag-sink-cost comparison the discussion is about — each rung's row sits next
 // to its _ctx sibling.
-BENCH_RUNGS_C(add_SE, dataset(InputClass::SE), d128_add_tte, d128_add_rnd);
-BENCH_RUNGS_C(add_NE, dataset(InputClass::NE), d128_add_tte, d128_add_rnd);
-BENCH_RUNGS_C(add_FE, dataset(InputClass::FE), d128_add_tte, d128_add_rnd);
-BENCH_RUNGS_C(sub_SE, dataset(InputClass::SE), d128_subtract_tte, d128_subtract_rnd);
-BENCH_RUNGS_C(sub_NE, dataset(InputClass::NE), d128_subtract_tte, d128_subtract_rnd);
-BENCH_RUNGS_C(sub_FE, dataset(InputClass::FE), d128_subtract_tte, d128_subtract_rnd);
+BENCH_RUNGS_C(add_SQ, dataset(InputClass::SQ), d128_add_tte, d128_add_rnd);
+BENCH_RUNGS_C(add_NQ, dataset(InputClass::NQ), d128_add_tte, d128_add_rnd);
+BENCH_RUNGS_C(add_OQ, dataset(InputClass::OQ), d128_add_tte, d128_add_rnd);
+BENCH_RUNGS_C(add_FQ, dataset(InputClass::FQ), d128_add_tte, d128_add_rnd);
+BENCH_RUNGS_C(sub_SQ, dataset(InputClass::SQ), d128_subtract_tte, d128_subtract_rnd);
+BENCH_RUNGS_C(sub_NQ, dataset(InputClass::NQ), d128_subtract_tte, d128_subtract_rnd);
+BENCH_RUNGS_C(sub_OQ, dataset(InputClass::OQ), d128_subtract_tte, d128_subtract_rnd);
+BENCH_RUNGS_C(sub_FQ, dataset(InputClass::FQ), d128_subtract_tte, d128_subtract_rnd);
 BENCH_RUNGS_C(mul,    dataset_N(),             d128_multiply_tte, d128_multiply_rnd);
 BENCH_RUNGS_C(div,    dataset_N(),             d128_divide_tte, d128_divide_rnd);
 
 // TODO: sqrt/exp (unary template), fma (ternary), compare (returns int/bool),
-// Tier-2/Tier-3 rows, parametrize over input classes (SE/NE/FE/...), add the
+// Tier-2/Tier-3 rows, parametrize over input classes (SQ/NQ/OQ/FQ/...), add the
 // representation-conversion micro-bench, and a pre-timing correctness gate that
 // asserts bit-identical BID output from both libraries.
 
