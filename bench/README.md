@@ -32,6 +32,18 @@ Build natively on each machine (`libbid.a` is per-arch — don't copy it across
 arm64<->x86). The ~2019 x86 box gives the headline numbers; the arm64 Mac is a
 secondary "portable C" point. Don't cross-compile.
 
+## Fetch decNumber (the DPD peer, decQuad)
+The second alternative is IBM/Cowlishaw **decNumber**'s `decQuad` (fixed-128, DPD).
+CMake compiles it from source — fetch once into the default `DECNUMBER_DIR`
+(`~/decnumber/decNumber`), or pass `-DDECNUMBER_DIR=/abs/path`:
+```sh
+mkdir -p ~/decnumber && cd ~/decnumber
+curl -sLO http://speleotrove.com/decimal/decNumber-icu-368.zip
+unzip -q decNumber-icu-368.zip       # creates ./decNumber/
+```
+No separate build step — the bench's CMake builds `decContext.c` + `decQuad.c`
+(`-O3 -march=native -DDECLITEND=1`) into a `decquad` static lib and links it.
+
 ## Build + run the benchmark
 `LIBBID_DIR` defaults to `~/intel-libbid/IntelRDFPMathLib20U4/LIBRARY`; override
 with `-DLIBBID_DIR=...` if the lib is elsewhere.

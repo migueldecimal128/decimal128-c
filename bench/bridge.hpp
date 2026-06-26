@@ -25,6 +25,9 @@ extern "C" {
 #include "D128ArithAddSub.h"
 #include "D128ArithMul.h"
 #include "D128ArithDiv.h"
+// IBM/Cowlishaw decNumber — the DPD fixed-128 peer (decQuad). See bench/README.md.
+#include "decContext.h"
+#include "decQuad.h"
 }
 
 namespace bench {
@@ -36,10 +39,34 @@ inline D128 to_d128(Bid128 v) {
     return bid128Decode((int64_t)v.hi, (int64_t)v.lo);
 }
 
+// decQuad context fixed to IEEE decimal128 (digits 34, Emax 6144, Emin -6143,
+// ROUND_HALF_EVEN). One shared context; arithmetic only sets flags we ignore.
+inline decContext* decquad_ctx() {
+    static decContext ctx = [] {
+        decContext c;
+        decContextDefault(&c, DEC_INIT_DECIMAL128);
+        return c;
+    }();
+    return &ctx;
+}
+
+// Fan a canonical BID value into decQuad (DPD) via its decimal string. Done once
+// at dataset build (outside the timed loop), so the BID->string->decQuad round
+// trip is free; it lands the exact same numeric value decQuad-side.
+inline decQuad to_decquad(Bid128 v) {
+    char buf[64];
+    _IDEC_flags fl = 0;
+    __bid128_to_string(buf, to_libbid(v), &fl);
+    decQuad q;
+    decQuadFromString(&q, buf, decquad_ctx());
+    return q;
+}
+
 // Parallel native arrays for a binary op, built once from canonical inputs.
 struct BinaryDataset {
-    std::vector<BID_UINT128> lx, ly; // libbid operands
-    std::vector<D128> dx, dy;        // decimal128-c operands
+    std::vector<BID_UINT128> lx, ly; // libbid operands (BID)
+    std::vector<D128> dx, dy;        // decimal128-c operands (UBD)
+    std::vector<decQuad> qx, qy;     // decNumber operands (DPD)
     std::size_t size() const { return lx.size(); }
 };
 
@@ -47,9 +74,11 @@ inline BinaryDataset make_binary_dataset(const std::vector<BinaryPair>& in) {
     BinaryDataset d;
     d.lx.reserve(in.size()); d.ly.reserve(in.size());
     d.dx.reserve(in.size()); d.dy.reserve(in.size());
+    d.qx.reserve(in.size()); d.qy.reserve(in.size());
     for (const auto& p : in) {
         d.lx.push_back(to_libbid(p.first));  d.ly.push_back(to_libbid(p.second));
         d.dx.push_back(to_d128(p.first));    d.dy.push_back(to_d128(p.second));
+        d.qx.push_back(to_decquad(p.first)); d.qy.push_back(to_decquad(p.second));
     }
     return d;
 }

@@ -22,6 +22,22 @@ if(NOT LIBBID_A)
         "or pass -DLIBBID_A=/abs/path/to/libbid.a")
 endif()
 
+# --- decNumber / decQuad: the DPD fixed-128 peer -----------------------------
+# Built from source (decQuad.c #includes decCommon.c + decBasic.c). Fetch with:
+#   curl -sLO http://speleotrove.com/decimal/decNumber-icu-368.zip && unzip
+# into ~/decnumber/ (default DECNUMBER_DIR), or pass -DDECNUMBER_DIR=/abs/path.
+set(DECNUMBER_DIR "$ENV{HOME}/decnumber/decNumber"
+    CACHE PATH "decNumber source dir (decContext.c, decQuad.c, ...)")
+if(NOT EXISTS "${DECNUMBER_DIR}/decQuad.c")
+    message(FATAL_ERROR
+        "decNumber not found in ${DECNUMBER_DIR} (need decQuad.c). Fetch "
+        "speleotrove.com/decimal/decNumber-icu-368.zip (see bench/README.md).")
+endif()
+add_library(decquad STATIC "${DECNUMBER_DIR}/decContext.c" "${DECNUMBER_DIR}/decQuad.c")
+target_include_directories(decquad PUBLIC "${DECNUMBER_DIR}")
+target_compile_definitions(decquad PUBLIC DECLITEND=1)  # little-endian (arm64/x86-64)
+target_compile_options(decquad PRIVATE -O3 -march=native)
+
 # --- Google Benchmark (prefer an installed package; else fetch) --------------
 find_package(benchmark QUIET)
 if(NOT benchmark_FOUND)
@@ -40,6 +56,6 @@ target_compile_features(bench_libbid_vs_d128 PRIVATE cxx_std_20)
 # Match decimal128-c's wrapping-arithmetic posture; opt flags come from the
 # build type / CMAKE_CXX_FLAGS (use Release or -O2 [-march=native]; see README).
 target_compile_options(bench_libbid_vs_d128 PRIVATE -fwrapv)
-target_link_libraries(bench_libbid_vs_d128 PRIVATE core benchmark::benchmark "${LIBBID_A}")
+target_link_libraries(bench_libbid_vs_d128 PRIVATE core benchmark::benchmark "${LIBBID_A}" decquad)
 # `core` brings its PUBLIC include dirs (D128.h etc.) and the primitive lib + m.
 
