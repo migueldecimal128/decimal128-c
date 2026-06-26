@@ -46,6 +46,12 @@ const BinaryDataset& dataset(InputClass cls) {
     case InputClass::NQ: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::NQ)); return d; }
     case InputClass::OQ: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::OQ)); return d; }
     case InputClass::FQ: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::FQ)); return d; }
+    case InputClass::CP: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::CP)); return d; }
+    case InputClass::WP: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::WP)); return d; }
+    case InputClass::XP: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::XP)); return d; }
+    case InputClass::CD: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::CD)); return d; }
+    case InputClass::WD: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::WD)); return d; }
+    case InputClass::XD: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::XD)); return d; }
     default:             return dataset_N();
     }
 }
@@ -222,6 +228,18 @@ BENCH_THR_CLASS(sub_FQ, InputClass::FQ, __bid128_sub, d128_subtract_ctx, decQuad
 BENCH_BINARY(add, __bid128_add, d128_add_ctx, decQuadAdd); // class-N blend + lat
 BENCH_BINARY(mul, __bid128_mul, d128_multiply_ctx, decQuadMultiply);
 BENCH_BINARY(div, __bid128_div, d128_divide_ctx, decQuadDivide);
+
+// mul: split by product digitLen (CP ≤34 no-scale / WP 35-38 128-bit rmp10 /
+// XP >38 256-bit rmp10). See www/BenchmarkMatrix.md §3.2.
+BENCH_THR_CLASS(mul_CP, InputClass::CP, __bid128_mul, d128_multiply_ctx, decQuadMultiply);
+BENCH_THR_CLASS(mul_WP, InputClass::WP, __bid128_mul, d128_multiply_ctx, decQuadMultiply);
+BENCH_THR_CLASS(mul_XP, InputClass::XP, __bid128_mul, d128_multiply_ctx, decQuadMultiply);
+
+// div: split by divisor digitLen (CD 1-4 128÷64 / WD 5-19 256÷64 / XD 20-34
+// 256÷128 Möller–Granlund). Scaled dividend = 34 + digitLen(y). §3.3.
+BENCH_THR_CLASS(div_CD, InputClass::CD, __bid128_div, d128_divide_ctx, decQuadDivide);
+BENCH_THR_CLASS(div_WD, InputClass::WD, __bid128_div, d128_divide_ctx, decQuadDivide);
+BENCH_THR_CLASS(div_XD, InputClass::XD, __bid128_div, d128_divide_ctx, decQuadDivide);
 
 // Lower rungs (tte/rnd) beside the ctx rows above: C-native, same datasets. The
 // flag-sink-cost comparison the discussion is about — each rung's row sits next

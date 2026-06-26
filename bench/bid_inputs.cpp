@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "bid_inputs.hpp"
 
+#include <algorithm>
+
 // Deterministic generators producing CANONICAL decimal128 values (coefficient
 // strictly < 10^34), which is what makes the correctness gate meaningful: two
 // conforming, correctly-rounded implementations must agree bit-for-bit on
@@ -106,6 +108,46 @@ std::vector<BinaryPair> generate_binary(InputClass cls, std::size_t n, uint64_t 
             int ka = r.range(1, 34), kb = r.range(1, 34);
             out.push_back({make_bid_c(r.sign(), r.range(20, 40), coeff_kdigits(r, ka)),
                            make_bid_c(r.sign(), r.range(-40, -20), coeff_kdigits(r, kb))});
+            break;
+        }
+        // --- Multiply bands by product digitLen (§3.2). Pick the digit-sum s so the
+        // product (= ka+kb or ka+kb-1) lands strictly in band regardless of carry. ---
+        case InputClass::CP: { // Compact Product: ≤34 digits (no scaling)
+            int s = r.range(2, 34); // product ≤ s ≤ 34
+            int ka = r.range(std::max(1, s - 34), std::min(34, s - 1)), kb = s - ka;
+            out.push_back({make_bid_c(r.sign(), r.range(-10, 10), coeff_kdigits(r, ka)),
+                           make_bid_c(r.sign(), r.range(-10, 10), coeff_kdigits(r, kb))});
+            break;
+        }
+        case InputClass::WP: { // Wide Product: 35–38 digits (128-bit rmp10)
+            int s = r.range(36, 38); // product ∈ {35..38} (s-1..s)
+            int ka = r.range(std::max(1, s - 34), std::min(34, s - 1)), kb = s - ka;
+            out.push_back({make_bid_c(r.sign(), r.range(-10, 10), coeff_kdigits(r, ka)),
+                           make_bid_c(r.sign(), r.range(-10, 10), coeff_kdigits(r, kb))});
+            break;
+        }
+        case InputClass::XP: { // eXtra-wide Product: >38 digits (256-bit rmp10)
+            int s = r.range(40, 68); // product ≥ 39 (s-1)
+            int ka = r.range(std::max(1, s - 34), std::min(34, s - 1)), kb = s - ka;
+            out.push_back({make_bid_c(r.sign(), r.range(-10, 10), coeff_kdigits(r, ka)),
+                           make_bid_c(r.sign(), r.range(-10, 10), coeff_kdigits(r, kb))});
+            break;
+        }
+        // --- Divide bands by divisor digitLen (§3.3). dividend width varies (it
+        // cancels from the path); the divisor's digitLen picks the kernel. ---
+        case InputClass::CD: { // Compact Divide: divisor 1–4 digits (128÷64)
+            out.push_back({make_bid_c(r.sign(), r.range(-10, 10), coeff_kdigits(r, r.range(1, 34))),
+                           make_bid_c(r.sign(), r.range(-10, 10), coeff_kdigits(r, r.range(1, 4)))});
+            break;
+        }
+        case InputClass::WD: { // Wide Divide: divisor 5–19 digits (256÷64)
+            out.push_back({make_bid_c(r.sign(), r.range(-10, 10), coeff_kdigits(r, r.range(1, 34))),
+                           make_bid_c(r.sign(), r.range(-10, 10), coeff_kdigits(r, r.range(5, 19)))});
+            break;
+        }
+        case InputClass::XD: { // eXtra Divide: divisor 20–34 digits (256÷128 M&G)
+            out.push_back({make_bid_c(r.sign(), r.range(-10, 10), coeff_kdigits(r, r.range(1, 34))),
+                           make_bid_c(r.sign(), r.range(-10, 10), coeff_kdigits(r, r.range(20, 34)))});
             break;
         }
         case InputClass::CX: { // near-cancellation: x and -(x +/- tiny) at same exp

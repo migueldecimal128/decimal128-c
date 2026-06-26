@@ -31,6 +31,14 @@ enum class InputClass {
     NQ,  // near qExp, NO rounding (trim=0): result still fits 34 digits
     OQ,  // overlapping qExp: align + round (trim≥1, smaller operand overlaps); was NE
     FQ,  // far qExp: smaller operand fully swamped; was FE
+    // Multiply bands by product digitLen (BenchmarkMatrix.md §3.2):
+    CP,  // Compact Product  (≤34 digits): no scaling
+    WP,  // Wide Product     (35–38): 128-bit recipMulPow10
+    XP,  // eXtra-wide Product (>38, up to 68): 256-bit recipMulPow10
+    // Divide bands by divisor digitLen (§3.3); scaled dividend = 34 + digitLen(y):
+    CD,  // Compact Divide  (digitLen(y) 1–4): 128÷64
+    WD,  // Wide Divide     (5–~19): 256÷64
+    XD,  // eXtra Divide    (~20–34): 256÷128 Möller–Granlund
     CX,  // cancellation (near-equal subtract) — the SQ-x/NQ-x modifier
     DQ,  // divide-quotient-length variants
     DL,  // digit-length sweep (feed GB Complexity())

@@ -75,8 +75,11 @@ inline bool run_correctness_gate(std::size_t per_class = 5000) {
     };
     const Cls classes[] = {
         {"N",  InputClass::N},  {"SQ", InputClass::SQ}, {"NQ", InputClass::NQ},
-        {"OQ", InputClass::OQ}, {"FQ", InputClass::FQ}, {"CX", InputClass::CX},
-        {"DQ", InputClass::DQ}, {"DL", InputClass::DL}, {"SV", InputClass::SV},
+        {"OQ", InputClass::OQ}, {"FQ", InputClass::FQ},
+        {"CP", InputClass::CP}, {"WP", InputClass::WP}, {"XP", InputClass::XP},
+        {"CD", InputClass::CD}, {"WD", InputClass::WD}, {"XD", InputClass::XD},
+        {"CX", InputClass::CX}, {"DQ", InputClass::DQ}, {"DL", InputClass::DL},
+        {"SV", InputClass::SV},
     };
 
     std::printf("== correctness gate: bit-identical BID, NaN-payload-agnostic "
