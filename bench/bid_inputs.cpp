@@ -150,6 +150,23 @@ std::vector<BinaryPair> generate_binary(InputClass cls, std::size_t n, uint64_t 
                            make_bid_c(r.sign(), r.range(-10, 10), coeff_kdigits(r, r.range(20, 34)))});
             break;
         }
+        case InputClass::ET: { // Exact/Terminating: x = y·q exact (residue EXACT).
+            // CD-width divisor (1–4 digits) so ET pairs against CD — the CD↔ET delta
+            // is purely the exact-result + trailing-zero-strip cost (§3.3). Constrain
+            // the product to <10^34 (k_y + k_q ≤ 34) so x = y·q stays canonical/exact.
+            int ky = r.range(1, 4);
+            u128 y = coeff_kdigits(r, ky);
+            u128 q = coeff_kdigits(r, r.range(1, 34 - ky));
+            out.push_back({make_bid_c(r.sign(), r.range(-10, 10), y * q),
+                           make_bid_c(r.sign(), r.range(-10, 10), y)});
+            break;
+        }
+        case InputClass::PT: { // Power-of-Ten divisor: y = 10^k (coeff 1) -> exponent-
+            // only exact result; digitLen(y)=1 runs the CD kernel (candidate fast path).
+            out.push_back({randFinite(r, -10, 10),
+                           make_bid_c(r.sign(), r.range(-15, 15), (u128)1)});
+            break;
+        }
         case InputClass::CX: { // near-cancellation: x and -(x +/- tiny) at same exp
             int e = r.range(-40, 40), k = r.range(20, 34);
             u128 c = coeff_kdigits(r, k);

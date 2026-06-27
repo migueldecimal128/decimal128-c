@@ -10,6 +10,7 @@
 #include "D128ToIntegral.h"       // d128_roundToIntegralTowardZeroSignalInexact
 #include "Finalize.h"             // finalize_128_ctx
 #include "MulPow10.h"             // mulPow10_256_128, mulPow10_128_128
+#include "PrimitiveTables.h"      // pow10_128_dw0/dw1 (PT power-of-ten detect)
 #include "U128Arith.h"            // fromLoHi_128_64x64
 #include "U128Strip.h"            // strip_s128sc_128, Stripped128StripCount
 #include "U256Div.h"              // u256DivResidue_128
@@ -17,7 +18,36 @@
 
 static int imin(int a, int b) { return a < b ? a : b; }
 
+// PROTOTYPE — PT fast path: divide by a power of ten (value 10^(m + qExp(y))).
+// The result is exact and keeps the dividend's coefficient: Cx * 10^(qPreferred - m),
+// where qPreferred = qExp(x) - qExp(y). As in the general exact case the natural
+// exponent sits m below the preferred exponent, so strip up to m trailing zeros from
+// Cx back toward it (no-op when Cx has none), then let finalize apply the usual
+// range/clamp/subnormal handling. Never rounds.
+static D128 divPow10Divisor_rnd_ctx(D128 x, bool resultSign, int qPreferred, int m,
+                                    Round rounding, Context *ctxnull) {
+    int qZ = qPreferred - m;
+    U128 coefficient = d128_u128(x);
+    if (m > 0) {  // qZ < qPreferred: trailing zeros in Cx can move us back toward preferred
+        Stripped128StripCount ss = strip_s128sc_128(coefficient.dw0, coefficient.dw1, m);
+        coefficient = fromLoHi_128_64x64(ss.strippedDw0, ss.strippedDw1);
+        qZ += ss.stripCount;
+    }
+    return finalize_128_ctx(resultSign, qZ, coefficient, RESIDUE_EXACT, rounding, ctxnull);
+}
+
 static D128 divFnzFnz_rnd_ctx(D128 x, D128 y, bool resultSign, Round rounding, Context *ctxnull) {
+    // PROTOTYPE — power-of-ten divisor fast path (PT). When y is a power of ten,
+    // x / y = Cx * 10^(qExp(x) - qExp(y) - m) is exact and coefficient-preserving
+    // (m = digitLen(y) - 1), so we skip the dividend scale + 256/128 divide and reuse
+    // the exact trailing-zero strip + finalize. "Divisor coefficient is a power of ten"
+    // is cohort-invariant, so one dword compare detects every representation of y.
+    int m = d128_digitLen(y) - 1;
+    U128 yCoeff = d128_u128(y);
+    if (yCoeff.dw0 == pow10_128_dw0(m) && yCoeff.dw1 == pow10_128_dw1(m)) {
+        return divPow10Divisor_rnd_ctx(x, resultSign, d128_qExp(x) - d128_qExp(y), m, rounding, ctxnull);
+    }
+
     int digitLenDelta = d128_digitLen(x) - d128_digitLen(y);
     int numeratorScale = 34 - digitLenDelta;
     verify("", numeratorScale > 0);

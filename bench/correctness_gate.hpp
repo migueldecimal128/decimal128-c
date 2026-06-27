@@ -78,6 +78,7 @@ inline bool run_correctness_gate(std::size_t per_class = 5000) {
         {"OQ", InputClass::OQ}, {"FQ", InputClass::FQ},
         {"CP", InputClass::CP}, {"WP", InputClass::WP}, {"XP", InputClass::XP},
         {"CD", InputClass::CD}, {"WD", InputClass::WD}, {"XD", InputClass::XD},
+        {"ET", InputClass::ET}, {"PT", InputClass::PT},
         {"CX", InputClass::CX}, {"DQ", InputClass::DQ}, {"DL", InputClass::DL},
         {"SV", InputClass::SV},
     };

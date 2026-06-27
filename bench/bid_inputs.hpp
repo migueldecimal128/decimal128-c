@@ -39,6 +39,9 @@ enum class InputClass {
     CD,  // Compact Divide  (digitLen(y) 1–4): 128÷64
     WD,  // Wide Divide     (5–~19): 256÷64
     XD,  // eXtra Divide    (~20–34): 256÷128 Möller–Granlund
+    // Value-driven divide fast/slow paths (§3.3): residue EXACT, not generic.
+    ET,  // Exact/Terminating: x = y·q exact -> residue EXACT + trailing-zero strip
+    PT,  // Power-of-Ten divisor: y = 10^k -> exponent-only exact result (CD kernel)
     CX,  // cancellation (near-equal subtract) — the SQ-x/NQ-x modifier
     DQ,  // divide-quotient-length variants
     DL,  // digit-length sweep (feed GB Complexity())

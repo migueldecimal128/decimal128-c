@@ -52,6 +52,8 @@ const BinaryDataset& dataset(InputClass cls) {
     case InputClass::CD: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::CD)); return d; }
     case InputClass::WD: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::WD)); return d; }
     case InputClass::XD: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::XD)); return d; }
+    case InputClass::ET: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::ET)); return d; }
+    case InputClass::PT: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::PT)); return d; }
     default:             return dataset_N();
     }
 }
@@ -240,6 +242,10 @@ BENCH_THR_CLASS(mul_XP, InputClass::XP, __bid128_mul, d128_multiply_ctx, decQuad
 BENCH_THR_CLASS(div_CD, InputClass::CD, __bid128_div, d128_divide_ctx, decQuadDivide);
 BENCH_THR_CLASS(div_WD, InputClass::WD, __bid128_div, d128_divide_ctx, decQuadDivide);
 BENCH_THR_CLASS(div_XD, InputClass::XD, __bid128_div, d128_divide_ctx, decQuadDivide);
+// Value-driven divide paths (residue EXACT): ET = exact/terminating (CD-width divisor,
+// isolates the trailing-zero strip vs CD); PT = power-of-ten divisor (CD kernel). §3.3.
+BENCH_THR_CLASS(div_ET, InputClass::ET, __bid128_div, d128_divide_ctx, decQuadDivide);
+BENCH_THR_CLASS(div_PT, InputClass::PT, __bid128_div, d128_divide_ctx, decQuadDivide);
 
 // Lower rungs (tte/rnd) beside the ctx rows above: C-native, same datasets. The
 // flag-sink-cost comparison the discussion is about — each rung's row sits next
