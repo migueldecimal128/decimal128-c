@@ -101,8 +101,9 @@ static D128 divFnzFnz_rnd_ctx(D128 x, D128 y, bool resultSign, Round rounding, C
     // is cohort-invariant, so one dword compare detects every representation of y.
     int m = d128_digitLen(y) - 1;
     U128 yCoeff = d128_u128(y);
+    int qPreferred = d128_qExp(x) - d128_qExp(y);
     if (yCoeff.dw0 == pow10_128_dw0(m) && yCoeff.dw1 == pow10_128_dw1(m)) {
-        return divPow10Divisor_rnd_ctx(x, resultSign, d128_qExp(x) - d128_qExp(y), m, rounding, ctxnull);
+        return divPow10Divisor_rnd_ctx(x, resultSign, qPreferred, m, rounding, ctxnull);
     }
 
     // Quotient-first path for a CD-width divisor (digitLen(y) <= 4, so m <= 3; ET is
@@ -117,21 +118,20 @@ static D128 divFnzFnz_rnd_ctx(D128 x, D128 y, bool resultSign, Round rounding, C
         Quot128Rem64 qr = divRem_q128r64_128x64(cx.dw0, cx.dw1, yCoeff.dw0);
         if (!isZero_bool_128(qr.quotDw0, qr.quotDw1)) {
             return divQuotientFirstFinish_rnd_ctx(qr, yCoeff.dw0, resultSign,
-                                                  d128_qExp(x) - d128_qExp(y), rounding, ctxnull);
+                                                  qPreferred, rounding, ctxnull);
         }
     }
 
-    int digitLenDelta = d128_digitLen(x) - d128_digitLen(y);
+    int digitLenDelta = d128_digitLen(x) - (m + 1);
     int numeratorScale = 34 - digitLenDelta;
     verify("", numeratorScale > 0);
 
     // Scale x up so the quotient carries a full 34 (+1 guard) digits.
     U256 scaledNumerator = mulPow10_256_128(x.ubdLo64, d128_hi49(x), numeratorScale);
-    Quot128Residue qr = u256DivResidue_128(scaledNumerator, d128_u128(y));
+    Quot128Residue qr = u256DivResidue_128(scaledNumerator, yCoeff);
     U128 quot = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
     Residue residue = qr.residue;
 
-    int qPreferred = d128_qExp(x) - d128_qExp(y);
     int qZ = qPreferred - numeratorScale;
     U128 coefficient = quot;
 
@@ -191,19 +191,20 @@ D128 d128_divide_ctx(D128 x, D128 y, Context *ctx) {
 static D128 divIntFnzFnz_rnd_ctx(D128 x, D128 y, Context *ctxnull) {
     D128 q1 = d128_divide_rnd_ctxnull(x, y, ROUND_TOWARD_ZERO, NULL); // quiet
     verify("", d128_isFIN(q1));
-
+ 
     // Round to integral toward zero: drops the fractional part, qExp >= 0.
     D128 q2 = d128_roundToIntegralTowardZeroSignalInexact_ctxnull(q1, NULL);
     verify("", d128_isFIN(q2));
-    verify("", d128_qExp(q2) >= 0);
-
-    if (d128_qExp(q2) == 0) {
+    int q2Q = d128_qExp(q2);
+    verify("", q2Q >= 0);
+ 
+    if (q2Q == 0) {
         return q2;
     }
     if (d128_isZER(q2)) {
         return d128_zero(d128_signFlag(q2), 0);
     }
-    int zQ = d128_qExp(q2);
+    int zQ = q2Q;
     int digitLen = d128_digitLen(q2);
     int headroom = 34 - digitLen;
     if (headroom < zQ) {
