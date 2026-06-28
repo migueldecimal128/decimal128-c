@@ -59,14 +59,15 @@ int digitLen_int_256_withBitLen(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_
     }
     int b = loDigitCount - 39; // 0-based quad index
     // Unsigned 256-bit compare x < 10^loDigitCount over the two halves.
+    int idx = POW10_QUAD_BASE + (b << 1);
+    unsigned __int128 pHi = POW10[(idx + 1) & POW10_BCE];
     unsigned __int128 xHi = u128_pack(xDw2, xDw3);
-    unsigned __int128 pHi = u128_pack(pow10_256_dw2(b), pow10_256_dw3(b));
     int less;
     if (xHi != pHi) {
         less = xHi < pHi;
     } else {
+        unsigned __int128 pLo = POW10[idx & POW10_BCE];
         unsigned __int128 xLo = u128_pack(xDw0, xDw1);
-        unsigned __int128 pLo = u128_pack(pow10_256_dw0(b), pow10_256_dw1(b));
         less = xLo < pLo;
     }
     return less ? loDigitCount : loDigitCount + 1;
