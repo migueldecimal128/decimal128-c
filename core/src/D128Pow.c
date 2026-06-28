@@ -9,7 +9,7 @@
 #include "D128Log.h"                // logMagnitudeD38
 #include "D128Pown.h"               // d128_pown_rnd_ctxnull
 #include "D128StripTrailingZeros.h" // d128_stripTrailingZeros
-#include "D128ToIntegral.h"         // d128_toInt64TowardZero
+#include "D128ToIntegral.h"         // d128_toInt64TowardZero_ctxnull
 #include "D38.h"                    // d38_multiply, d38_fromInt, accessors
 #include "D38RoundToIntegral.h"     // d38_roundToIntegralTowardNegative, d38_toLongOrMin
 #include "DivPow10.h"               // div_128_pow10_q128res, Quot128Residue
@@ -47,7 +47,7 @@ static bool d128_isOddIntegral(D128 x) {
 // MARK: special classes (non-integer y)
 
 static D128 powZerFnz(D128 y, Context *ctxnull) {
-    if (d128_signFlag(y)) { return ctxSignalDivByZero(ctxnull, false); } // y < 0 -> +inf
+    if (d128_signFlag(y)) { return ctxSignalDivByZero_ctxnull(ctxnull, false); } // y < 0 -> +inf
     return d128_zero(false, 0);                                          // y > 0 -> +0
 }
 
@@ -126,7 +126,7 @@ D128 d128_pow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
     // Integer exponent -> pown. Covers y = 0 (-> 1 for any x), every integer
     // power, and zero/inf/nan bases with integer y (pown owns those classes).
     if (d128_isExactIntegral(y)) {
-        int64_t n = d128_toInt64TowardZero(y, NULL);
+        int64_t n = d128_toInt64TowardZero_ctxnull(y, NULL);
         if (n > (int64_t)INT32_MIN && n <= (int64_t)INT32_MAX) {
             return d128_pown_rnd_ctxnull(x, (int)n, rounding, ctxnull);
         }
@@ -145,7 +145,7 @@ D128 d128_pow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
             cmpMagFnzFnz(x, d128_fromInt(1)) == 0) {
             return d128_fromInt(1);
         }
-        return ctxNanOperand2(ctxnull, x, y);
+        return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
 
     // x, y finite or infinite; y is non-integer (so y may be inf).

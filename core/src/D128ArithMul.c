@@ -3,7 +3,7 @@
 
 #include <stddef.h> // NULL
 
-#include "Finalize.h"  // finalize_256_ctx
+#include "Finalize.h"  // finalize_256_ctxnull
 #include "Tier0.h"     // ushr_64_64
 #include "U128Arith.h" // mul_128_64x64, fromLoHi
 #include "U256Mul.h"   // mul_256_128x128
@@ -26,7 +26,7 @@ D128 d128_multiply_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull)
         return mulFnzFnz_rnd_ctxnull(x, y, rounding, ctxnull);
     }
     if (d128_isNAN(x) || d128_isNAN(y)) {
-        return ctxNanOperand2(ctxnull, x, y);
+        return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
     verify("", d128_isINF(x) || d128_isINF(y));
     if ((d128_isINF(x) && d128_isZER(y)) || (d128_isINF(y) && d128_isZER(x))) {
@@ -89,5 +89,5 @@ static D128 mulFnzFnz_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnu
     U256 prod = mul_256_128x128(x.ubdLo64, d128_hi49(x), y.ubdLo64, d128_hi49(y));
     bool prodSign = d128_signFlag(x) != d128_signFlag(y);
     int prodQExp = d128_qExp(x) + d128_qExp(y);
-    return finalize_256_ctx(prodSign, prodQExp, prod, RESIDUE_EXACT, rounding, ctxnull);
+    return finalize_256_ctxnull(prodSign, prodQExp, prod, RESIDUE_EXACT, rounding, ctxnull);
 }

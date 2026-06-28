@@ -34,42 +34,42 @@ static bool eqv(D128 a, const char *s) { return d128_compare(a, P(s)) == CMP754_
 int main(void) {
     // --- quantize: result takes x's value rounded to y's exponent, x's sign. ---
     {
-        D128 r = d128_quantize(P("2.17"), P("0.001"), NULL); // finer: append zeros
+        D128 r = d128_quantize_ctxnull(P("2.17"), P("0.001"), NULL); // finer: append zeros
         CHECK(eqv(r, "2.17") && d128_qExp(r) == -3, "quantize 2.17 to e-3 = 2.170");
-        r = d128_quantize(P("2.17"), P("0.1"), NULL); // coarser: rounds
+        r = d128_quantize_ctxnull(P("2.17"), P("0.1"), NULL); // coarser: rounds
         CHECK(eqv(r, "2.2") && d128_qExp(r) == -1, "quantize 2.17 to e-1 = 2.2");
-        r = d128_quantize(P("2"), P("0.001"), NULL);
+        r = d128_quantize_ctxnull(P("2"), P("0.001"), NULL);
         CHECK(eqv(r, "2") && d128_qExp(r) == -3, "quantize 2 to e-3 = 2.000");
-        CHECK(d128_isZER(d128_quantize(P("0"), P("1E5"), NULL)), "quantize 0 stays 0");
+        CHECK(d128_isZER(d128_quantize_ctxnull(P("0"), P("1E5"), NULL)), "quantize 0 stays 0");
     }
     // quantize inexact + invalid.
     {
         Flags fl = flags_make();
         Context ctx = context_ieee754(&fl);
-        d128_quantize(P("2.17"), P("0.1"), &ctx);
+        d128_quantize_ctxnull(P("2.17"), P("0.1"), &ctx);
         CHECK(flags_isSet(&fl, EXC754_INEXACT), "quantize coarser signals inexact");
         flags_clearAll(&fl);
-        D128 r = d128_quantize(P("2"), P("Infinity"), &ctx);
+        D128 r = d128_quantize_ctxnull(P("2"), P("Infinity"), &ctx);
         CHECK(d128_isNAN(r) && flags_isSet(&fl, EXC754_INVALID_OPERATION), "quantize one inf -> NaN+invalid");
-        CHECK(d128_isINF(d128_quantize(P("-Infinity"), P("Infinity"), NULL)), "quantize both inf");
+        CHECK(d128_isINF(d128_quantize_ctxnull(P("-Infinity"), P("Infinity"), NULL)), "quantize both inf");
     }
 
     // --- scaleB: x * 10^delta. ---
-    CHECK(eqv(d128_scaleB(P("1.5"), 3, NULL), "1500"), "scaleB 1.5 e+3 = 1500");
-    CHECK(eqv(d128_scaleB(P("1.5"), -3, NULL), "0.0015"), "scaleB 1.5 e-3 = 0.0015");
-    CHECK(d128_isINF(d128_scaleB(P("Infinity"), 5, NULL)), "scaleB inf = inf");
-    CHECK(d128_qExp(d128_scaleB(P("1.5"), 3, NULL)) == 2, "scaleB shifts qExp");
+    CHECK(eqv(d128_scaleB_ctxnull(P("1.5"), 3, NULL), "1500"), "scaleB 1.5 e+3 = 1500");
+    CHECK(eqv(d128_scaleB_ctxnull(P("1.5"), -3, NULL), "0.0015"), "scaleB 1.5 e-3 = 0.0015");
+    CHECK(d128_isINF(d128_scaleB_ctxnull(P("Infinity"), 5, NULL)), "scaleB inf = inf");
+    CHECK(d128_qExp(d128_scaleB_ctxnull(P("1.5"), 3, NULL)) == 2, "scaleB shifts qExp");
 
     // --- logB: adjusted exponent. ---
-    CHECK(eqv(d128_logB(P("1000"), NULL), "3"), "logB 1000 = 3");
-    CHECK(eqv(d128_logB(P("0.001"), NULL), "-3"), "logB 0.001 = -3");
-    CHECK(eqv(d128_logB(P("1"), NULL), "0"), "logB 1 = 0");
-    CHECK(eqv(d128_logB(P("9.99"), NULL), "0"), "logB 9.99 = 0");
-    CHECK(d128_isINF(d128_logB(P("Infinity"), NULL)), "logB inf = inf");
+    CHECK(eqv(d128_logB_ctxnull(P("1000"), NULL), "3"), "logB 1000 = 3");
+    CHECK(eqv(d128_logB_ctxnull(P("0.001"), NULL), "-3"), "logB 0.001 = -3");
+    CHECK(eqv(d128_logB_ctxnull(P("1"), NULL), "0"), "logB 1 = 0");
+    CHECK(eqv(d128_logB_ctxnull(P("9.99"), NULL), "0"), "logB 9.99 = 0");
+    CHECK(d128_isINF(d128_logB_ctxnull(P("Infinity"), NULL)), "logB inf = inf");
     {
         Flags fl = flags_make();
         Context ctx = context_ieee754(&fl);
-        D128 r = d128_logB(P("0"), &ctx);
+        D128 r = d128_logB_ctxnull(P("0"), &ctx);
         CHECK(d128_isINF(r) && d128_isNegative(r), "logB 0 = -inf");
         CHECK(flags_isSet(&fl, EXC754_DIVISION_BY_ZERO), "logB 0 signals divByZero");
     }
@@ -82,31 +82,31 @@ int main(void) {
     CHECK(!d128_isSameQuantum(P("1.0"), P("Infinity")), "finite !~q inf");
 
     // --- quantum (encoded exponent). ---
-    CHECK(d128_quantumInt(P("1.00"), NULL) == -2, "quantum 1.00 = -2");
-    CHECK(d128_quantumInt(P("5"), NULL) == 0, "quantum 5 = 0");
+    CHECK(d128_quantumInt_ctxnull(P("1.00"), NULL) == -2, "quantum 1.00 = -2");
+    CHECK(d128_quantumInt_ctxnull(P("5"), NULL) == 0, "quantum 5 = 0");
     {
         Flags fl = flags_make();
         Context ctx = context_ieee754(&fl);
-        CHECK(d128_quantumInt(P("Infinity"), &ctx) == INT64_MIN, "quantum inf = INT64_MIN");
+        CHECK(d128_quantumInt_ctxnull(P("Infinity"), &ctx) == INT64_MIN, "quantum inf = INT64_MIN");
         CHECK(flags_isSet(&fl, EXC754_INVALID_OPERATION), "quantum non-finite signals invalid");
     }
 
     // --- nextUp / nextDown. ---
-    CHECK(eqv(d128_nextUp(P("0"), NULL), "1E-6176"), "nextUp +0 = min subnormal");
-    CHECK(eqv(d128_nextDown(P("0"), NULL), "-1E-6176"), "nextDown +0 = -min subnormal");
-    CHECK(d128_isINF(d128_nextUp(P("Infinity"), NULL)), "nextUp +inf = +inf");
+    CHECK(eqv(d128_nextUp_ctxnull(P("0"), NULL), "1E-6176"), "nextUp +0 = min subnormal");
+    CHECK(eqv(d128_nextDown_ctxnull(P("0"), NULL), "-1E-6176"), "nextDown +0 = -min subnormal");
+    CHECK(d128_isINF(d128_nextUp_ctxnull(P("Infinity"), NULL)), "nextUp +inf = +inf");
     {
-        D128 mn = d128_nextUp(P("-Infinity"), NULL); // most-negative finite
+        D128 mn = d128_nextUp_ctxnull(P("-Infinity"), NULL); // most-negative finite
         CHECK(d128_isFNZ(mn) && d128_isNegative(mn), "nextUp -inf = max finite negative");
-        D128 mx = d128_nextDown(P("Infinity"), NULL);
+        D128 mx = d128_nextDown_ctxnull(P("Infinity"), NULL);
         CHECK(d128_isFNZ(mx) && !d128_isNegative(mx), "nextDown +inf = max finite positive");
     }
-    CHECK(d128_isQNAN(d128_nextUp(P("NaN"), NULL)), "nextUp NaN = NaN");
+    CHECK(d128_isQNAN(d128_nextUp_ctxnull(P("NaN"), NULL)), "nextUp NaN = NaN");
     // Round trip and duality.
-    CHECK(eqv(d128_nextDown(d128_nextUp(P("5"), NULL), NULL), "5"), "nextDown(nextUp(5)) = 5");
+    CHECK(eqv(d128_nextDown_ctxnull(d128_nextUp_ctxnull(P("5"), NULL), NULL), "5"), "nextDown(nextUp(5)) = 5");
     {
         D128 x = P("3.5");
-        CHECK(d128_bitwiseEQ(d128_nextDown(x, NULL), d128_negate(d128_nextUp(d128_negate(x), NULL))),
+        CHECK(d128_bitwiseEQ(d128_nextDown_ctxnull(x, NULL), d128_negate(d128_nextUp_ctxnull(d128_negate(x), NULL))),
               "nextDown(x) == -nextUp(-x)");
     }
 

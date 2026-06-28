@@ -6,7 +6,7 @@
 #include <string.h>
 
 #include "D128.h"            // d128_bitwiseEQ, d128_isFinite, d128_isNormal
-#include "D128LogBScaleB.h"  // d128_scaleB
+#include "D128LogBScaleB.h"  // d128_scaleB_ctxnull
 #include "Flags.h"
 #include "RosettaCanonicalOp.h"
 #include "RosettaRender.h"    // rr_roundFromName
@@ -119,7 +119,7 @@ static Verdict fptest(const RosettaCase *tc, const ResultValue *observed,
             // conventions, so the flag check is deliberately skipped.
             Flags throwaway = flags_make();
             Context sctx = context_make(rr_roundFromName(tc->rounding), &throwaway);
-            D128 unwrapped = d128_scaleB(exp, delta, &sctx);
+            D128 unwrapped = d128_scaleB_ctxnull(exp, delta, &sctx);
             if (d128_bitwiseEQ(unwrapped, obs)) {
                 v.pass = true;
                 v.detail[0] = '\0';

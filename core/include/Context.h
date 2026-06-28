@@ -89,29 +89,29 @@ static inline bool isRoundTowardNegative_quiet(void) {
 // require a live context.
 
 // Set INEXACT and return d.
-D128 ctxSignalInexact(Context *ctx, D128 d);
+D128 ctxSignalInexact_ctxnull(Context *ctx, D128 d);
 
 // Set OVERFLOW + INEXACT (resp. UNDERFLOW + INEXACT) and return d.
-D128 ctxSignalInexactOverflow(Context *ctx, D128 d);
-D128 ctxSignalInexactUnderflow(Context *ctx, D128 d);
+D128 ctxSignalInexactOverflow_ctxnull(Context *ctx, D128 d);
+D128 ctxSignalInexactUnderflow_ctxnull(Context *ctx, D128 d);
 
 // Set DIVISION_BY_ZERO (when ctx is non-NULL) and return the signed infinity.
-D128 ctxSignalDivByZero(Context *ctxnull, bool sign);
+D128 ctxSignalDivByZero_ctxnull(Context *ctxnull, bool sign);
 
 // Set INVALID_OPERATION (when ctx is non-NULL) and return result.
-D128 ctxSignalInvalidOperation(Context *ctxnull, InvalidCause cause, D128 result);
+D128 ctxSignalInvalidOperation_ctxnull(Context *ctxnull, InvalidCause cause, D128 result);
 
 // Quiet an sNaN, set INVALID_OPERATION (when ctx is non-NULL), return the quiet
 // NaN; the operand must already be a NaN.
-D128 ctxSignalSNanOperandFound(Context *ctxnull, D128 nan);
+D128 ctxSignalSNanOperandFound_ctxnull(Context *ctxnull, D128 nan);
 
 // Select the propagated NaN from one/two NaN operands, signaling on an sNaN.
-D128 ctxNanOperand1(Context *ctxnull, D128 x);
-D128 ctxNanOperand2(Context *ctxnull, D128 x, D128 y);
+D128 ctxNanOperand1_ctxnull(Context *ctxnull, D128 x);
+D128 ctxNanOperand2_ctxnull(Context *ctxnull, D128 x, D128 y);
 
 // Convenience: signal INVALID_OPERATION yielding a default quiet NaN.
 static inline D128 ctxSignalInvalidOperationQNan(Context *ctxnull, InvalidCause cause) {
-    return ctxSignalInvalidOperation(ctxnull, cause, D128_QNAN0);
+    return ctxSignalInvalidOperation_ctxnull(ctxnull, cause, D128_QNAN0);
 }
 
 // MARK: - Quiet-path counterparts (no context, no flags)

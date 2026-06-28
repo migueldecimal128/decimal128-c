@@ -5,7 +5,7 @@
 
 #include "Comparison754.h"
 #include "D128ArithCompare.h" // compareQuiet754
-#include "D128LogBScaleB.h"   // d128_quantumInt
+#include "D128LogBScaleB.h"   // d128_quantumInt_ctxnull
 
 // Mirrors decimal128-swift RosettaIntelNormalize.
 
@@ -60,8 +60,8 @@ D128 inorm_number(D128 op1, D128 op2, D128 expected, bool isMax) {
         && !d128_bitwiseEQ(op1, op2)) {
         bool negative = compareQuiet754(op1, zero) == CMP754_LT;
         bool wantLargerExponent = isMax ? !negative : negative;
-        int64_t e1 = d128_quantumInt(op1, NULL);
-        int64_t e2 = d128_quantumInt(op2, NULL);
+        int64_t e1 = d128_quantumInt_ctxnull(op1, NULL);
+        int64_t e2 = d128_quantumInt_ctxnull(op2, NULL);
         bool keepFirst = wantLargerExponent ? (e1 >= e2) : (e1 <= e2);
         return keepFirst ? op1 : op2;
     }

@@ -4,7 +4,7 @@
 #include <stddef.h> // NULL
 
 #include "DivPow10.h"        // div_128_pow10_q128res
-#include "Finalize.h"        // finalize_128_ctx
+#include "Finalize.h"        // finalize_128_ctxnull
 #include "PrimitiveTables.h" // pow10_128_dw0, fromLoHi, cmp_int_128x128
 #include "Residue.h"         // residueFromDecadeWithDigitLen_128
 #include "U128Arith.h"
@@ -17,9 +17,9 @@
 
 // MARK: - roundToIntegral core
 
-D128 roundToIntegral128(D128 x, Round rounding, Context *ctxnull, bool suppressInexact) {
+D128 roundToIntegral128_ctxnull(D128 x, Round rounding, Context *ctxnull, bool suppressInexact) {
     if (d128_isNAN(x)) {
-        return ctxNanOperand1(ctxnull, x);
+        return ctxNanOperand1_ctxnull(ctxnull, x);
     }
     // Infinities and already-integral finites (qExp >= 0) return unchanged.
     if (!d128_isFIN(x) || d128_qExp(x) >= 0) {
@@ -49,7 +49,7 @@ D128 roundToIntegral128(D128 x, Round rounding, Context *ctxnull, bool suppressI
         bool roundUp = needsRoundUp(rounding, xSign, isOdd, residue);
         D128 z = roundUp ? decimalFNZ_64x64(xSign, 0, 1, 0) : d128_zero(xSign, 0);
         if (!suppressInexact && ctxnull != NULL) {
-            return ctxSignalInexact(ctxnull, z);
+            return ctxSignalInexact_ctxnull(ctxnull, z);
         }
         return z;
     }
@@ -60,54 +60,54 @@ D128 roundToIntegral128(D128 x, Round rounding, Context *ctxnull, bool suppressI
     U128 coeff = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
     Residue residue = qr.residue;
     Context *ctxForFinalize = suppressInexact ? NULL : ctxnull;
-    return finalize_128_ctx(xSign, 0, coeff, residue, rounding, ctxForFinalize);
+    return finalize_128_ctxnull(xSign, 0, coeff, residue, rounding, ctxForFinalize);
 }
 
 D128 d128_roundedToIntegral(D128 x) {
-    return roundToIntegral128(x, ROUND_TIES_TO_EVEN, NULL, true);
+    return roundToIntegral128_ctxnull(x, ROUND_TIES_TO_EVEN, NULL, true);
 }
 D128 d128_roundedToIntegralRnd(D128 x, Round rounding) {
-    return roundToIntegral128(x, rounding, NULL, true);
+    return roundToIntegral128_ctxnull(x, rounding, NULL, true);
 }
 
 D128 d128_roundToIntegralTiesToEven_ctx(D128 x, Context *ctx) {
-    return roundToIntegral128(x, ROUND_TIES_TO_EVEN, ctx, true);
+    return roundToIntegral128_ctxnull(x, ROUND_TIES_TO_EVEN, ctx, true);
 }
 D128 d128_roundToIntegralTiesToAway_ctx(D128 x, Context *ctx) {
-    return roundToIntegral128(x, ROUND_TIES_TO_AWAY, ctx, true);
+    return roundToIntegral128_ctxnull(x, ROUND_TIES_TO_AWAY, ctx, true);
 }
 D128 d128_roundToIntegralTowardZero_ctx(D128 x, Context *ctx) {
-    return roundToIntegral128(x, ROUND_TOWARD_ZERO, ctx, true);
+    return roundToIntegral128_ctxnull(x, ROUND_TOWARD_ZERO, ctx, true);
 }
 D128 d128_roundToIntegralTowardPositive_ctx(D128 x, Context *ctx) {
-    return roundToIntegral128(x, ROUND_TOWARD_POSITIVE, ctx, true);
+    return roundToIntegral128_ctxnull(x, ROUND_TOWARD_POSITIVE, ctx, true);
 }
 D128 d128_roundToIntegralTowardNegative_ctx(D128 x, Context *ctx) {
-    return roundToIntegral128(x, ROUND_TOWARD_NEGATIVE, ctx, true);
+    return roundToIntegral128_ctxnull(x, ROUND_TOWARD_NEGATIVE, ctx, true);
 }
 
-D128 d128_roundToIntegralTiesToEvenSignalInexact(D128 x, Context *ctxnull) {
-    return roundToIntegral128(x, ROUND_TIES_TO_EVEN, ctxnull, false);
+D128 d128_roundToIntegralTiesToEvenSignalInexact_ctxnull(D128 x, Context *ctxnull) {
+    return roundToIntegral128_ctxnull(x, ROUND_TIES_TO_EVEN, ctxnull, false);
 }
-D128 d128_roundToIntegralTiesToAwaySignalInexact(D128 x, Context *ctxnull) {
-    return roundToIntegral128(x, ROUND_TIES_TO_AWAY, ctxnull, false);
+D128 d128_roundToIntegralTiesToAwaySignalInexact_ctxnull(D128 x, Context *ctxnull) {
+    return roundToIntegral128_ctxnull(x, ROUND_TIES_TO_AWAY, ctxnull, false);
 }
-D128 d128_roundToIntegralTowardZeroSignalInexact(D128 x, Context *ctxnull) {
-    return roundToIntegral128(x, ROUND_TOWARD_ZERO, ctxnull, false);
+D128 d128_roundToIntegralTowardZeroSignalInexact_ctxnull(D128 x, Context *ctxnull) {
+    return roundToIntegral128_ctxnull(x, ROUND_TOWARD_ZERO, ctxnull, false);
 }
-D128 d128_roundToIntegralTowardPositiveSignalInexact(D128 x, Context *ctxnull) {
-    return roundToIntegral128(x, ROUND_TOWARD_POSITIVE, ctxnull, false);
+D128 d128_roundToIntegralTowardPositiveSignalInexact_ctxnull(D128 x, Context *ctxnull) {
+    return roundToIntegral128_ctxnull(x, ROUND_TOWARD_POSITIVE, ctxnull, false);
 }
-D128 d128_roundToIntegralTowardNegativeSignalInexact(D128 x, Context *ctxnull) {
-    return roundToIntegral128(x, ROUND_TOWARD_NEGATIVE, ctxnull, false);
+D128 d128_roundToIntegralTowardNegativeSignalInexact_ctxnull(D128 x, Context *ctxnull) {
+    return roundToIntegral128_ctxnull(x, ROUND_TOWARD_NEGATIVE, ctxnull, false);
 }
 D128 d128_roundToIntegralSignalInexact(D128 x, Context *ctx) {
-    return roundToIntegral128(x, ctx->round, ctx, false);
+    return roundToIntegral128_ctxnull(x, ctx->round, ctx, false);
 }
 
 // MARK: - convertToInteger64 core
 
-int64_t d128ConvertToInt64(D128 x, Round rounding, bool suppressInexact, Context *ctxnull) {
+int64_t d128ConvertToInt64_ctxnull(D128 x, Round rounding, bool suppressInexact, Context *ctxnull) {
     if (d128_isFIN(x)) {
         int64_t signMask = (int64_t)d128_signMask(x); // 0 (pos) or -1 (neg)
         bool sign = d128_signFlag(x);
@@ -161,7 +161,7 @@ int64_t d128ConvertToInt64(D128 x, Round rounding, bool suppressInexact, Context
                     ret = (int64_t)((uint64_t)signMask << 1) | 1; // 0->1, -1->-1
                 }
                 if (!suppressInexact && ctxnull != NULL) {
-                    (void)ctxSignalInexact(ctxnull, x);
+                    (void)ctxSignalInexact_ctxnull(ctxnull, x);
                 }
                 return ret;
             }
@@ -179,7 +179,7 @@ int64_t d128ConvertToInt64(D128 x, Round rounding, bool suppressInexact, Context
                 if (r0 >= 0 || (r0 == INT64_MIN && sign)) {
                     int64_t ret = (r0 ^ signMask) - signMask;
                     if (!suppressInexact && residue != RESIDUE_EXACT && ctxnull != NULL) {
-                        (void)ctxSignalInexact(ctxnull, x);
+                        (void)ctxSignalInexact_ctxnull(ctxnull, x);
                     }
                     return ret;
                 }
@@ -189,37 +189,37 @@ int64_t d128ConvertToInt64(D128 x, Round rounding, bool suppressInexact, Context
     }
 
     // NaN, Infinity, or out-of-range finite.
-    (void)ctxSignalInvalidOperation(ctxnull, INVALID_CAUSE_CONVERT_NON_FINITE_TO_INTEGER, D128_QNAN0);
+    (void)ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_CONVERT_NON_FINITE_TO_INTEGER, D128_QNAN0);
     return INT64_MIN;
 }
 
-int64_t d128_toInt64TiesToEven(D128 x, Context *ctxnull) {
-    return d128ConvertToInt64(x, ROUND_TIES_TO_EVEN, true, ctxnull);
+int64_t d128_toInt64TiesToEven_ctxnull(D128 x, Context *ctxnull) {
+    return d128ConvertToInt64_ctxnull(x, ROUND_TIES_TO_EVEN, true, ctxnull);
 }
-int64_t d128_toInt64TiesToAway(D128 x, Context *ctxnull) {
-    return d128ConvertToInt64(x, ROUND_TIES_TO_AWAY, true, ctxnull);
+int64_t d128_toInt64TiesToAway_ctxnull(D128 x, Context *ctxnull) {
+    return d128ConvertToInt64_ctxnull(x, ROUND_TIES_TO_AWAY, true, ctxnull);
 }
-int64_t d128_toInt64TowardZero(D128 x, Context *ctxnull) {
-    return d128ConvertToInt64(x, ROUND_TOWARD_ZERO, true, ctxnull);
+int64_t d128_toInt64TowardZero_ctxnull(D128 x, Context *ctxnull) {
+    return d128ConvertToInt64_ctxnull(x, ROUND_TOWARD_ZERO, true, ctxnull);
 }
-int64_t d128_toInt64TowardPositive(D128 x, Context *ctxnull) {
-    return d128ConvertToInt64(x, ROUND_TOWARD_POSITIVE, true, ctxnull);
+int64_t d128_toInt64TowardPositive_ctxnull(D128 x, Context *ctxnull) {
+    return d128ConvertToInt64_ctxnull(x, ROUND_TOWARD_POSITIVE, true, ctxnull);
 }
-int64_t d128_toInt64TowardNegative(D128 x, Context *ctxnull) {
-    return d128ConvertToInt64(x, ROUND_TOWARD_NEGATIVE, true, ctxnull);
+int64_t d128_toInt64TowardNegative_ctxnull(D128 x, Context *ctxnull) {
+    return d128ConvertToInt64_ctxnull(x, ROUND_TOWARD_NEGATIVE, true, ctxnull);
 }
-int64_t d128_toInt64TiesToEvenSignalInexact(D128 x, Context *ctxnull) {
-    return d128ConvertToInt64(x, ROUND_TIES_TO_EVEN, false, ctxnull);
+int64_t d128_toInt64TiesToEvenSignalInexact_ctxnull(D128 x, Context *ctxnull) {
+    return d128ConvertToInt64_ctxnull(x, ROUND_TIES_TO_EVEN, false, ctxnull);
 }
-int64_t d128_toInt64TiesToAwaySignalInexact(D128 x, Context *ctxnull) {
-    return d128ConvertToInt64(x, ROUND_TIES_TO_AWAY, false, ctxnull);
+int64_t d128_toInt64TiesToAwaySignalInexact_ctxnull(D128 x, Context *ctxnull) {
+    return d128ConvertToInt64_ctxnull(x, ROUND_TIES_TO_AWAY, false, ctxnull);
 }
-int64_t d128_toInt64TowardZeroSignalInexact(D128 x, Context *ctxnull) {
-    return d128ConvertToInt64(x, ROUND_TOWARD_ZERO, false, ctxnull);
+int64_t d128_toInt64TowardZeroSignalInexact_ctxnull(D128 x, Context *ctxnull) {
+    return d128ConvertToInt64_ctxnull(x, ROUND_TOWARD_ZERO, false, ctxnull);
 }
-int64_t d128_toInt64TowardPositiveSignalInexact(D128 x, Context *ctxnull) {
-    return d128ConvertToInt64(x, ROUND_TOWARD_POSITIVE, false, ctxnull);
+int64_t d128_toInt64TowardPositiveSignalInexact_ctxnull(D128 x, Context *ctxnull) {
+    return d128ConvertToInt64_ctxnull(x, ROUND_TOWARD_POSITIVE, false, ctxnull);
 }
-int64_t d128_toInt64TowardNegativeSignalInexact(D128 x, Context *ctxnull) {
-    return d128ConvertToInt64(x, ROUND_TOWARD_NEGATIVE, false, ctxnull);
+int64_t d128_toInt64TowardNegativeSignalInexact_ctxnull(D128 x, Context *ctxnull) {
+    return d128ConvertToInt64_ctxnull(x, ROUND_TOWARD_NEGATIVE, false, ctxnull);
 }

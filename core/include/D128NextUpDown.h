@@ -8,7 +8,7 @@
 // IEEE 754-2019 Section 5.3.1 nextUp / nextDown: the immediately larger /
 // smaller representable value. (max/minFiniteMagnitude live in Finalize.)
 
-D128 d128_nextUp(D128 x, Context *ctxnull);
-D128 d128_nextDown(D128 x, Context *ctxnull);
+D128 d128_nextUp_ctxnull(D128 x, Context *ctxnull);
+D128 d128_nextDown_ctxnull(D128 x, Context *ctxnull);
 
 #endif

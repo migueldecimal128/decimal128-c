@@ -11,7 +11,7 @@
 #include "D38Fma.h"              // d38_fma
 #include "D38Sqrt.h"             // d38_sqrt
 #include "DivPow10.h"            // div_128_pow10_checked_q128res
-#include "Finalize.h"            // finalize_256_ctx
+#include "Finalize.h"            // finalize_256_ctxnull
 #include "PrimitiveTables.h"     // cmp_int_128x128_pow10
 #include "Verify.h"
 
@@ -96,7 +96,7 @@ static D128 logImplFNZ(D128 x, bool isLog10, Round rounding, Context *ctxnull) {
     D38 r = logMagnitudeD38(xd, isLog10);
 
     U128 rCoeff = {.dw0 = r.coeffLo64, .dw1 = r.coeffHi64};
-    D128 result = finalize_128_ctx(d38_signFlag(r), d38_qExp(r), rCoeff, RESIDUE_EXACT, rounding,
+    D128 result = finalize_128_ctxnull(d38_signFlag(r), d38_qExp(r), rCoeff, RESIDUE_EXACT, rounding,
                                    ctxnull);
 
     // A non-zero ln/log10 of a finite value is irrational -> always INEXACT.
@@ -105,7 +105,7 @@ static D128 logImplFNZ(D128 x, bool isLog10, Round rounding, Context *ctxnull) {
         return result;
     }
     if (ctxnull != NULL) {
-        return ctxSignalInexact(ctxnull, result);
+        return ctxSignalInexact_ctxnull(ctxnull, result);
     }
     return result;
 }
@@ -113,7 +113,7 @@ static D128 logImplFNZ(D128 x, bool isLog10, Round rounding, Context *ctxnull) {
 static D128 logDispatch(D128 x, bool isLog10, Round rounding, Context *ctxnull) {
     if (d128_isFIN(x)) {
         if (d128_isZER(x)) {
-            return ctxSignalDivByZero(ctxnull, true); // log(+-0) = -inf
+            return ctxSignalDivByZero_ctxnull(ctxnull, true); // log(+-0) = -inf
         }
         if (d128_signFlag(x)) {
             return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_LOG_OF_NEG_NUMBER);
@@ -124,7 +124,7 @@ static D128 logDispatch(D128 x, bool isLog10, Round rounding, Context *ctxnull) 
         return logImplFNZ(x, isLog10, rounding, ctxnull);
     }
     if (d128_isNAN(x)) {
-        return ctxNanOperand1(ctxnull, x);
+        return ctxNanOperand1_ctxnull(ctxnull, x);
     }
     verify("", d128_isINF(x));
     if (d128_signFlag(x)) {

@@ -52,7 +52,7 @@ D128 d128_rootn_rnd_ctxnull(D128 x, int n, Round rounding, Context *ctxnull) {
             // carries only for odd n.
             bool resultSign = nIsOdd && xSign;
             if (n < 0) {
-                return ctxSignalDivByZero(ctxnull, resultSign);
+                return ctxSignalDivByZero_ctxnull(ctxnull, resultSign);
             }
             return d128_zero(resultSign, 0);
         }
@@ -62,7 +62,7 @@ D128 d128_rootn_rnd_ctxnull(D128 x, int n, Round rounding, Context *ctxnull) {
         return rootnFNZ(x, n, rounding, ctxnull);
     }
     if (d128_isNAN(x)) {
-        return ctxNanOperand1(ctxnull, x);
+        return ctxNanOperand1_ctxnull(ctxnull, x);
     }
     verify("", d128_isINF(x));
     if (xSign && nIsOdd) {

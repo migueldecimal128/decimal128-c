@@ -17,13 +17,13 @@
 // appropriate IEEE 754 flags on a (possibly NULL) context, and pack a
 // canonical D128.
 
-D128 finalize_128_ctx(bool sign, int qExpIn, U128 coeffIn, Residue residueIn,
+D128 finalize_128_ctxnull(bool sign, int qExpIn, U128 coeffIn, Residue residueIn,
                       Round rounding, Context *ctxnull);
 
 D128 finalize_128_quiet(bool sign, int qExpIn, U128 coeffIn, Residue residueIn);
 
 // Specialized finalizer for the unaligned add/subtract far paths. Same result
-// as finalize_128_ctx, but with a narrowed contract the callers can prove:
+// as finalize_128_ctxnull, but with a narrowed contract the callers can prove:
 //   - qExp >= -6176          (the aligned exponent never enters the underflow
 //                             region: qAlign = mQ - shift, shift <= qDelta, so
 //                             qAlign >= the smaller operand's exponent >= -6176)
@@ -31,7 +31,7 @@ D128 finalize_128_quiet(bool sign, int qExpIn, U128 coeffIn, Residue residueIn);
 //                             digit -> at most one decade of precision trim)
 // This lets it skip the underflow divert and the general digit-length scan,
 // replacing them with a single 10^34 compare and (at most) a divide-by-10.
-D128 finalizeAddSubFnz_128_ctx(bool sign, int qExp, U128 coeff, Residue residue,
+D128 finalizeAddSubFnz_128_ctxnull(bool sign, int qExp, U128 coeff, Residue residue,
                                Round rounding, Context *ctxnull);
 
 // Further-specialized entry for the Fully/Borderline Swamped add and subtract
@@ -47,12 +47,12 @@ D128 finalizeAddSubFnz_128_ctx(bool sign, int qExp, U128 coeff, Residue residue,
 // case is a round-up that rolls 10^34-1 over the decade at the max exponent.
 // (Add passes LT_HALF; subtract passes the borrow-inverted residue. The subtract
 // caller pre-screens out coeff == 10^33, whose borrow would need the guard digit.)
-D128 finalizeSwampedFnz_128_ctx(bool sign, int qExp, U128 coeff, Residue residue,
+D128 finalizeSwampedFnz_128_ctxnull(bool sign, int qExp, U128 coeff, Residue residue,
                                 Round rounding, Context *ctxnull);
 
 // Overflow / fully-swamped-underflow saturation (shared with the arithmetic
 // cores). Signal on ctxnull when non-NULL.
-D128 finalizeOverflow_ctx(bool sign, Round rounding, Context *ctxnull);
+D128 finalizeOverflow_ctxnull(bool sign, Round rounding, Context *ctxnull);
 D128 finalizeUnderflowFullySwamped(bool sign, Round rounding, Context *ctxnull);
 
 // Whether (qExp, coeff) is already a canonical decimal128 (coeff < 10^34 and
@@ -66,7 +66,7 @@ D128 minFiniteMagnitude(bool sign);
 
 // Finalize a 256-bit wide product (multiply/fma). Dispatches to the 128-bit
 // finalizer when the high half is zero, else the full-width path.
-D128 finalize_256_ctx(bool sign, int qExpIn, U256 u256In, Residue residueIn,
+D128 finalize_256_ctxnull(bool sign, int qExpIn, U256 u256In, Residue residueIn,
                       Round rounding, Context *ctxnull);
 
 #endif

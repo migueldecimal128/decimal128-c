@@ -59,13 +59,13 @@ int main(void) {
     {
         Flags fl = flags_make();
         Context ctx = context_ieee754(&fl);
-        D128 even = finalize_128_ctx(false, 0, u128(2, 0), RESIDUE_HALF, ctx.round, &ctx);
+        D128 even = finalize_128_ctxnull(false, 0, u128(2, 0), RESIDUE_HALF, ctx.round, &ctx);
         CHECK(d128_u128(even).dw0 == 2, "ties-even: even digit stays 2");
         CHECK(context_isSet(&ctx, EXC754_INEXACT), "ties-even: inexact raised");
 
         Flags fl2 = flags_make();
         Context ctx2 = context_ieee754(&fl2);
-        D128 odd = finalize_128_ctx(false, 0, u128(3, 0), RESIDUE_HALF, ctx2.round, &ctx2);
+        D128 odd = finalize_128_ctxnull(false, 0, u128(3, 0), RESIDUE_HALF, ctx2.round, &ctx2);
         CHECK(d128_u128(odd).dw0 == 4, "ties-even: odd digit rounds 3->4 (%lld)",
               (long long)d128_u128(odd).dw0);
         CHECK(context_isSet(&ctx2, EXC754_INEXACT), "ties-even odd: inexact raised");
@@ -85,7 +85,7 @@ int main(void) {
     {
         Flags fl = flags_make();
         Context ctx = context_ieee754(&fl);
-        D128 d = finalize_128_ctx(false, 6200, u128(5, 0), RESIDUE_EXACT, ctx.round, &ctx);
+        D128 d = finalize_128_ctxnull(false, 6200, u128(5, 0), RESIDUE_EXACT, ctx.round, &ctx);
         CHECK(d128_isINF(d) && !d128_isNegative(d), "overflow: +inf");
         CHECK(context_isOverflow(&ctx) && context_isSet(&ctx, EXC754_INEXACT),
               "overflow: overflow+inexact raised");
@@ -96,7 +96,7 @@ int main(void) {
     {
         Flags fl = flags_make();
         Context ctx = context_ieee754(&fl);
-        D128 d = finalize_128_ctx(false, -7000, u128(5, 0), RESIDUE_EXACT, ctx.round, &ctx);
+        D128 d = finalize_128_ctxnull(false, -7000, u128(5, 0), RESIDUE_EXACT, ctx.round, &ctx);
         CHECK(d128_isZER(d), "underflow: collapses to zero");
         CHECK(d128_qExp(d) == -6176, "underflow: qExp -6176 (%d)", d128_qExp(d));
         CHECK(context_isUnderflow(&ctx) && context_isSet(&ctx, EXC754_INEXACT),

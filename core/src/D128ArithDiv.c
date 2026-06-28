@@ -7,9 +7,9 @@
 #include "D128ArithCompare.h"     // cmpMagFnzFnz
 #include "D128ArithFma.h"         // d128_fma_tte
 #include "D128NonComputational.h" // d128_negate
-#include "D128ToIntegral.h"       // d128_roundToIntegralTowardZeroSignalInexact
+#include "D128ToIntegral.h"       // d128_roundToIntegralTowardZeroSignalInexact_ctxnull
 #include "CalcBitLenDigitLen.h"   // digitLen_int_128
-#include "Finalize.h"             // finalize_128_ctx
+#include "Finalize.h"             // finalize_128_ctxnull
 #include "MulPow10.h"             // mulPow10_256_128, mulPow10_128_128
 #include "PrimitiveTables.h"      // pow10_128_dw0/dw1 (PT power-of-ten detect)
 #include "Residue.h"              // residueFromRemainderDivisor_64
@@ -36,7 +36,7 @@ static D128 divPow10Divisor_rnd_ctx(D128 x, bool resultSign, int qPreferred, int
         coefficient = fromLoHi_128_64x64(ss.strippedDw0, ss.strippedDw1);
         qZ += ss.stripCount;
     }
-    return finalize_128_ctx(resultSign, qZ, coefficient, RESIDUE_EXACT, rounding, ctxnull);
+    return finalize_128_ctxnull(resultSign, qZ, coefficient, RESIDUE_EXACT, rounding, ctxnull);
 }
 
 // Quotient-first divide finish for a single-word divisor (CD/WD bands; ET is
@@ -58,7 +58,7 @@ static D128 divQuotientFirstFinish_rnd_ctx(Quot128Rem64 qr, int64_t cy, bool res
                                            int qPreferred, Round rounding, Context *ctxnull) {
     // Exact: qI is already at the preferred exponent -- no strip, no fraction.
     if (qr.remDw0 == 0) {
-        return finalize_128_ctx(resultSign, qPreferred,
+        return finalize_128_ctxnull(resultSign, qPreferred,
                                 fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1),
                                 RESIDUE_EXACT, rounding, ctxnull);
     }
@@ -70,7 +70,7 @@ static D128 divQuotientFirstFinish_rnd_ctx(Quot128Rem64 qr, int64_t cy, bool res
         // so R0 < cy <= 9 -- within the 64-bit residue classifier's range). The
         // integer remainder is the whole residue.
         Residue residue = residueFromRemainderDivisor_64(qr.remDw0, cy);
-        return finalize_128_ctx(resultSign, qPreferred,
+        return finalize_128_ctxnull(resultSign, qPreferred,
                                 fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1),
                                 residue, rounding, ctxnull);
     }
@@ -90,7 +90,7 @@ static D128 divQuotientFirstFinish_rnd_ctx(Quot128Rem64 qr, int64_t cy, bool res
         coefficient = fromLoHi_128_64x64(ss.strippedDw0, ss.strippedDw1);
         qZ += ss.stripCount;
     }
-    return finalize_128_ctx(resultSign, qZ, coefficient, frac.residue, rounding, ctxnull);
+    return finalize_128_ctxnull(resultSign, qZ, coefficient, frac.residue, rounding, ctxnull);
 }
 
 static D128 divFnzFnz_rnd_ctx(D128 x, D128 y, bool resultSign, Round rounding, Context *ctxnull) {
@@ -144,7 +144,7 @@ static D128 divFnzFnz_rnd_ctx(D128 x, D128 y, bool resultSign, Round rounding, C
         qZ += ss.stripCount;
     }
 
-    return finalize_128_ctx(resultSign, qZ, coefficient, residue, rounding, ctxnull);
+    return finalize_128_ctxnull(resultSign, qZ, coefficient, residue, rounding, ctxnull);
 }
 
 D128 d128_divide_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
@@ -159,10 +159,10 @@ D128 d128_divide_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
         if (d128_isZER(x)) {
             return d128_zero(resultSign, d128_qExp(x) - d128_qExp(y));
         }
-        return ctxSignalDivByZero(ctxnull, resultSign);
+        return ctxSignalDivByZero_ctxnull(ctxnull, resultSign);
     }
     if (d128_isNAN(x) || d128_isNAN(y)) {
-        return ctxNanOperand2(ctxnull, x, y);
+        return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
     verify("", d128_isINF(x) || d128_isINF(y));
     if (d128_isINF(x) && d128_isINF(y)) {
@@ -193,7 +193,7 @@ static D128 divIntFnzFnz_rnd_ctx(D128 x, D128 y, Context *ctxnull) {
     verify("", d128_isFIN(q1));
 
     // Round to integral toward zero: drops the fractional part, qExp >= 0.
-    D128 q2 = d128_roundToIntegralTowardZeroSignalInexact(q1, NULL);
+    D128 q2 = d128_roundToIntegralTowardZeroSignalInexact_ctxnull(q1, NULL);
     verify("", d128_isFIN(q2));
     verify("", d128_qExp(q2) >= 0);
 
@@ -224,10 +224,10 @@ D128 d128_divideInteger_ctxnull(D128 x, D128 y, Context *ctxnull) {
         if (d128_isZER(x)) {
             return d128_zero(resultSign, 0);
         }
-        return ctxSignalDivByZero(ctxnull, resultSign);
+        return ctxSignalDivByZero_ctxnull(ctxnull, resultSign);
     }
     if (d128_isNAN(x) || d128_isNAN(y)) {
-        return ctxNanOperand2(ctxnull, x, y);
+        return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
     bool resultSign = d128_signFlag(x) != d128_signFlag(y);
     verify("", d128_isINF(x) || d128_isINF(y));
@@ -274,7 +274,7 @@ static RemTrunc remTruncFnzFnz(D128 x, D128 y, Context *ctxnull) {
 
     D128 n;
     if (d128_qExp(n1) < 0) {
-        n = d128_roundToIntegralTowardZeroSignalInexact(n1, &truncCtx);
+        n = d128_roundToIntegralTowardZeroSignalInexact_ctxnull(n1, &truncCtx);
     } else {
         n = n1;
     }
@@ -313,7 +313,7 @@ D128 d128_remainderTrunc_ctxnull(D128 x, D128 y, Context *ctxnull) {
         return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_DIV_BY_ZERO_IN_REMAINDER_OP);
     }
     if (d128_isNAN(x) || d128_isNAN(y)) {
-        return ctxNanOperand2(ctxnull, x, y);
+        return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
     if (d128_isINF(x)) {
         return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_INF_NUMERATOR_IN_REMAINDER_OP);
@@ -363,7 +363,7 @@ D128 d128_remainderNear_ctxnull(D128 x, D128 y, Context *ctxnull) {
         return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_DIV_BY_ZERO_IN_REMAINDER_OP);
     }
     if (d128_isNAN(x) || d128_isNAN(y)) {
-        return ctxNanOperand2(ctxnull, x, y);
+        return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
     if (d128_isINF(x)) {
         return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_INF_NUMERATOR_IN_REMAINDER_OP);

@@ -18,13 +18,13 @@
 // for the rare exact-looking 38-digit landing.
 static D128 forceInexact(D128 d, Context *ctxnull) {
     if (ctxnull != NULL) {
-        return ctxSignalInexact(ctxnull, d);
+        return ctxSignalInexact_ctxnull(ctxnull, d);
     }
     return d;
 }
 
 static D128 transcendentalOverflow(Round rounding, Context *ctxnull) {
-    return finalizeOverflow_ctx(false, rounding, ctxnull);
+    return finalizeOverflow_ctxnull(false, rounding, ctxnull);
 }
 static D128 transcendentalUnderflow(Round rounding, Context *ctxnull) {
     return finalizeUnderflowFullySwamped(false, rounding, ctxnull);
@@ -60,7 +60,7 @@ static D128 expImplFNZ(D128 x, Round rounding, Context *ctxnull) {
 
     // exp(x) = exp(r) * 10^n -- shift the exponent by n.
     U128 eCoeff = {.dw0 = e.coeffLo64, .dw1 = e.coeffHi64};
-    D128 result = finalize_128_ctx(false, d38_qExp(e) + n, eCoeff, RESIDUE_EXACT, rounding, ctxnull);
+    D128 result = finalize_128_ctxnull(false, d38_qExp(e) + n, eCoeff, RESIDUE_EXACT, rounding, ctxnull);
     return forceInexact(result, ctxnull);
 }
 
@@ -74,7 +74,7 @@ D128 exp10FromD38(D38 xd, Round rounding, Context *ctxnull) {
         if (l > 6144) { return transcendentalOverflow(rounding, ctxnull); }
         if (l < -6176) { return transcendentalUnderflow(rounding, ctxnull); }
         U128 one = {.dw0 = 1, .dw1 = 0};
-        return finalize_128_ctx(false, (int)l, one, RESIDUE_EXACT, rounding, ctxnull);
+        return finalize_128_ctxnull(false, (int)l, one, RESIDUE_EXACT, rounding, ctxnull);
     }
 
     // Range reduction: n = round(x), r = x - n in [-0.5, 0.5] (exact, no ln10).
@@ -97,7 +97,7 @@ D128 exp10FromD38(D38 xd, Round rounding, Context *ctxnull) {
     z = d38_square(z);
 
     U128 zCoeff = {.dw0 = z.coeffLo64, .dw1 = z.coeffHi64};
-    D128 result = finalize_128_ctx(false, d38_qExp(z) + n, zCoeff, RESIDUE_EXACT, rounding, ctxnull);
+    D128 result = finalize_128_ctxnull(false, d38_qExp(z) + n, zCoeff, RESIDUE_EXACT, rounding, ctxnull);
     return forceInexact(result, ctxnull);
 }
 
@@ -114,7 +114,7 @@ static D128 expDispatch(D128 x, bool isExp10, Round rounding, Context *ctxnull) 
         return isExp10 ? exp10ImplFNZ(x, rounding, ctxnull) : expImplFNZ(x, rounding, ctxnull);
     }
     if (d128_isNAN(x)) {
-        return ctxNanOperand1(ctxnull, x);
+        return ctxNanOperand1_ctxnull(ctxnull, x);
     }
     verify("", d128_isINF(x));
     if (d128_signFlag(x)) {

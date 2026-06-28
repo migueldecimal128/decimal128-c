@@ -22,7 +22,7 @@ static D128 compoundFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
     if (d128_isZER(t)) {
         // x = -1 exactly.
         if (n < 0) {
-            return ctxSignalDivByZero(ctxnull, false); // +inf
+            return ctxSignalDivByZero_ctxnull(ctxnull, false); // +inf
         }
         // n > 0 -> +0 with the preferred exponent floor(n*min(0, Q(x))).
         int nCapped = n < 10000 ? n : 10000;
@@ -53,7 +53,7 @@ D128 d128_compound_rnd_ctxnull(D128 x, int n, Round rounding, Context *ctxnull) 
         if (n == 0 && d128_isQNAN(x)) {
             return d128_fromInt(1);
         }
-        return ctxNanOperand1(ctxnull, x);
+        return ctxNanOperand1_ctxnull(ctxnull, x);
     }
     verify("", d128_isINF(x));
     if (d128_signFlag(x)) {

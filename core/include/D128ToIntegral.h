@@ -16,7 +16,7 @@
 
 // Round x to an integral value in the given direction. ctxnull non-NULL routes
 // flags; suppressInexact true matches the non-Exact IEEE variants (no inexact).
-D128 roundToIntegral128(D128 x, Round rounding, Context *ctxnull, bool suppressInexact);
+D128 roundToIntegral128_ctxnull(D128 x, Round rounding, Context *ctxnull, bool suppressInexact);
 
 D128 d128_roundedToIntegral(D128 x);
 D128 d128_roundedToIntegralRnd(D128 x, Round rounding);
@@ -29,26 +29,26 @@ D128 d128_roundToIntegralTowardPositive_ctx(D128 x, Context *ctx);
 D128 d128_roundToIntegralTowardNegative_ctx(D128 x, Context *ctx);
 
 // SignalInexact (Exact) variants.
-D128 d128_roundToIntegralTiesToEvenSignalInexact(D128 x, Context *ctxnull);
-D128 d128_roundToIntegralTiesToAwaySignalInexact(D128 x, Context *ctxnull);
-D128 d128_roundToIntegralTowardZeroSignalInexact(D128 x, Context *ctxnull);
-D128 d128_roundToIntegralTowardPositiveSignalInexact(D128 x, Context *ctxnull);
-D128 d128_roundToIntegralTowardNegativeSignalInexact(D128 x, Context *ctxnull);
+D128 d128_roundToIntegralTiesToEvenSignalInexact_ctxnull(D128 x, Context *ctxnull);
+D128 d128_roundToIntegralTiesToAwaySignalInexact_ctxnull(D128 x, Context *ctxnull);
+D128 d128_roundToIntegralTowardZeroSignalInexact_ctxnull(D128 x, Context *ctxnull);
+D128 d128_roundToIntegralTowardPositiveSignalInexact_ctxnull(D128 x, Context *ctxnull);
+D128 d128_roundToIntegralTowardNegativeSignalInexact_ctxnull(D128 x, Context *ctxnull);
 D128 d128_roundToIntegralSignalInexact(D128 x, Context *ctx);
 
 // MARK: - convertToInteger64 core + wrappers
 
-int64_t d128ConvertToInt64(D128 x, Round rounding, bool suppressInexact, Context *ctxnull);
+int64_t d128ConvertToInt64_ctxnull(D128 x, Round rounding, bool suppressInexact, Context *ctxnull);
 
-int64_t d128_toInt64TiesToEven(D128 x, Context *ctxnull);
-int64_t d128_toInt64TiesToAway(D128 x, Context *ctxnull);
-int64_t d128_toInt64TowardZero(D128 x, Context *ctxnull);
-int64_t d128_toInt64TowardPositive(D128 x, Context *ctxnull);
-int64_t d128_toInt64TowardNegative(D128 x, Context *ctxnull);
-int64_t d128_toInt64TiesToEvenSignalInexact(D128 x, Context *ctxnull);
-int64_t d128_toInt64TiesToAwaySignalInexact(D128 x, Context *ctxnull);
-int64_t d128_toInt64TowardZeroSignalInexact(D128 x, Context *ctxnull);
-int64_t d128_toInt64TowardPositiveSignalInexact(D128 x, Context *ctxnull);
-int64_t d128_toInt64TowardNegativeSignalInexact(D128 x, Context *ctxnull);
+int64_t d128_toInt64TiesToEven_ctxnull(D128 x, Context *ctxnull);
+int64_t d128_toInt64TiesToAway_ctxnull(D128 x, Context *ctxnull);
+int64_t d128_toInt64TowardZero_ctxnull(D128 x, Context *ctxnull);
+int64_t d128_toInt64TowardPositive_ctxnull(D128 x, Context *ctxnull);
+int64_t d128_toInt64TowardNegative_ctxnull(D128 x, Context *ctxnull);
+int64_t d128_toInt64TiesToEvenSignalInexact_ctxnull(D128 x, Context *ctxnull);
+int64_t d128_toInt64TiesToAwaySignalInexact_ctxnull(D128 x, Context *ctxnull);
+int64_t d128_toInt64TowardZeroSignalInexact_ctxnull(D128 x, Context *ctxnull);
+int64_t d128_toInt64TowardPositiveSignalInexact_ctxnull(D128 x, Context *ctxnull);
+int64_t d128_toInt64TowardNegativeSignalInexact_ctxnull(D128 x, Context *ctxnull);
 
 #endif

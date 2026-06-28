@@ -306,10 +306,10 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
 
     // logB / scaleB / quantize / quantexp / sameQuantum / ieeeClass. Phase D tail.
     case OP_d128_logB:
-        return decUnary(tc, d128_logB(op0(tc, ctx), ctx));
+        return decUnary(tc, d128_logB_ctxnull(op0(tc, ctx), ctx));
     case OP_d128_scaleB: {
         D128 x = op0(tc, ctx);
-        return decUnary(tc, d128_scaleB(x, opInt(tc, 1), ctx));
+        return decUnary(tc, d128_scaleB_ctxnull(x, opInt(tc, 1), ctx));
     }
     case OP_d128_pown_ctx: {
         D128 x = op0(tc, ctx);
@@ -331,10 +331,10 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
     case OP_d128_quantize: {
         D128 x = op(tc, ctx, 0);
         D128 y = op(tc, ctx, 1);
-        return decBinary(tc, d128_quantize(x, y, ctx), x, y);
+        return decBinary(tc, d128_quantize_ctxnull(x, y, ctx), x, y);
     }
     case OP_d128_quantexp:
-        return intResult(tc, d128_quantumInt(op0(tc, ctx), ctx));
+        return intResult(tc, d128_quantumInt_ctxnull(op0(tc, ctx), ctx));
     case OP_d128_ieeeClass:
         return intResult(tc, d128_ieeeClass(op0(tc, ctx)));
     case OP_d128_sameQuantum: {
@@ -349,9 +349,9 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
     case OP_d128_stripTrailingZeros:
         return decUnary(tc, d128_stripTrailingZeros(op0(tc, ctx), 99));
     case OP_d128_nextUp:
-        return decUnary(tc, d128_nextUp(op0(tc, ctx), ctx));
+        return decUnary(tc, d128_nextUp_ctxnull(op0(tc, ctx), ctx));
     case OP_d128_nextDown:
-        return decUnary(tc, d128_nextDown(op0(tc, ctx), ctx));
+        return decUnary(tc, d128_nextDown_ctxnull(op0(tc, ctx), ctx));
 
     // toString family -> String. Phase E.
     case OP_d128_toString: {
@@ -462,25 +462,25 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
     // decimal -> signed int64 conversions (ctx). Phase D tail; validated by the
     // intel corpus. The x-prefixed forms signal inexact.
     case OP_d128_to_int64_rnint:
-        return intResult(tc, d128_toInt64TiesToEven(op0(tc, ctx), ctx));
+        return intResult(tc, d128_toInt64TiesToEven_ctxnull(op0(tc, ctx), ctx));
     case OP_d128_to_int64_rninta:
-        return intResult(tc, d128_toInt64TiesToAway(op0(tc, ctx), ctx));
+        return intResult(tc, d128_toInt64TiesToAway_ctxnull(op0(tc, ctx), ctx));
     case OP_d128_to_int64_ceil:
-        return intResult(tc, d128_toInt64TowardPositive(op0(tc, ctx), ctx));
+        return intResult(tc, d128_toInt64TowardPositive_ctxnull(op0(tc, ctx), ctx));
     case OP_d128_to_int64_floor:
-        return intResult(tc, d128_toInt64TowardNegative(op0(tc, ctx), ctx));
+        return intResult(tc, d128_toInt64TowardNegative_ctxnull(op0(tc, ctx), ctx));
     case OP_d128_to_int64_int:
-        return intResult(tc, d128_toInt64TowardZero(op0(tc, ctx), ctx));
+        return intResult(tc, d128_toInt64TowardZero_ctxnull(op0(tc, ctx), ctx));
     case OP_d128_to_int64_xrnint:
-        return intResult(tc, d128_toInt64TiesToEvenSignalInexact(op0(tc, ctx), ctx));
+        return intResult(tc, d128_toInt64TiesToEvenSignalInexact_ctxnull(op0(tc, ctx), ctx));
     case OP_d128_to_int64_xrninta:
-        return intResult(tc, d128_toInt64TiesToAwaySignalInexact(op0(tc, ctx), ctx));
+        return intResult(tc, d128_toInt64TiesToAwaySignalInexact_ctxnull(op0(tc, ctx), ctx));
     case OP_d128_to_int64_xceil:
-        return intResult(tc, d128_toInt64TowardPositiveSignalInexact(op0(tc, ctx), ctx));
+        return intResult(tc, d128_toInt64TowardPositiveSignalInexact_ctxnull(op0(tc, ctx), ctx));
     case OP_d128_to_int64_xfloor:
-        return intResult(tc, d128_toInt64TowardNegativeSignalInexact(op0(tc, ctx), ctx));
+        return intResult(tc, d128_toInt64TowardNegativeSignalInexact_ctxnull(op0(tc, ctx), ctx));
     case OP_d128_to_int64_xint:
-        return intResult(tc, d128_toInt64TowardZeroSignalInexact(op0(tc, ctx), ctx));
+        return intResult(tc, d128_toInt64TowardZeroSignalInexact_ctxnull(op0(tc, ctx), ctx));
 
     default: {
         DispatchResult dr;

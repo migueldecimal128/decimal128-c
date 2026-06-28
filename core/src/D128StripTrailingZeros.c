@@ -10,7 +10,7 @@ static int imin(int a, int b) { return a < b ? a : b; }
 D128 stripTrailingZerosImpl(D128 x, int maxToStrip, Context *ctxnull) {
     (void)ctxnull;
     if (d128_isNAN(x)) {
-        return ctxNanOperand1(NULL, x); // propagate, sNaN quieted, no flag
+        return ctxNanOperand1_ctxnull(NULL, x); // propagate, sNaN quieted, no flag
     }
     if (d128_isINF(x)) {
         return x;

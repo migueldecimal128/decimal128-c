@@ -6,7 +6,7 @@
 
 #include "D128Constants.h" // ascii_*
 #include "D38.h"           // D38, d38_fromSignQExp (d38_parse)
-#include "Finalize.h"      // finalize_128_ctx
+#include "Finalize.h"      // finalize_128_ctxnull
 #include "ParseStatus.h"   // PARSE_STATUS_*
 #include "Residue.h"       // residueFromDecimalDigit, residueMerge
 #include "Tier0.h"         // ushr_64_64
@@ -281,7 +281,7 @@ static D128ParseResult parseNanText(bool sign, uint8_t chFirst, Txt *txt) {
 
 // MARK: - Top-level dispatch
 
-static D128ParseResult parseDec34(Txt *txt, Context *ctxnull) {
+static D128ParseResult parseDec34_ctxnull(Txt *txt, Context *ctxnull) {
     uint8_t chFirst = txt_nextChar(txt);
     uint8_t ch = chFirst;
     bool sign = ch == ascii_minus;
@@ -292,7 +292,7 @@ static D128ParseResult parseDec34(Txt *txt, Context *ctxnull) {
         FiniteParseResult r = parseFiniteValueText(sign, ch, txt, 34);
         if (r.status == PARSE_STATUS_SUCCESS) {
             Round rounding = (ctxnull != NULL) ? ctxnull->round : ROUND_TIES_TO_EVEN;
-            D128 value = finalize_128_ctx(r.sign, r.qExp, r.coeff, r.residue, rounding, ctxnull);
+            D128 value = finalize_128_ctxnull(r.sign, r.qExp, r.coeff, r.residue, rounding, ctxnull);
             return parseSuccess(value);
         }
         return parseFailure(r.status);
@@ -314,7 +314,7 @@ static D128ParseResult parseDec34(Txt *txt, Context *ctxnull) {
 
 bool d128_parse_ctxnull(const char *s, Context *ctxnull, D128 *out) {
     Txt txt = {.p = s};
-    D128ParseResult r = parseDec34(&txt, ctxnull);
+    D128ParseResult r = parseDec34_ctxnull(&txt, ctxnull);
     if (r.status == PARSE_STATUS_SUCCESS) {
         *out = r.value;
         return true;

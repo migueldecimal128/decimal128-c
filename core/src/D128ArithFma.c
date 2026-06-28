@@ -6,7 +6,7 @@
 #include "CalcBitLenDigitLen.h" // digitLen_int_256
 #include "D128ArithAddSub.h"    // d128_add_rnd_ctxnull, preferMinimumQExp_exact
 #include "DivPow10.h"           // div_256_pow10_checked_q256res
-#include "Finalize.h"           // finalize_256_ctx
+#include "Finalize.h"           // finalize_256_ctxnull
 #include "MulPow10.h"           // mulPow10_256_256
 #include "Residue.h"            // residueSubtractionInverse
 #include "Tier0.h"              // ushr_64_64
@@ -19,18 +19,18 @@ static int imin(int a, int b) { return a < b ? a : b; }
 static int imax(int a, int b) { return a > b ? a : b; }
 static bool u256IsZero(U256 v) { return (v.dw0 | v.dw1 | v.dw2 | v.dw3) == 0; }
 
-static D128 fmaSlow_rnd_ctx(D128 x, D128 y, D128 a, U256 prod, Round rounding, Context *ctxnull);
-static D128 fmaNanOperand_ctx(D128 x, D128 y, D128 a, Context *ctxnull);
-static D128 fmaZeroProd_ctx(D128 x, D128 y, D128 a, Round rounding, Context *ctxnull);
+static D128 fmaSlow_rnd_ctxnull(D128 x, D128 y, D128 a, U256 prod, Round rounding, Context *ctxnull);
+static D128 fmaNanOperand_ctxnull(D128 x, D128 y, D128 a, Context *ctxnull);
+static D128 fmaZeroProd_ctxnull(D128 x, D128 y, D128 a, Round rounding, Context *ctxnull);
 static D128 fmaInfProdCtx(bool infSign, D128 a);
-static D128 fmaFnzFnzZer_ctx(bool prodSign, int prodQ, U256 prod, D128 a, Round rounding,
+static D128 fmaFnzFnzZer_ctxnull(bool prodSign, int prodQ, U256 prod, D128 a, Round rounding,
                              Context *ctxnull);
-static D128 addWideAndFinalize_rnd_ctx(bool prodSign, int prodQ, U256 prodCoeff, bool aSign,
+static D128 addWideAndFinalize_rnd_ctxnull(bool prodSign, int prodQ, U256 prodCoeff, bool aSign,
                                        int aQ, U256 aCoeff, bool zeroSign, Round rounding,
                                        Context *ctxnull);
-static D128 addWideAndFinalizeLikeSign_rnd_ctx(bool sign, int mQ, U256 mCoeff, int nQ,
+static D128 addWideAndFinalizeLikeSign_rnd_ctxnull(bool sign, int mQ, U256 mCoeff, int nQ,
                                                U256 nCoeff, Round rounding, Context *ctxnull);
-static D128 addWideAndFinalizeUnlikeSign_rnd_ctx(bool mSign, int mQ, U256 mCoeff, bool nSign,
+static D128 addWideAndFinalizeUnlikeSign_rnd_ctxnull(bool mSign, int mQ, U256 mCoeff, bool nSign,
                                                  int nQ, U256 nCoeff, bool zeroSign,
                                                  Round rounding, Context *ctxnull);
 
@@ -46,7 +46,7 @@ D128 d128_fma_rnd_ctxnull(D128 x, D128 y, D128 a, Round rounding, Context *ctxnu
         D128 product = d128_fromSignQExpCoeff(prodSignFlag, prodQExp, lo);
         return d128_add_rnd_ctxnull(product, a, rounding, ctxnull);
     }
-    return fmaSlow_rnd_ctx(x, y, a, prod, rounding, ctxnull);
+    return fmaSlow_rnd_ctxnull(x, y, a, prod, rounding, ctxnull);
 }
 
 D128 d128_fma_tte(D128 x, D128 y, D128 a) {
@@ -61,9 +61,9 @@ D128 d128_fma_ctx(D128 x, D128 y, D128 a, Context *ctx) {
     return d128_fma_rnd_ctxnull(x, y, a, ctx->round, ctx);
 }
 
-static D128 fmaSlow_rnd_ctx(D128 x, D128 y, D128 a, U256 prod, Round rounding, Context *ctxnull) {
+static D128 fmaSlow_rnd_ctxnull(D128 x, D128 y, D128 a, U256 prod, Round rounding, Context *ctxnull) {
     if (d128_isNAN(x) || d128_isNAN(y) || d128_isNAN(a)) {
-        return fmaNanOperand_ctx(x, y, a, ctxnull);
+        return fmaNanOperand_ctxnull(x, y, a, ctxnull);
     }
     // a is INF (and not NaN). Result is a unless 0*INF or opposite-signed INF.
     if (d128_isINF(a)) {
@@ -84,7 +84,7 @@ static D128 fmaSlow_rnd_ctx(D128 x, D128 y, D128 a, U256 prod, Round rounding, C
         return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_MUL_ZERO_BY_INFINITY);
     }
     if (d128_isZER(x) || d128_isZER(y)) {
-        return fmaZeroProd_ctx(x, y, a, rounding, ctxnull);
+        return fmaZeroProd_ctxnull(x, y, a, rounding, ctxnull);
     }
     if (d128_isINF(x) || d128_isINF(y)) {
         bool prodSign = d128_signFlag(x) != d128_signFlag(y);
@@ -94,16 +94,16 @@ static D128 fmaSlow_rnd_ctx(D128 x, D128 y, D128 a, U256 prod, Round rounding, C
     bool prodSign = d128_signFlag(x) != d128_signFlag(y);
     int prodQ = (int)d128_qExp(x) + (int)d128_qExp(y);
     if (d128_isZER(a)) {
-        return fmaFnzFnzZer_ctx(prodSign, prodQ, prod, a, rounding, ctxnull);
+        return fmaFnzFnzZer_ctxnull(prodSign, prodQ, prod, a, rounding, ctxnull);
     }
     bool zeroSign = rounding == ROUND_TOWARD_NEGATIVE;
     U128 aCoeff128 = d128_u128(a);
     U256 aCoeff = {.dw0 = aCoeff128.dw0, .dw1 = aCoeff128.dw1, .dw2 = 0, .dw3 = 0};
-    return addWideAndFinalize_rnd_ctx(prodSign, prodQ, prod, d128_signFlag(a),
+    return addWideAndFinalize_rnd_ctxnull(prodSign, prodQ, prod, d128_signFlag(a),
                                       (int)d128_qExp(a), aCoeff, zeroSign, rounding, ctxnull);
 }
 
-static D128 fmaNanOperand_ctx(D128 x, D128 y, D128 a, Context *ctxnull) {
+static D128 fmaNanOperand_ctxnull(D128 x, D128 y, D128 a, Context *ctxnull) {
     bool hasSNAN = d128_isSNAN(x) || d128_isSNAN(y) || d128_isSNAN(a);
 
     D128 pickedNaN;
@@ -120,19 +120,19 @@ static D128 fmaNanOperand_ctx(D128 x, D128 y, D128 a, Context *ctxnull) {
     D128 quieted = d128_quieted(pickedNaN);
 
     if (hasSNAN) {
-        return ctxSignalInvalidOperation(ctxnull, INVALID_CAUSE_SNAN_OPERAND, quieted);
+        return ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_SNAN_OPERAND, quieted);
     }
     // No sNaN: if the NaN is only a AND the product is 0*INF, still signal.
     bool aIsTheOnlyNaN = !d128_isNAN(x) && !d128_isNAN(y) && d128_isNAN(a);
     if (aIsTheOnlyNaN) {
         if ((d128_isZER(x) && d128_isINF(y)) || (d128_isINF(x) && d128_isZER(y))) {
-            return ctxSignalInvalidOperation(ctxnull, INVALID_CAUSE_MUL_ZERO_BY_INFINITY, quieted);
+            return ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_MUL_ZERO_BY_INFINITY, quieted);
         }
     }
     return quieted;
 }
 
-static D128 fmaZeroProd_ctx(D128 x, D128 y, D128 a, Round rounding, Context *ctxnull) {
+static D128 fmaZeroProd_ctxnull(D128 x, D128 y, D128 a, Round rounding, Context *ctxnull) {
     (void)ctxnull;
     bool prodSign = d128_signFlag(x) != d128_signFlag(y);
     int prodQ = (int)d128_qExp(x) + (int)d128_qExp(y);
@@ -157,18 +157,18 @@ static D128 fmaInfProdCtx(bool infSign, D128 a) {
     return d128_infinity(infSign);
 }
 
-static D128 fmaFnzFnzZer_ctx(bool prodSign, int prodQ, U256 prod, D128 a, Round rounding,
+static D128 fmaFnzFnzZer_ctxnull(bool prodSign, int prodQ, U256 prod, D128 a, Round rounding,
                              Context *ctxnull) {
     // Round the product first (handles out-of-range exponent + > 34 digits); if
     // it stays FNZ, apply the preferred-exponent rule against a.
-    D128 productD128 = finalize_256_ctx(prodSign, prodQ, prod, RESIDUE_EXACT, rounding, ctxnull);
+    D128 productD128 = finalize_256_ctxnull(prodSign, prodQ, prod, RESIDUE_EXACT, rounding, ctxnull);
     if (d128_isFIN(productD128) && !d128_isZER(productD128)) {
         return preferMinimumQExp_exact(productD128, d128_qExp(a));
     }
     return productD128;
 }
 
-static D128 addWideAndFinalize_rnd_ctx(bool prodSign, int prodQ, U256 prodCoeff, bool aSign,
+static D128 addWideAndFinalize_rnd_ctxnull(bool prodSign, int prodQ, U256 prodCoeff, bool aSign,
                                        int aQ, U256 aCoeff, bool zeroSign, Round rounding,
                                        Context *ctxnull) {
     // m = side with larger qExp.
@@ -184,13 +184,13 @@ static D128 addWideAndFinalize_rnd_ctx(bool prodSign, int prodQ, U256 prodCoeff,
     }
 
     if (mSign == nSign) {
-        return addWideAndFinalizeLikeSign_rnd_ctx(mSign, mQ, mCoeff, nQ, nCoeff, rounding, ctxnull);
+        return addWideAndFinalizeLikeSign_rnd_ctxnull(mSign, mQ, mCoeff, nQ, nCoeff, rounding, ctxnull);
     }
-    return addWideAndFinalizeUnlikeSign_rnd_ctx(mSign, mQ, mCoeff, nSign, nQ, nCoeff, zeroSign,
+    return addWideAndFinalizeUnlikeSign_rnd_ctxnull(mSign, mQ, mCoeff, nSign, nQ, nCoeff, zeroSign,
                                                 rounding, ctxnull);
 }
 
-static D128 addWideAndFinalizeLikeSign_rnd_ctx(bool sign, int mQ, U256 mCoeff, int nQ,
+static D128 addWideAndFinalizeLikeSign_rnd_ctxnull(bool sign, int mQ, U256 mCoeff, int nQ,
                                                U256 nCoeff, Round rounding, Context *ctxnull) {
     int qDelta = mQ - nQ;
     verify("", qDelta >= 0);
@@ -211,10 +211,10 @@ static D128 addWideAndFinalizeLikeSign_rnd_ctx(bool sign, int mQ, U256 mCoeff, i
     Residue residue = qr.residue;
     U256 coeffSum = add_256_256x256(mAligned.dw0, mAligned.dw1, mAligned.dw2, mAligned.dw3,
                                     nAligned.dw0, nAligned.dw1, nAligned.dw2, nAligned.dw3);
-    return finalize_256_ctx(sign, qAlign, coeffSum, residue, rounding, ctxnull);
+    return finalize_256_ctxnull(sign, qAlign, coeffSum, residue, rounding, ctxnull);
 }
 
-static D128 addWideAndFinalizeUnlikeSign_rnd_ctx(bool mSign, int mQ, U256 mCoeff, bool nSign,
+static D128 addWideAndFinalizeUnlikeSign_rnd_ctxnull(bool mSign, int mQ, U256 mCoeff, bool nSign,
                                                  int nQ, U256 nCoeff, bool zeroSign,
                                                  Round rounding, Context *ctxnull) {
     int qDelta = mQ - nQ;
@@ -246,13 +246,13 @@ static D128 addWideAndFinalizeUnlikeSign_rnd_ctx(bool mSign, int mQ, U256 mCoeff
     }
     if (ds.swap) {
         // |n| > |m|. Result takes n's sign; m is exact, no inversion.
-        return finalize_256_ctx(nSign, qAlign, diff, residue, rounding, ctxnull);
+        return finalize_256_ctxnull(nSign, qAlign, diff, residue, rounding, ctxnull);
     }
     // |m| >= |n|. Result takes m's sign; n's residue inverts.
     if (residue == RESIDUE_EXACT) {
-        return finalize_256_ctx(mSign, qAlign, diff, RESIDUE_EXACT, rounding, ctxnull);
+        return finalize_256_ctxnull(mSign, qAlign, diff, RESIDUE_EXACT, rounding, ctxnull);
     }
     U256 diffMinus1 = sub_256_256x256(diff.dw0, diff.dw1, diff.dw2, diff.dw3, 1, 0, 0, 0);
-    return finalize_256_ctx(mSign, qAlign, diffMinus1, residueSubtractionInverse(residue),
+    return finalize_256_ctxnull(mSign, qAlign, diffMinus1, residueSubtractionInverse(residue),
                             rounding, ctxnull);
 }

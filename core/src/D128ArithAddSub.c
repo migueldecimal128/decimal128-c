@@ -7,7 +7,7 @@
 #include "D128ArithCompare.h" // cmpMagFnzFnz
 #include "D128NonComputational.h"
 #include "DivPow10.h"          // div_128_pow10_checked_q128res
-#include "Finalize.h"          // finalize_128_ctx, isCanonical34_128
+#include "Finalize.h"          // finalize_128_ctxnull, isCanonical34_128
 #include "MulPow10.h"
 #include "PrimitiveTables.h"   // pow10 surface, fromLoHi, isLt_pow10_34
 #include "Residue.h"           // residueSubtractionInverse
@@ -19,11 +19,11 @@ static int imin(int a, int b) { return a < b ? a : b; }
 static int imax(int a, int b) { return a > b ? a : b; }
 
 // Forward declarations of the file-private helpers.
-static D128 addFnzFnz_rnd_ctx(D128 x, D128 y, Round rounding, Context *ctxnull);
-static D128 addFnzFnzUnalignedLikeSign_rnd_ctx(D128 x, D128 y, Round rounding, Context *ctxnull);
-static D128 addFnzFnzUnalignedUnlikeSign_rnd_ctx(D128 x, D128 y, Round rounding, Context *ctxnull);
-static D128 addNonFinite_rnd_ctx(D128 x, D128 y, Context *ctxnull);
-static D128 subMagUnalignedFnzFnz_rnd_ctx(bool zSign, D128 m, D128 s, Round rounding,
+static D128 addFnzFnz_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
+static D128 addFnzFnzUnalignedLikeSign_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
+static D128 addFnzFnzUnalignedUnlikeSign_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
+static D128 addNonFinite_rnd_ctxnull(D128 x, D128 y, Context *ctxnull);
+static D128 subMagUnalignedFnzFnz_rnd_ctxnull(bool zSign, D128 m, D128 s, Round rounding,
                                           Context *ctxnull);
 
 // MARK: - Add
@@ -37,7 +37,7 @@ D128 d128_add_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
         return d128_fromPackedQExpCoeff(d128_qExpAndSignBit(x), coeffSum);
     }
     if (d128_isNonFinite(x) || d128_isNonFinite(y)) {
-        return addNonFinite_rnd_ctx(x, y, ctxnull);
+        return addNonFinite_rnd_ctxnull(x, y, ctxnull);
     }
     if (d128_isZER(x)) {
         if (d128_isZER(y)) {
@@ -51,7 +51,7 @@ D128 d128_add_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
     if (d128_isZER(y)) {
         return preferMinimumQExp_exact(x, d128_qExp(y));
     }
-    return addFnzFnz_rnd_ctx(x, y, rounding, ctxnull);
+    return addFnzFnz_rnd_ctxnull(x, y, rounding, ctxnull);
 }
 
 D128 d128_add_tte(D128 x, D128 y) {
@@ -66,7 +66,7 @@ D128 d128_add_ctx(D128 x, D128 y, Context *ctx) {
     return d128_add_rnd_ctxnull(x, y, ctx->round, ctx);
 }
 
-static D128 addFnzFnz_rnd_ctx(D128 x, D128 y, Round rounding, Context *ctxnull) {
+static D128 addFnzFnz_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
     int qAligned = imin(d128_qExp(x), d128_qExp(y));
     int absXShift = d128_qExp(x) - qAligned; // one of these is zero
     int absYShift = d128_qExp(y) - qAligned;
@@ -95,12 +95,12 @@ static D128 addFnzFnz_rnd_ctx(D128 x, D128 y, Round rounding, Context *ctxnull) 
         if (isLt_pow10_34_bool_128(resultCoeff.dw0, resultCoeff.dw1)) {
             return d128_fromSignQExpCoeff(resultSign, qAligned, resultCoeff);
         }
-        return finalize_128_ctx(resultSign, qAligned, resultCoeff, RESIDUE_EXACT, rounding, ctxnull);
+        return finalize_128_ctxnull(resultSign, qAligned, resultCoeff, RESIDUE_EXACT, rounding, ctxnull);
     }
     if (d128_signFlag(x) == d128_signFlag(y)) {
-        return addFnzFnzUnalignedLikeSign_rnd_ctx(x, y, rounding, ctxnull);
+        return addFnzFnzUnalignedLikeSign_rnd_ctxnull(x, y, rounding, ctxnull);
     } else {
-        return addFnzFnzUnalignedUnlikeSign_rnd_ctx(x, y, rounding, ctxnull);
+        return addFnzFnzUnalignedUnlikeSign_rnd_ctxnull(x, y, rounding, ctxnull);
     }
 }
 
@@ -121,7 +121,7 @@ D128 d128_subtract_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull)
         }
     }
     if (d128_isNAN(x) || d128_isNAN(y)) {
-        return ctxNanOperand2(ctxnull, x, y);
+        return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
     return d128_add_rnd_ctxnull(x, d128_negate(y), rounding, ctxnull);
 }
@@ -140,7 +140,7 @@ D128 d128_subtract_ctx(D128 x, D128 y, Context *ctx) {
 
 // MARK: - Unaligned helpers
 
-static D128 addFnzFnzUnalignedLikeSign_rnd_ctx(D128 x, D128 y, Round rounding, Context *ctxnull) {
+static D128 addFnzFnzUnalignedLikeSign_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
     verify("", d128_qExp(x) != d128_qExp(y));
     verify("", d128_signFlag(x) == d128_signFlag(y));
 
@@ -173,32 +173,32 @@ static D128 addFnzFnzUnalignedLikeSign_rnd_ctx(D128 x, D128 y, Round rounding, C
         // zCoeff is m filled to <= 34 digits (< 10^34, nonzero); take the
         // specialized no-trim Fully Swamped entry. The discarded n is strictly
         // less than half a ULP, so the residue is LT_HALF.
-        return finalizeSwampedFnz_128_ctx(d128_signFlag(m), qAlign, zCoeff, RESIDUE_LT_HALF,
+        return finalizeSwampedFnz_128_ctxnull(d128_signFlag(m), qAlign, zCoeff, RESIDUE_LT_HALF,
                                           rounding, ctxnull);
     }
     Quot128Residue qr = div_128_pow10_checked_q128res(d128_u128(n), shiftRight);
     U128 q = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
     Residue residue = qr.residue;
     zCoeff = add_128_128x128(zCoeff.dw0, zCoeff.dw1, q.dw0, q.dw1);
-    return finalizeAddSubFnz_128_ctx(d128_signFlag(m), qAlign, zCoeff, residue, rounding, ctxnull);
+    return finalizeAddSubFnz_128_ctxnull(d128_signFlag(m), qAlign, zCoeff, residue, rounding, ctxnull);
 }
 
-static D128 addFnzFnzUnalignedUnlikeSign_rnd_ctx(D128 x, D128 y, Round rounding, Context *ctxnull) {
+static D128 addFnzFnzUnalignedUnlikeSign_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
     verify("", d128_qExp(x) != d128_qExp(y));
     verify("", d128_signFlag(x) != d128_signFlag(y));
     int cmp = cmpMagFnzFnz(x, y);
     if (cmp > 0) {
-        return subMagUnalignedFnzFnz_rnd_ctx(d128_signFlag(x), x, y, rounding, ctxnull);
+        return subMagUnalignedFnzFnz_rnd_ctxnull(d128_signFlag(x), x, y, rounding, ctxnull);
     } else if (cmp < 0) {
-        return subMagUnalignedFnzFnz_rnd_ctx(d128_signFlag(y), y, x, rounding, ctxnull);
+        return subMagUnalignedFnzFnz_rnd_ctxnull(d128_signFlag(y), y, x, rounding, ctxnull);
     } else {
         return d128_zero(rounding == ROUND_TOWARD_NEGATIVE, imin(d128_qExp(x), d128_qExp(y)));
     }
 }
 
-static D128 addNonFinite_rnd_ctx(D128 x, D128 y, Context *ctxnull) {
+static D128 addNonFinite_rnd_ctxnull(D128 x, D128 y, Context *ctxnull) {
     if (d128_isNAN(x) || d128_isNAN(y)) {
-        return ctxNanOperand2(ctxnull, x, y);
+        return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
     // at least one is infinite
     verify("", d128_isINF(x) || d128_isINF(y));
@@ -227,7 +227,7 @@ D128 preferMinimumQExp_exact(D128 x, int otherExp) {
     return d128_fromSignQExpCoeff(xSign, zQ, zCoeff);
 }
 
-static D128 subMagUnalignedFnzFnz_rnd_ctx(bool zSign, D128 m, D128 s, Round rounding,
+static D128 subMagUnalignedFnzFnz_rnd_ctxnull(bool zSign, D128 m, D128 s, Round rounding,
                                           Context *ctxnull) {
     verify("", d128_isFNZ(m) && d128_isFNZ(s));
     verify("", d128_qExp(m) != d128_qExp(s));
@@ -244,7 +244,7 @@ static D128 subMagUnalignedFnzFnz_rnd_ctx(bool zSign, D128 m, D128 s, Round roun
         // Scale s up and subtract.
         U128 prod = mulPow10_128_128(sCoeff.dw0, sCoeff.dw1, -gap);
         U128 diff = sub_128_128x128(mCoeff.dw0, mCoeff.dw1, prod.dw0, prod.dw1);
-        return finalize_128_ctx(zSign, mQ, diff, RESIDUE_EXACT, rounding, ctxnull);
+        return finalize_128_ctxnull(zSign, mQ, diff, RESIDUE_EXACT, rounding, ctxnull);
     }
     verify("", mDigitLen <= 34);
 
@@ -277,7 +277,7 @@ static D128 subMagUnalignedFnzFnz_rnd_ctx(bool zSign, D128 m, D128 s, Round roun
                 raw = residueFromDecadeWithDigitLen_128(sCoeff.dw0, sCoeff.dw1, sDigitLen);
             }
             U128 z = sub_128_128x128(mScaled.dw0, mScaled.dw1, 1, 0);
-            return finalizeSwampedFnz_128_ctx(zSign, qAlign34, z,
+            return finalizeSwampedFnz_128_ctxnull(zSign, qAlign34, z,
                                               residueSubtractionInverse(raw), rounding, ctxnull);
         }
         // mScaled == 10^33: fall through to the guard path.
@@ -304,7 +304,7 @@ static D128 subMagUnalignedFnzFnz_rnd_ctx(bool zSign, D128 m, D128 s, Round roun
     }
     if (shiftSRight > sDigitLen) {
         U128 z = sub_128_128x128(zCoeff.dw0, zCoeff.dw1, 1, 0);
-        return finalizeAddSubFnz_128_ctx(zSign, qAlign, z,
+        return finalizeAddSubFnz_128_ctxnull(zSign, qAlign, z,
                                          residueSubtractionInverse(RESIDUE_LT_HALF),
                                          rounding, ctxnull);
     }
@@ -319,5 +319,5 @@ static D128 subMagUnalignedFnzFnz_rnd_ctx(bool zSign, D128 m, D128 s, Round roun
         residue = residueSubtractionInverse(rawResidue);
         zCoeff = sub_128_128x128(zCoeff.dw0, zCoeff.dw1, 1, 0);
     }
-    return finalizeAddSubFnz_128_ctx(zSign, qAlign, zCoeff, residue, rounding, ctxnull);
+    return finalizeAddSubFnz_128_ctxnull(zSign, qAlign, zCoeff, residue, rounding, ctxnull);
 }

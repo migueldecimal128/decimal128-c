@@ -6,7 +6,7 @@
 #include "D128ArithCompare.h" // cmpMagFnzFnz
 #include "D128ArithDiv.h"     // d128_divide_rnd_ctxnull
 #include "D128ArithMul.h"     // d128_square_rnd_ctxnull, d128_multiply_rnd_ctxnull
-#include "Finalize.h"         // finalize_128_ctx, finalizeOverflow_ctx, finalizeUnderflowFullySwamped
+#include "Finalize.h"         // finalize_128_ctxnull, finalizeOverflow_ctxnull, finalizeUnderflowFullySwamped
 #include "PrimitiveTables.h"  // pow10U128
 #include "Verify.h"
 
@@ -38,7 +38,7 @@ static D128 pownZER(D128 x, int n, Context *ctxnull) {
         return d128_zero(resultSign, d128_qExp(x) * pClamp);
     }
     if (n < 0) {
-        return ctxSignalDivByZero(ctxnull, resultSign);
+        return ctxSignalDivByZero_ctxnull(ctxnull, resultSign);
     }
     return d128_fromInt(1);
 }
@@ -56,9 +56,9 @@ static D128 tenPowN(bool sign, int n, int preferredQExp, Round rounding, Context
     int coeffExp = n - preferredQExp;
     if (coeffExp <= 0 || coeffExp > 33) {
         // coefficient 1, qExp = n
-        return finalize_128_ctx(sign, n, pow10U128(0), RESIDUE_EXACT, rounding, ctxnull);
+        return finalize_128_ctxnull(sign, n, pow10U128(0), RESIDUE_EXACT, rounding, ctxnull);
     }
-    return finalize_128_ctx(sign, preferredQExp, pow10U128(coeffExp), RESIDUE_EXACT, rounding, ctxnull);
+    return finalize_128_ctxnull(sign, preferredQExp, pow10U128(coeffExp), RESIDUE_EXACT, rounding, ctxnull);
 }
 
 // MARK: finite non-zero magnitude
@@ -68,7 +68,7 @@ static D128 pownFNZ_powGE3(D128 x, int n, Round rounding, Context *ctxnull) {
     bool resultSign = d128_signFlag(x) && (n & 1) != 0;
     int64_t estimatedResultExp = (int64_t)d128_sciExp(x) * (int64_t)n;
     if (estimatedResultExp > 6200) {
-        return finalizeOverflow_ctx(resultSign, rounding, ctxnull);
+        return finalizeOverflow_ctxnull(resultSign, rounding, ctxnull);
     }
     if (estimatedResultExp < -6250) {
         return finalizeUnderflowFullySwamped(resultSign, rounding, ctxnull);
@@ -114,7 +114,7 @@ static D128 pownFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
     // |x| == 10: an exact power of ten, carrying the preferred cohort exponent.
     if (cmpMagFnzFnz(x, d128_fromInt(10)) == 0) {
         if (n > 6144) {
-            return finalizeOverflow_ctx(negative, rounding, ctxnull);
+            return finalizeOverflow_ctxnull(negative, rounding, ctxnull);
         }
         if (n < -6176) {
             return finalizeUnderflowFullySwamped(negative, rounding, ctxnull);
@@ -162,7 +162,7 @@ D128 d128_pown_rnd_ctxnull(D128 x, int n, Round rounding, Context *ctxnull) {
         if (n == 0 && d128_isQNAN(x)) {
             return d128_fromInt(1);
         }
-        return ctxNanOperand1(ctxnull, x);
+        return ctxNanOperand1_ctxnull(ctxnull, x);
     }
     verify("", d128_isINF(x));
     return pownINF(x, n);

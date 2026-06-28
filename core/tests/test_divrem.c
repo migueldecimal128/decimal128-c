@@ -80,17 +80,17 @@ int main(void) {
     CHECK(!flags_isSet(&fl, EXC754_INEXACT), "SignalInexact on integral: no inexact");
 
     // --- convertToInt64. ---
-    CHECK(d128_toInt64TowardZero(P("7.9"), NULL) == 7, "toInt64 trunc 7.9 = 7");
-    CHECK(d128_toInt64TowardZero(P("-7.9"), NULL) == -7, "toInt64 trunc -7.9 = -7");
-    CHECK(d128_toInt64TiesToEven(P("2.5"), NULL) == 2, "toInt64 2.5 -> 2");
-    CHECK(d128_toInt64TiesToEven(P("3.5"), NULL) == 4, "toInt64 3.5 -> 4");
-    CHECK(d128_toInt64TowardZero(P("123456789"), NULL) == 123456789, "toInt64 exact");
+    CHECK(d128_toInt64TowardZero_ctxnull(P("7.9"), NULL) == 7, "toInt64 trunc 7.9 = 7");
+    CHECK(d128_toInt64TowardZero_ctxnull(P("-7.9"), NULL) == -7, "toInt64 trunc -7.9 = -7");
+    CHECK(d128_toInt64TiesToEven_ctxnull(P("2.5"), NULL) == 2, "toInt64 2.5 -> 2");
+    CHECK(d128_toInt64TiesToEven_ctxnull(P("3.5"), NULL) == 4, "toInt64 3.5 -> 4");
+    CHECK(d128_toInt64TowardZero_ctxnull(P("123456789"), NULL) == 123456789, "toInt64 exact");
     {
         Flags f2 = flags_make();
         Context c2 = context_ieee754(&f2);
-        CHECK(d128_toInt64TowardZero(P("NaN"), &c2) == INT64_MIN, "toInt64 NaN -> INT64_MIN");
+        CHECK(d128_toInt64TowardZero_ctxnull(P("NaN"), &c2) == INT64_MIN, "toInt64 NaN -> INT64_MIN");
         CHECK(flags_isSet(&f2, EXC754_INVALID_OPERATION), "toInt64 NaN signals invalid");
-        CHECK(d128_toInt64TowardZero(P("1E30"), &c2) == INT64_MIN, "toInt64 overflow -> INT64_MIN");
+        CHECK(d128_toInt64TowardZero_ctxnull(P("1E30"), &c2) == INT64_MIN, "toInt64 overflow -> INT64_MIN");
     }
 
     if (failures == 0) {

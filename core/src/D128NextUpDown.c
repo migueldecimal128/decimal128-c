@@ -64,7 +64,7 @@ static D128 nextFnzTowardZero(D128 x) {
     return decimalFNZ_128(signX, qExp, coeff);
 }
 
-static D128 nextUpOrDown(D128 x, bool isUp, Context *ctxnull) {
+static D128 nextUpOrDown_ctxnull(D128 x, bool isUp, Context *ctxnull) {
     bool signX = d128_signFlag(x);
     if (d128_isFIN(x)) {
         if (d128_isZER(x)) {
@@ -88,10 +88,10 @@ static D128 nextUpOrDown(D128 x, bool isUp, Context *ctxnull) {
         return x;
     }
     if (ctxnull != NULL) {
-        return ctxSignalSNanOperandFound(ctxnull, x);
+        return ctxSignalSNanOperandFound_ctxnull(ctxnull, x);
     }
     return signalSNanOperandFound_quiet(x);
 }
 
-D128 d128_nextUp(D128 x, Context *ctxnull) { return nextUpOrDown(x, true, ctxnull); }
-D128 d128_nextDown(D128 x, Context *ctxnull) { return nextUpOrDown(x, false, ctxnull); }
+D128 d128_nextUp_ctxnull(D128 x, Context *ctxnull) { return nextUpOrDown_ctxnull(x, true, ctxnull); }
+D128 d128_nextDown_ctxnull(D128 x, Context *ctxnull) { return nextUpOrDown_ctxnull(x, false, ctxnull); }

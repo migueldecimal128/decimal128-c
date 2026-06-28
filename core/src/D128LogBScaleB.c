@@ -3,7 +3,7 @@
 
 #include "CalcBitLenDigitLen.h" // digitLen_int_128
 #include "DivPow10.h"           // div_128_pow10_checked_q128res
-#include "Finalize.h"           // finalize_128_ctx
+#include "Finalize.h"           // finalize_128_ctxnull
 #include "MulPow10.h"           // mulPow10_128_128
 #include <stddef.h> // NULL
 
@@ -12,9 +12,9 @@
 static int imin(int a, int b) { return a < b ? a : b; }
 static int imax(int a, int b) { return a > b ? a : b; }
 
-D128 d128_logB(D128 x, Context *ctxnull) {
+D128 d128_logB_ctxnull(D128 x, Context *ctxnull) {
     if (d128_isZER(x)) {
-        return ctxSignalDivByZero(ctxnull, true);
+        return ctxSignalDivByZero_ctxnull(ctxnull, true);
     }
     if (d128_isFNZ(x)) {
         return d128_fromIntValue(d128_sciExp(x));
@@ -22,21 +22,21 @@ D128 d128_logB(D128 x, Context *ctxnull) {
     if (d128_isINF(x)) {
         return D128_POS_INFINITY;
     }
-    return ctxNanOperand1(ctxnull, x);
+    return ctxNanOperand1_ctxnull(ctxnull, x);
 }
 
-D128 d128_scaleB(D128 x, int pow10Delta, Context *ctxnull) {
+D128 d128_scaleB_ctxnull(D128 x, int pow10Delta, Context *ctxnull) {
     if (d128_isFIN(x)) {
         int pow10DeltaCapped = imax(imin(pow10Delta, 100000), -100000);
         int qNew = d128_qExp(x) + pow10DeltaCapped;
         Round rounding = (ctxnull != NULL) ? ctxnull->round : ROUND_TIES_TO_EVEN;
-        return finalize_128_ctx(d128_signFlag(x), qNew, d128_u128(x), RESIDUE_EXACT, rounding,
+        return finalize_128_ctxnull(d128_signFlag(x), qNew, d128_u128(x), RESIDUE_EXACT, rounding,
                                 ctxnull);
     }
     if (d128_isINF(x)) {
         return x;
     }
-    return ctxNanOperand1(ctxnull, x);
+    return ctxNanOperand1_ctxnull(ctxnull, x);
 }
 
 bool d128_isSameQuantum(D128 x, D128 other) {
@@ -49,17 +49,17 @@ bool d128_isSameQuantum(D128 x, D128 other) {
     return d128_isNAN(other);
 }
 
-int64_t d128_quantumInt(D128 x, Context *ctxnull) {
+int64_t d128_quantumInt_ctxnull(D128 x, Context *ctxnull) {
     if (d128_isFIN(x)) {
         return d128_qExp(x);
     }
-    (void)ctxSignalInvalidOperation(ctxnull, INVALID_CAUSE_QUANTUM_OF_NON_FINITE, x);
+    (void)ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_QUANTUM_OF_NON_FINITE, x);
     return INT64_MIN;
 }
 
-D128 d128_quantize(D128 x, D128 y, Context *ctxnull) {
+D128 d128_quantize_ctxnull(D128 x, D128 y, Context *ctxnull) {
     if (d128_isNAN(x) || d128_isNAN(y)) {
-        return ctxNanOperand2(ctxnull, x, y);
+        return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
     bool xInf = d128_isINF(x);
     bool yInf = d128_isINF(y);
@@ -92,10 +92,10 @@ D128 d128_quantize(D128 x, D128 y, Context *ctxnull) {
                 ctxnull, INVALID_CAUSE_QUANTIZE_RESULT_WOULD_EXCEED_PRECISION);
         }
         U128 scaled = mulPow10_128_128(coeff.dw0, coeff.dw1, delta);
-        return finalize_128_ctx(sign, qTarget, scaled, RESIDUE_EXACT, rounding, ctxnull);
+        return finalize_128_ctxnull(sign, qTarget, scaled, RESIDUE_EXACT, rounding, ctxnull);
     }
     // Coarser quantum: drop -delta low digits, rounding via finalize.
     Quot128Residue qr = div_128_pow10_checked_q128res(coeff, -delta);
     U128 reduced = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
-    return finalize_128_ctx(sign, qTarget, reduced, qr.residue, rounding, ctxnull);
+    return finalize_128_ctxnull(sign, qTarget, reduced, qr.residue, rounding, ctxnull);
 }

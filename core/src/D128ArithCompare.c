@@ -113,7 +113,7 @@ Comparison754 compareQuiet754_ctx(D128 x, D128 y, Context *ctx) {
     if (bothFinite(x, y)) { return compareFinFin(x, y); }
     if (d128_isNAN(x) || d128_isNAN(y)) {
         if (d128_isSNAN(x) || d128_isSNAN(y)) {
-            (void)ctxSignalInvalidOperation(ctx, INVALID_CAUSE_SNAN_OPERAND, D128_QNAN0);
+            (void)ctxSignalInvalidOperation_ctxnull(ctx, INVALID_CAUSE_SNAN_OPERAND, D128_QNAN0);
         }
         return CMP754_UNORDERED;
     }
@@ -126,7 +126,7 @@ Comparison754 compareSignaling754_ctx(D128 x, D128 y, Context *ctx) {
         InvalidCause cause = (d128_isSNAN(x) || d128_isSNAN(y))
                                  ? INVALID_CAUSE_SNAN_OPERAND
                                  : INVALID_CAUSE_NAN_OPERAND;
-        (void)ctxSignalInvalidOperation(ctx, cause, D128_QNAN0);
+        (void)ctxSignalInvalidOperation_ctxnull(ctx, cause, D128_QNAN0);
         return CMP754_UNORDERED;
     }
     return compareNonFinite(x, y);
