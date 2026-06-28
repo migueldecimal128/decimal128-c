@@ -11,6 +11,7 @@
 #include "Residue.h"       // residueFromDecimalDigit, residueMerge
 #include "Tier0.h"         // ushr_64_64
 #include "U128Arith.h"     // mul_128_128x128, add_128_128x128
+#include "MulPow10.h"      // mulPow10_128_128
 
 // MARK: - Parse result packets
 //
@@ -91,7 +92,9 @@ static FiniteParseResult parseFiniteValueText(bool sign, uint8_t chFirst, Txt *t
 
     int fractionalDigitCount = 0;
     int exp = 0;
-    U128 coeff = {.dw0 = 0, .dw1 = 0};
+    int64_t accumulator = 0;
+    int64_t first19accumulator = 0;
+    int remainingDigitCount = 0;
 
     while ((ch >= ascii_0 && ch <= ascii_9) || ch == ascii_dot || ch == ascii_underbar) {
         if (ch >= ascii_0 && ch <= ascii_9) {
@@ -100,8 +103,16 @@ static FiniteParseResult parseFiniteValueText(bool sign, uint8_t chFirst, Txt *t
             // count while flushing leading zeros
             significantDigitCount += ((significantDigitCount + d) == 0) ? 0 : 1;
             if (significantDigitCount < maxDigitLen + 1) {
-                U128 c10 = mul_128_128x128(coeff.dw0, coeff.dw1, 10, 0);
-                coeff = add_128_128x128(c10.dw0, c10.dw1, (int64_t)d, 0);
+                if (significantDigitCount < 20) {
+                    accumulator = accumulator * 10 + d;
+                } else if (significantDigitCount == 20) {
+                    first19accumulator = accumulator;
+                    accumulator = d;
+                    remainingDigitCount = 1;
+                } else {
+                    accumulator = accumulator * 10 + d;
+                    remainingDigitCount++;
+                }
             } else if (significantDigitCount == maxDigitLen + 1) {
                 residue = residueFromDecimalDigit(d);
             } else {
@@ -173,6 +184,15 @@ static FiniteParseResult parseFiniteValueText(bool sign, uint8_t chFirst, Txt *t
     int signedExp = expSign ? -exp : exp;
     int qExp = signedExp - fractionalDigitCount + imax(0, significantDigitCount - maxDigitLen);
 
+    U128 coeff = {0};
+    if (first19accumulator == 0) {
+        coeff.dw0 = accumulator;
+        coeff.dw1 = 0;
+    } else {
+        coeff = mulPow10_128_128(first19accumulator, 0, remainingDigitCount);
+        coeff = add_128_128x128(coeff.dw0, coeff.dw1, accumulator, 0);
+    }
+
     FiniteParseResult r = {.status = PARSE_STATUS_SUCCESS, .sign = sign, .qExp = qExp,
                            .coeff = coeff, .residue = residue};
     return r;
@@ -219,7 +239,9 @@ static D128ParseResult parseNanText(bool sign, uint8_t chFirst, Txt *txt) {
     if (ch != ascii_n || txt_nextCharLowercase(txt) != ascii_a || txt_nextCharLowercase(txt) != ascii_n) {
         return parseFailure(PARSE_STATUS_FAILURE_PARSING_NAN);
     }
-    U128 payload = {.dw0 = 0, .dw1 = 0};
+    int64_t accumulator = 0;
+    int64_t first19accumulator = 0;
+    int remainingDigitCount = 0;
     ch = txt_nextChar(txt);
     int payloadDigitCount = 0;
     while (ch != 0) {
@@ -228,14 +250,31 @@ static D128ParseResult parseNanText(bool sign, uint8_t chFirst, Txt *txt) {
         }
         if (payloadDigitCount < 33) {
             int d = ch - ascii_0;
-            U128 p10 = mul_128_128x128(payload.dw0, payload.dw1, 10, 0);
-            payload = add_128_128x128(p10.dw0, p10.dw1, (int64_t)d, 0);
+            if (payloadDigitCount < 19) {
+                accumulator = accumulator * 10 + d;
+            } else if (payloadDigitCount == 19) {
+                first19accumulator = accumulator;
+                accumulator = d;
+                remainingDigitCount = 1;
+            } else {
+                accumulator = accumulator * 10 + d;
+                remainingDigitCount++;
+            }
         } else {
-            payload.dw0 = 0;
-            payload.dw1 = 0;
+            accumulator = 0;
+            first19accumulator = 0;
+            remainingDigitCount = 0;
         }
         payloadDigitCount += 1;
         ch = txt_nextChar(txt);
+    }
+    U128 payload = {0};
+    if (first19accumulator == 0) {
+        payload.dw0 = accumulator;
+        payload.dw1 = 0;
+    } else {
+        payload = mulPow10_128_128(first19accumulator, 0, remainingDigitCount);
+        payload = add_128_128x128(payload.dw0, payload.dw1, accumulator, 0);
     }
     return parseSuccess(d128_nan_64x64(sign, hasS, payload.dw0, payload.dw1));
 }
