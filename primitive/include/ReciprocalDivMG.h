@@ -25,7 +25,8 @@
 // v = floor((2^128 - 1) / d) - 2^64. The value DIV2BY1 (Alg. 4) consumes.
 static inline int64_t vReciprocal_64_64_mg(int64_t d) {
     uint64_t ud = (uint64_t)d;
-    return (int64_t)(uint64_t)(((unsigned __int128)-1) / (unsigned __int128)ud);
+    uint64_t x = -ud - 1;
+    return (int64_t)(uint64_t)((((unsigned __int128)x << 64) | (uint64_t)-1) / ud);
 }
 
 // --- Two-word reciprocal (extends Alg. 3; GMP invert_pi1) ---
@@ -35,7 +36,8 @@ static inline int64_t vReciprocal_64_64_mg(int64_t d) {
 // DIV3BY2 (Alg. 5) consumes. One 128/64 divide.
 static inline int64_t vReciprocal_64_128_mg(int64_t d1in, int64_t d0in) {
     uint64_t d1 = (uint64_t)d1in, d0 = (uint64_t)d0in;
-    uint64_t v = (uint64_t)(((unsigned __int128)-1) / (unsigned __int128)d1);
+    uint64_t x = -d1 - 1;
+    uint64_t v = (uint64_t)((((unsigned __int128)x << 64) | (uint64_t)-1) / d1);
     uint64_t p = d1 * v + d0;
     if (p < d0) {
         v -= 1;
