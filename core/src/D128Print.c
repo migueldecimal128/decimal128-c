@@ -82,6 +82,17 @@ static int toDecimalPointString(bool sign, int qExp, U128 u128, int digitLen, ui
     int decimalPointLen = 1;
     int totalLen = signLen + leadingZeroCount + decimalPointLen + digitLen;
     verify("", ascii[0] == ascii_minus);
+    
+    if (leadingZeroCount > 0) {
+        ascii[signLen & ASCII_BCE] = ascii_0;
+        ascii[(signLen + 1) & ASCII_BCE] = ascii_dot;
+        for (int idx = signLen + 2; idx < signLen + leadingZeroCount + 1; idx++) {
+            ascii[idx & ASCII_BCE] = ascii_0;
+        }
+        u128ToASCII(digitLen, u128, ascii, signLen + leadingZeroCount + 1);
+        return totalLen;
+    }
+    
     int i = signLen;
     while (i <= leadingZeroCount) { // one extra
         ascii[i & ASCII_BCE] = ascii_0;
