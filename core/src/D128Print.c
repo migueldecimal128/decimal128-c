@@ -3,7 +3,7 @@
 
 #include "CalcBitLenDigitLen.h" // digitLen_int_128, digitLen_int_32
 #include "D128Constants.h"      // ascii_*
-#include "IntegerParsePrint.h"  // u128ToASCII, u64ToASCII, uIntToASCII, renderTailDigitsBeforeIndex, ASCII_BCE
+#include "IntegerParsePrint.h"  // u128ToASCII, u64ToASCII, uIntToASCII, renderTailDigitsBeforeIndex
 #include "U128Arith.h"          // isZero_bool_128, cmp_int_128x128
 #include "Verify.h"
 
@@ -51,10 +51,13 @@ static int toNonFiniteString(D128 x, uint8_t *ascii) {
     }
     // mixed-case 's'(opt) 'N' 'a' 'N' then the payload digits.
     int i = signBit;
-    ascii[i & ASCII_BCE] = ascii_s; i += snanBit;
-    ascii[i & ASCII_BCE] = ascii_N; i += 1;
-    ascii[i & ASCII_BCE] = ascii_a; i += 1;
-    ascii[i & ASCII_BCE] = ascii_N; i += 1;
+    if (snanBit == 1) {
+        ascii[i] = ascii_s;
+        i += 1;
+    }
+    ascii[i] = ascii_N; i += 1;
+    ascii[i] = ascii_a; i += 1;
+    ascii[i] = ascii_N; i += 1;
     int digitLen = digitLen_int_128(nanPayload.dw0, nanPayload.dw1);
     int totalLen = i + digitLen;
     u128ToASCII(digitLen, nanPayload, ascii, i);
@@ -84,28 +87,23 @@ static int toDecimalPointString(bool sign, int qExp, U128 u128, int digitLen, ui
     verify("", ascii[0] == ascii_minus);
     
     if (leadingZeroCount > 0) {
-        ascii[signLen & ASCII_BCE] = ascii_0;
-        ascii[(signLen + 1) & ASCII_BCE] = ascii_dot;
+        ascii[signLen] = ascii_0;
+        ascii[signLen + 1] = ascii_dot;
         for (int idx = signLen + 2; idx < signLen + leadingZeroCount + 1; idx++) {
-            ascii[idx & ASCII_BCE] = ascii_0;
+            ascii[idx] = ascii_0;
         }
         u128ToASCII(digitLen, u128, ascii, signLen + leadingZeroCount + 1);
         return totalLen;
     }
     
-    int i = signLen;
-    while (i <= leadingZeroCount) { // one extra
-        ascii[i & ASCII_BCE] = ascii_0;
-        i += 1;
-    }
-    u128ToASCII(digitLen, u128, ascii, signLen + leadingZeroCount);
+    u128ToASCII(digitLen, u128, ascii, signLen);
     int iDot = totalLen - digitsRightOfDecimal - 1;
-    i = totalLen - 1;
+    int i = totalLen - 1;
     while (i > iDot) {
-        ascii[i & ASCII_BCE] = ascii[(i - 1) & ASCII_BCE];
+        ascii[i] = ascii[i - 1];
         i -= 1;
     }
-    ascii[iDot & ASCII_BCE] = ascii_dot;
+    ascii[iDot] = ascii_dot;
     return totalLen;
 }
 
@@ -155,10 +153,14 @@ static int toEngineeringString(bool sign, int qExp, int eExp, U128 u128, int dig
     int expDigitLen = imax(digitLen_int_32(adjustedExpAbs), 1);
     int i;
     if (isZero) {
-        ascii[(signLen + 0) & ASCII_BCE] = ascii_0;
-        ascii[(signLen + 1) & ASCII_BCE] = ascii_dot;
-        ascii[(signLen + 2) & ASCII_BCE] = ascii_0;
-        ascii[(signLen + 3) & ASCII_BCE] = ascii_0;
+        ascii[signLen + 0] = ascii_0;
+        if (zerExpAdjustment > 0) {
+            ascii[signLen + 1] = ascii_dot;
+            ascii[signLen + 2] = ascii_0;
+            if (zerExpAdjustment > 1) {
+                ascii[signLen + 3] = ascii_0;
+            }
+        }
         i = signLen + 1 + ((zerExpAdjustment == 0) ? 0 : 1 + zerExpAdjustment);
     } else {
         int expAlignZeroCount = imin(imax(0, 1 + fnzExpAdjustment - digitLen), 2);
@@ -171,25 +173,25 @@ static int toEngineeringString(bool sign, int qExp, int eExp, U128 u128, int dig
 
         if (expAlignZeroCount >= 1) {
             if (expAlignZeroCount > 1) {
-                ascii[i & ASCII_BCE] = ascii_0;
+                ascii[i] = ascii_0;
                 i += 1;
             }
-            ascii[i & ASCII_BCE] = ascii_0;
+            ascii[i] = ascii_0;
             i += 1;
         } else if (digitLen > leftOfRadixPointCount) {
             int j = 0;
             while (j < leftOfRadixPointCount) {
-                ascii[(signLen + j) & ASCII_BCE] = ascii[signLen + j + 1];
+                ascii[signLen + j] = ascii[signLen + j + 1];
                 j += 1;
             }
-            ascii[(signLen + leftOfRadixPointCount) & ASCII_BCE] = ascii_dot;
+            ascii[signLen + leftOfRadixPointCount] = ascii_dot;
         }
     }
     if (adjustedExp == 0) {
         return i;
     }
-    ascii[i & ASCII_BCE] = ascii_E; i += 1;
-    ascii[i & ASCII_BCE] = expSign; i += expSignLen;
+    ascii[i] = ascii_E; i += 1;
+    ascii[i] = expSign; i += expSignLen;
     uIntToASCII(expDigitLen, adjustedExpAbs, ascii, i);
     return i + expDigitLen;
 }
@@ -207,9 +209,9 @@ static int toCoefficientQExpString(bool sign, int qExp, U128 u128, int digitLen,
     int i = signLen;
     u128ToASCII(printedDigitLen, u128, ascii, signLen);
     i += printedDigitLen;
-    ascii[i & ASCII_BCE] = ascii_E;
+    ascii[i] = ascii_E;
     i += 1;
-    ascii[i & ASCII_BCE] = expSignByte;
+    ascii[i] = expSignByte;
     i += expSignLen;
     u64ToASCII(expDigitLen, (int64_t)qExpAbs, ascii, i);
     i += expDigitLen;

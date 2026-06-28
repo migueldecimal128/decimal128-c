@@ -7,10 +7,9 @@
 #include "U128.h"
 
 // Integer -> ASCII rendering for D128Print. The scratch is a uint8_t[64]
-// (no heap, §4.7.2); the BCE mask wraps indices modulo 64 defensively. Each
+// (no heap, §4.7.2). Each
 // renderer writes the low digitPrintCount decimal digits of value into ascii,
 // right-aligned ending just before (off + digitPrintCount).
-#define ASCII_BCE 0x3F
 
 void uIntToASCII(int digitPrintCount, int u, uint8_t *ascii, int off);
 void u64ToASCII(int digitPrintCount, int64_t value, uint8_t *ascii, int off);

@@ -41,14 +41,14 @@ static void render8DigitsBeforeIndex(int64_t dw, uint8_t *ascii, int offMaxx) {
     int64_t h = gh - g * 10;
 
     uint8_t z = ascii_0;
-    ascii[(offMaxx - 8) & ASCII_BCE] = (uint8_t)((uint8_t)a + z);
-    ascii[(offMaxx - 7) & ASCII_BCE] = (uint8_t)((uint8_t)b + z);
-    ascii[(offMaxx - 6) & ASCII_BCE] = (uint8_t)((uint8_t)c + z);
-    ascii[(offMaxx - 5) & ASCII_BCE] = (uint8_t)((uint8_t)d + z);
-    ascii[(offMaxx - 4) & ASCII_BCE] = (uint8_t)((uint8_t)e + z);
-    ascii[(offMaxx - 3) & ASCII_BCE] = (uint8_t)((uint8_t)f + z);
-    ascii[(offMaxx - 2) & ASCII_BCE] = (uint8_t)((uint8_t)g + z);
-    ascii[(offMaxx - 1) & ASCII_BCE] = (uint8_t)((uint8_t)h + z);
+    ascii[offMaxx - 8] = (uint8_t)((uint8_t)a + z);
+    ascii[offMaxx - 7] = (uint8_t)((uint8_t)b + z);
+    ascii[offMaxx - 6] = (uint8_t)((uint8_t)c + z);
+    ascii[offMaxx - 5] = (uint8_t)((uint8_t)d + z);
+    ascii[offMaxx - 4] = (uint8_t)((uint8_t)e + z);
+    ascii[offMaxx - 3] = (uint8_t)((uint8_t)f + z);
+    ascii[offMaxx - 2] = (uint8_t)((uint8_t)g + z);
+    ascii[offMaxx - 1] = (uint8_t)((uint8_t)h + z);
 }
 
 void renderTailDigitsBeforeIndex(int renderDigitCount, int64_t value, uint8_t *ascii, int offMaxx) {
@@ -67,10 +67,10 @@ void renderTailDigitsBeforeIndex(int renderDigitCount, int64_t value, uint8_t *a
         int64_t b = ab - a * 10;
         int64_t c = ushr_64_64(cd * M_U32_DIV_1E1, S_U32_DIV_1E1);
         int64_t d = cd - c * 10;
-        ascii[(ib - 4) & ASCII_BCE] = (uint8_t)((uint8_t)a + z);
-        ascii[(ib - 3) & ASCII_BCE] = (uint8_t)((uint8_t)b + z);
-        ascii[(ib - 2) & ASCII_BCE] = (uint8_t)((uint8_t)c + z);
-        ascii[(ib - 1) & ASCII_BCE] = (uint8_t)((uint8_t)d + z);
+        ascii[ib - 4] = (uint8_t)((uint8_t)a + z);
+        ascii[ib - 3] = (uint8_t)((uint8_t)b + z);
+        ascii[ib - 2] = (uint8_t)((uint8_t)c + z);
+        ascii[ib - 1] = (uint8_t)((uint8_t)d + z);
         ib -= 4;
         remainingDigitCount -= 4;
     }
@@ -78,7 +78,7 @@ void renderTailDigitsBeforeIndex(int renderDigitCount, int64_t value, uint8_t *a
         int64_t divTen = ushr_64_64(t * INT64_C(0xCCCCCCCD), 35);
         uint8_t digit = (uint8_t)(t - divTen * 10);
         ib -= 1;
-        ascii[ib & ASCII_BCE] = (uint8_t)(z + digit);
+        ascii[ib] = (uint8_t)(z + digit);
         t = divTen;
         remainingDigitCount -= 1;
     }
