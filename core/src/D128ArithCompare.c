@@ -35,6 +35,9 @@ static int compareBExpMagnitudeFnzFnz(int xQExp, int xBitLen, int xDigitLen,
 
 int cmpMagFnzFnz(D128 x, D128 y) {
     verify("", d128_isFNZ(x) && d128_isFNZ(y));
+    int qDelta = d128_qExp(x) - d128_qExp(y);
+    if (qDelta >= 34) { return 1; }
+    if (qDelta <= -34) { return -1; }
     U128 xCoeff = d128_u128(x);
     U128 yCoeff = d128_u128(y);
     int xBitLen = bitLen_int_128(xCoeff.dw0, xCoeff.dw1);
@@ -48,7 +51,7 @@ int cmpMagFnzFnz(D128 x, D128 y) {
     }
     U128 xAligned = xCoeff;
     U128 yAligned = yCoeff;
-    int qDelta = d128_qExp(x) - d128_qExp(y);
+    qDelta = d128_qExp(x) - d128_qExp(y);
     if (qDelta > 0) {
         xAligned = mulPow10_128_128(xAligned.dw0, xAligned.dw1, qDelta);
     } else if (qDelta < 0) {

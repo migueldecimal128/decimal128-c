@@ -169,7 +169,7 @@ static D128 addFnzFnzUnalignedLikeSign_rnd_ctx(D128 x, D128 y, Round rounding, C
     // Output is identical to the divide path, which returns quot=0 / RESIDUE_LT_HALF.
     // (Borderline Swamped -- shiftRight == digitLen(n) -- is NOT taken here: its
     // residue is leading-digit-derived, so it falls through to the divide path.)
-    if (shiftRight > d128_digitLen(n)) {
+    if (shiftRight >= 35 || shiftRight > d128_digitLen(n)) {
         // zCoeff is m filled to <= 34 digits (< 10^34, nonzero); take the
         // specialized no-trim Fully Swamped entry. The discarded n is strictly
         // less than half a ULP, so the residue is LT_HALF.
@@ -237,7 +237,7 @@ static D128 subMagUnalignedFnzFnz_rnd_ctx(bool zSign, D128 m, D128 s, Round roun
     int mDigitLen = digitLen_int_128(mCoeff.dw0, mCoeff.dw1);
     int sQ = d128_qExp(s);
     U128 sCoeff = d128_u128(s);
-    int sDigitLen = digitLen_int_128(sCoeff.dw0, sCoeff.dw1);
+    int sDigitLen = -1;
     int gap = mQ - sQ;
     if (gap < 0) {
         // |m| > |s| but qExp(m) < qExp(s): m's coefficient is the larger one.
@@ -247,7 +247,6 @@ static D128 subMagUnalignedFnzFnz_rnd_ctx(bool zSign, D128 m, D128 s, Round roun
         return finalize_128_ctx(zSign, mQ, diff, RESIDUE_EXACT, rounding, ctxnull);
     }
     verify("", mDigitLen <= 34);
-    verify("", sDigitLen <= 34);
 
     // Fully + Borderline Swamped fast path, at 34-digit (headroom) scale. s lies at
     // or below the result's least-significant digit, contributing only a sub-ULP
@@ -263,12 +262,20 @@ static D128 subMagUnalignedFnzFnz_rnd_ctx(bool zSign, D128 m, D128 s, Round roun
     int shiftM34 = imin(gap, headroom);
     int qAlign34 = mQ - shiftM34;
     int shiftS34 = qAlign34 - sQ;
-    if (shiftS34 >= sDigitLen) {
+    bool isSwamped = (shiftS34 >= 35);
+    if (!isSwamped) {
+        sDigitLen = digitLen_int_128(sCoeff.dw0, sCoeff.dw1);
+        isSwamped = (shiftS34 >= sDigitLen);
+    }
+    if (isSwamped) {
         U128 mScaled = mulPow10_128_128(mCoeff.dw0, mCoeff.dw1, shiftM34);
         if (cmp_int_128x128_pow10(mScaled.dw0, mScaled.dw1, 33) != 0) { // not 10^33
-            Residue raw = (shiftS34 > sDigitLen)
-                              ? RESIDUE_LT_HALF
-                              : residueFromDecadeWithDigitLen_128(sCoeff.dw0, sCoeff.dw1, sDigitLen);
+            Residue raw;
+            if (shiftS34 >= 35 || shiftS34 > sDigitLen) {
+                raw = RESIDUE_LT_HALF;
+            } else {
+                raw = residueFromDecadeWithDigitLen_128(sCoeff.dw0, sCoeff.dw1, sDigitLen);
+            }
             U128 z = sub_128_128x128(mScaled.dw0, mScaled.dw1, 1, 0);
             return finalizeSwampedFnz_128_ctx(zSign, qAlign34, z,
                                               residueSubtractionInverse(raw), rounding, ctxnull);
@@ -292,6 +299,9 @@ static D128 subMagUnalignedFnzFnz_rnd_ctx(bool zSign, D128 m, D128 s, Round roun
     // of s is a strictly-less-than-half residue. The subtraction borrow inverts it
     // to strictly-greater-than-half with a -1 on the coefficient; finalizeAddSubFnz
     // trims the guard digit. (Borderline Swamped, ==, falls through to the divide.)
+    if (sDigitLen == -1) {
+        sDigitLen = digitLen_int_128(sCoeff.dw0, sCoeff.dw1);
+    }
     if (shiftSRight > sDigitLen) {
         U128 z = sub_128_128x128(zCoeff.dw0, zCoeff.dw1, 1, 0);
         return finalizeAddSubFnz_128_ctx(zSign, qAlign, z,
