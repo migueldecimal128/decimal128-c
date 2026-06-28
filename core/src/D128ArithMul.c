@@ -12,8 +12,10 @@
 static D128 mulFnzFnz_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
 
 D128 d128_multiply_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
-    U256 prod = mul_256_128x128(x.ubdLo64, d128_hi49(x), y.ubdLo64, d128_hi49(y));
-    int64_t hi49Sum = d128_hi49(x) + d128_hi49(y);
+    int64_t xHi49 = d128_hi49(x);
+    int64_t yHi49 = d128_hi49(y);
+    U256 prod = mul_256_128x128(x.ubdLo64, xHi49, y.ubdLo64, yHi49);
+    int64_t hi49Sum = xHi49 + yHi49;
     int prodQExp = d128_qExp(x) + d128_qExp(y);
     bool prodSignFlag = d128_signFlag(x) != d128_signFlag(y);
     if (ushr_64_64(hi49Sum, 48) == 0 && prodQExp >= -6176 && prodQExp <= 6111
@@ -67,7 +69,8 @@ D128 d128_square_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
 
 D128 d128_square_tte(D128 x) {
     U128 x128 = d128_u128(x);
-    int prodQExp = d128_qExp(x) + d128_qExp(x);
+    int xQ = d128_qExp(x);
+    int prodQExp = xQ + xQ;
     if (x128.dw1 == 0 && prodQExp >= -6176 && prodQExp <= 6111) {
         U128 prod = mul_128_64x64(x128.dw0, x128.dw0);
         if (ushr_64_64(prod.dw1, 48) == 0) {
