@@ -14,9 +14,14 @@ int main(void) {
         mpz_ui_pow_ui(E, 10, (unsigned long)p);
         mpz_set_u128v(G, pow10_128_dw0(p), pow10_128_dw1(p));
         CHECK(mpz_cmp(E, G) == 0, "POW10[%d]", p);
+#if DECIMAL128_NATIVE_UINT128
         CHECK(POW10[p] == (unsigned __int128)((((unsigned __int128)(uint64_t)pow10_128_dw1(p)) << 64)
                                               | (uint64_t)pow10_128_dw0(p)),
               "POW10 raw[%d]", p);
+#else
+        CHECK(POW10_LO[p] == pow10_128_dw0(p) && POW10_HI[p] == pow10_128_dw1(p),
+              "POW10 raw[%d]", p);
+#endif
     }
 
     // Region B: 10^39..10^77 as (lo128, hi128) pairs, read via the dword accessors
@@ -37,7 +42,11 @@ int main(void) {
 
     // POW10 tail: indices 117..127 are zero padding.
     for (int i = 117; i <= 127; i++) {
+#if DECIMAL128_NATIVE_UINT128
         CHECK(POW10[i] == 0, "POW10 tail %d nonzero", i);
+#else
+        CHECK(POW10_LO[i] == 0 && POW10_HI[i] == 0, "POW10 tail %d nonzero", i);
+#endif
     }
 
     mpz_clears(E, G, NULL);

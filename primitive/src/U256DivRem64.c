@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "U256DivRem64.h"
 
+#include "Native128.h"        // DECIMAL128_NATIVE_UINT128 + udiv128
 #include "ReciprocalDivMG.h"  // vReciprocal_64_64_mg, divRem_q64r64_128x64x64_v_mg
 #include "Tier0.h"            // clz_int_64
 #include "Verify.h"
@@ -62,8 +63,11 @@ Quot256Rem64 divRem_q256r64_256x64(int64_t xDw0, int64_t xDw1, int64_t xDw2, int
         return mres;
     }
 
+    // <= 32-bit divisor: each running remainder r < y <= 2^32, so every
+    // (r : x_i) / y quotient fits 64 bits (the udiv128 contract).
     uint64_t q3 = (uint64_t)xDw3 / y;
     uint64_t r = (uint64_t)xDw3 % y;
+#if DECIMAL128_NATIVE_UINT128
     unsigned __int128 acc;
     acc = ((unsigned __int128)r << 64) | (uint64_t)xDw2;
     uint64_t q2 = (uint64_t)(acc / y);
@@ -74,6 +78,11 @@ Quot256Rem64 divRem_q256r64_256x64(int64_t xDw0, int64_t xDw1, int64_t xDw2, int
     acc = ((unsigned __int128)r << 64) | (uint64_t)xDw0;
     uint64_t q0 = (uint64_t)(acc / y);
     r = (uint64_t)(acc % y);
+#else
+    uint64_t q2 = udiv128(r, (uint64_t)xDw2, y, &r);
+    uint64_t q1 = udiv128(r, (uint64_t)xDw1, y, &r);
+    uint64_t q0 = udiv128(r, (uint64_t)xDw0, y, &r);
+#endif
 
     Quot256Rem64 result = {.quotDw0 = (int64_t)q0, .quotDw1 = (int64_t)q1, .quotDw2 = (int64_t)q2,
                            .quotDw3 = (int64_t)q3, .remDw0 = (int64_t)r};

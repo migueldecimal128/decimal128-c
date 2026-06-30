@@ -35,8 +35,13 @@
 // (Swift Primitive MASK54L). Carried as int64_t (the chunk kernels mask dwords).
 #define MASK54L INT64_C(0x003FFFFFFFFFFFFF)
 
+#if DECIMAL128_NATIVE_UINT128
 extern const unsigned __int128 POW10[128]; // Region A: 10^0..10^38, one u128 at p;
                                            // Region B: 10^39..10^77 (lo128,hi128) at +QUAD_BASE
+#else
+extern const int64_t POW10_LO[128]; // the lo/hi dwords of the 128 entries above
+extern const int64_t POW10_HI[128]; // (MSVC has no __int128); accessors index these
+#endif
 extern const int64_t POW5_64[16];          // 5^0..5^13
 
 // Dword read surface (core-facing): the lo/hi i64 dwords of the native u128
@@ -45,6 +50,7 @@ extern const int64_t POW5_64[16];          // 5^0..5^13
 // POW10_BCE so the read is provably in-bounds (BCE); for in-contract p the mask
 // is a no-op. Core reads only this dword surface; Primitive composes whole values
 // from these accessors.
+#if DECIMAL128_NATIVE_UINT128
 static inline int64_t pow10_128_dw0(int p) { verify("", p <= 38); return (int64_t)POW10[p & POW10_BCE]; }
 static inline int64_t pow10_128_dw1(int p) { verify("", p <= 38); return (int64_t)(POW10[p & POW10_BCE] >> 64); }
 
@@ -52,6 +58,15 @@ static inline int64_t pow10_256_dw0(int i) { return (int64_t)POW10[(POW10_QUAD_B
 static inline int64_t pow10_256_dw1(int i) { return (int64_t)(POW10[(POW10_QUAD_BASE + (i << 1)) & POW10_BCE] >> 64); }
 static inline int64_t pow10_256_dw2(int i) { return (int64_t)POW10[(POW10_QUAD_BASE + (i << 1) + 1) & POW10_BCE]; }
 static inline int64_t pow10_256_dw3(int i) { return (int64_t)(POW10[(POW10_QUAD_BASE + (i << 1) + 1) & POW10_BCE] >> 64); }
+#else
+static inline int64_t pow10_128_dw0(int p) { verify("", p <= 38); return POW10_LO[p & POW10_BCE]; }
+static inline int64_t pow10_128_dw1(int p) { verify("", p <= 38); return POW10_HI[p & POW10_BCE]; }
+
+static inline int64_t pow10_256_dw0(int i) { return POW10_LO[(POW10_QUAD_BASE + (i << 1)) & POW10_BCE]; }
+static inline int64_t pow10_256_dw1(int i) { return POW10_HI[(POW10_QUAD_BASE + (i << 1)) & POW10_BCE]; }
+static inline int64_t pow10_256_dw2(int i) { return POW10_LO[(POW10_QUAD_BASE + (i << 1) + 1) & POW10_BCE]; }
+static inline int64_t pow10_256_dw3(int i) { return POW10_HI[(POW10_QUAD_BASE + (i << 1) + 1) & POW10_BCE]; }
+#endif
 
 // Whole-value 10^p as a U128 (composed from the dword accessors). Mirrors the
 // Java/Kotlin pow10U128; used to build the POW10_34/_38 verify bounds.

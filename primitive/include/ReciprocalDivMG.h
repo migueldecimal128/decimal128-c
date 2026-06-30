@@ -4,6 +4,7 @@
 
 #include <stdint.h>
 
+#include "Native128.h" // DECIMAL128_NATIVE_UINT128 + udiv128 / umulFull / addCarry64 / subBorrow64
 #include "Quot64Rem128.h"
 #include "Quot64Rem64.h"
 
@@ -16,8 +17,9 @@
 //
 // Algorithm numbering (M&G): Alg. 3 = single-word reciprocal; Alg. 4 = DIV2BY1
 // (2-word / 1-word); Alg. 5 = DIV3BY2 (3-word / 2-word). GMP symbols invert_limb,
-// invert_pi1, udiv_qrnnd_preinv, udiv_qr_3by2. Native unsigned __int128 carries
-// the 128-bit intermediates exactly.
+// invert_pi1, udiv_qrnnd_preinv, udiv_qr_3by2. Two backends (§8.2): the native
+// bodies carry the 128-bit intermediates in `unsigned __int128`; the synth bodies
+// (MSVC) form them from dwords via the Native128.h leaves.
 
 // --- Single-word reciprocal (M&G Alg. 3, GMP invert_limb) ---
 
@@ -25,8 +27,13 @@
 // v = floor((2^128 - 1) / d) - 2^64. The value DIV2BY1 (Alg. 4) consumes.
 static inline int64_t vReciprocal_64_64_mg(int64_t d) {
     uint64_t ud = (uint64_t)d;
-    uint64_t x = -ud - 1;
+    uint64_t x = -ud - 1; // < ud since ud is normalized (>= 2^63)
+#if DECIMAL128_NATIVE_UINT128
     return (int64_t)(uint64_t)((((unsigned __int128)x << 64) | (uint64_t)-1) / ud);
+#else
+    uint64_t rem;
+    return (int64_t)udiv128(x, (uint64_t)-1, ud, &rem);
+#endif
 }
 
 // --- Two-word reciprocal (extends Alg. 3; GMP invert_pi1) ---
@@ -36,16 +43,28 @@ static inline int64_t vReciprocal_64_64_mg(int64_t d) {
 // DIV3BY2 (Alg. 5) consumes. One 128/64 divide.
 static inline int64_t vReciprocal_64_128_mg(int64_t d1in, int64_t d0in) {
     uint64_t d1 = (uint64_t)d1in, d0 = (uint64_t)d0in;
-    uint64_t x = -d1 - 1;
-    uint64_t v = (uint64_t)((((unsigned __int128)x << 64) | (uint64_t)-1) / d1);
+    uint64_t x = -d1 - 1; // < d1 since d1 is normalized (>= 2^63)
+    uint64_t v;
+#if DECIMAL128_NATIVE_UINT128
+    v = (uint64_t)((((unsigned __int128)x << 64) | (uint64_t)-1) / d1);
+#else
+    uint64_t vrem;
+    v = udiv128(x, (uint64_t)-1, d1, &vrem);
+#endif
     uint64_t p = d1 * v + d0;
     if (p < d0) {
         v -= 1;
         if (p >= d1) { v -= 1; p -= d1; }
         p -= d1;
     }
+    uint64_t t1, t0;
+#if DECIMAL128_NATIVE_UINT128
     unsigned __int128 t = (unsigned __int128)d0 * v;
-    uint64_t t1 = (uint64_t)(t >> 64), t0 = (uint64_t)t;
+    t1 = (uint64_t)(t >> 64);
+    t0 = (uint64_t)t;
+#else
+    t0 = umulFull_64_64x64(d0, v, &t1);
+#endif
     p += t1;
     if (p < t1) {
         v -= 1;
@@ -62,12 +81,21 @@ static inline int64_t vReciprocal_64_128_mg(int64_t d1in, int64_t d0in) {
 static inline Quot64Rem64 divRem_q64r64_128x64x64_v_mg(int64_t u1in, int64_t u0in,
                                                        int64_t din, int64_t vin) {
     uint64_t u1 = (uint64_t)u1in, u0 = (uint64_t)u0in, d = (uint64_t)din, v = (uint64_t)vin;
+    uint64_t q, q0;
+#if DECIMAL128_NATIVE_UINT128
     unsigned __int128 prod = (unsigned __int128)u1 * v;
     uint64_t pHi = (uint64_t)(prod >> 64), pLo = (uint64_t)prod;
     unsigned __int128 qfull = (((unsigned __int128)pHi << 64) | pLo)
                             + (((unsigned __int128)u1 << 64) | u0);
-    uint64_t q = (uint64_t)(qfull >> 64);
-    uint64_t q0 = (uint64_t)qfull;
+    q = (uint64_t)(qfull >> 64);
+    q0 = (uint64_t)qfull;
+#else
+    // (q : q0) = u1*v + (u1 : u0)
+    uint64_t pHi;
+    uint64_t pLo = umulFull_64_64x64(u1, v, &pHi);
+    uint64_t cc = addCarry64(0, pLo, u0, &q0);
+    addCarry64(cc, pHi, u1, &q);
+#endif
     q += 1;
     uint64_t r = u0 - q * d;
     if (r > q0) { q -= 1; r += d; }   // estimate one too large
@@ -86,6 +114,7 @@ static inline Quot64Rem128 divRem_q64r128_192x128x64_v_mg(int64_t n2in, int64_t 
                                                           int64_t d0in, int64_t vin) {
     uint64_t n2 = (uint64_t)n2in, n1 = (uint64_t)n1in, n0 = (uint64_t)n0in;
     uint64_t d1 = (uint64_t)d1in, d0 = (uint64_t)d0in, v = (uint64_t)vin;
+#if DECIMAL128_NATIVE_UINT128
     unsigned __int128 d = ((unsigned __int128)d1 << 64) | d0;
 
     // (q : q0) = n2*v + (n2 : n1)
@@ -107,6 +136,41 @@ static inline Quot64Rem128 divRem_q64r128_192x128x64_v_mg(int64_t n2in, int64_t 
                            .remDw0 = (int64_t)(uint64_t)rem,
                            .remDw1 = (int64_t)(uint64_t)(rem >> 64)};
     return result;
+#else
+    // (q : q0) = n2*v + (n2 : n1)
+    uint64_t pHi;
+    uint64_t pLo = umulFull_64_64x64(n2, v, &pHi);
+    uint64_t q0, q;
+    uint64_t cc = addCarry64(0, pLo, n1, &q0);
+    addCarry64(cc, pHi, n2, &q);
+
+    // q*d low 128 = (q*d0) + ((q*d1 mod 2^64) << 64)
+    uint64_t qd0h;
+    uint64_t qd0l = umulFull_64_64x64(q, d0, &qd0h);
+    uint64_t qdDw0 = qd0l;
+    uint64_t qdDw1 = qd0h + q * d1; // wrapping low 64
+
+    // rem = (n1 : n0) - (q*d) - (d1 : d0)
+    uint64_t rem0, rem1, b;
+    b = subBorrow64(0, n0, qdDw0, &rem0);
+    subBorrow64(b, n1, qdDw1, &rem1);
+    b = subBorrow64(0, rem0, d0, &rem0);
+    subBorrow64(b, rem1, d1, &rem1);
+    q += 1;
+
+    if (rem1 >= q0) { // estimate one too large
+        q -= 1;
+        uint64_t c = addCarry64(0, rem0, d0, &rem0);
+        addCarry64(c, rem1, d1, &rem1);
+    }
+    if ((rem1 > d1) || ((rem1 == d1) && (rem0 >= d0))) { // still one short (rare)
+        q += 1;
+        uint64_t b2 = subBorrow64(0, rem0, d0, &rem0);
+        subBorrow64(b2, rem1, d1, &rem1);
+    }
+    Quot64Rem128 result = {.quotDw0 = (int64_t)q, .remDw0 = (int64_t)rem0, .remDw1 = (int64_t)rem1};
+    return result;
+#endif
 }
 
 #endif

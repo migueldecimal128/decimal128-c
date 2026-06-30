@@ -4,18 +4,25 @@
 
 #include <stdint.h>
 
+#include "Native128.h" // DECIMAL128_NATIVE_UINT128 + umulFull leaf
 #include "Verify.h"
 
 // Tier 0 (PrimitiveLayer.md Section 3.2): the irreducible scalar operations.
 // Dwords cross as signed int64_t (D29); the `u` op prefix marks the unsigned
 // semantics, reached by casting to uint64_t inside the body. Per Section 8.2,
-// C's tier 0 is native -- these are always-inline wrappers over native
-// operations and the unsigned __int128 extension, so they compile to nothing
-// but the underlying instruction.
+// these are always-inline wrappers over native operations; the 64x64->128
+// product and the leading-zero count take their backend-specific form (native
+// __int128 / MSVC intrinsic) so they compile to nothing but the instruction.
 
 // High 64 bits of the unsigned 64x64 product.
 static inline int64_t umulHi_64_64x64(int64_t a, int64_t b) {
+#if DECIMAL128_NATIVE_UINT128
     return (int64_t)(((unsigned __int128)(uint64_t)a * (uint64_t)b) >> 64);
+#else
+    uint64_t hi;
+    umulFull_64_64x64((uint64_t)a, (uint64_t)b, &hi);
+    return (int64_t)hi;
+#endif
 }
 
 // Unsigned 64/64 quotient.
@@ -35,10 +42,20 @@ static inline int ucmp_int_64x64(int64_t a, int64_t b) {
     return (ua < ub) ? -1 : (ua == ub) ? 0 : 1;
 }
 
-// Leading zero count; clz_int_64(0) == 64. __builtin_clzll(0) is undefined, so
-// the zero case is guarded explicitly (a C-only concern -- Section 8.2).
+// Leading zero count; clz_int_64(0) == 64. Both __builtin_clzll(0) and MSVC's
+// _BitScanReverse64 are undefined on a zero input, so the zero case is guarded
+// explicitly first (a C-only concern -- Section 8.2).
 static inline int clz_int_64(int64_t a) {
-    return (a == 0) ? 64 : __builtin_clzll((unsigned long long)(uint64_t)a);
+    if (a == 0) {
+        return 64;
+    }
+#if defined(_MSC_VER)
+    unsigned long idx;
+    _BitScanReverse64(&idx, (unsigned __int64)(uint64_t)a);
+    return 63 - (int)idx;
+#else
+    return __builtin_clzll((unsigned long long)(uint64_t)a);
+#endif
 }
 
 // Logical right shift; n in 0..<64.

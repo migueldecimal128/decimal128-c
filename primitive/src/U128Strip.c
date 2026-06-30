@@ -12,14 +12,23 @@
 // trailingZeroBitCount). Both 64 and the masked-U128 form exceed
 // BARRETT_POW10_MAX, so the chunk computation is unaffected by the choice.
 static inline int ctz64(uint64_t v) {
-    return v == 0 ? 64 : __builtin_ctzll((unsigned long long)v);
+    if (v == 0) {
+        return 64;
+    }
+#if defined(_MSC_VER)
+    unsigned long idx;
+    _BitScanForward64(&idx, (unsigned __int64)v);
+    return (int)idx;
+#else
+    return __builtin_ctzll((unsigned long long)v);
+#endif
 }
 
 // Strips trailing zero digits from a single dword (< 10^14), descending by
 // powers of two. Returns the stripped value; *stripCount receives the count.
 static uint64_t u64StripTrailingZeroDigits(uint64_t dw, int maxToStrip, int *stripCount) {
     verify("", dw != 0);
-    verify("", dw < (uint64_t)POW10[14]); // 10^14 (Region A: one u128 per index)
+    verify("", dw < (uint64_t)pow10_128_dw0(14)); // 10^14 fits in 64 bits (dw0)
     uint64_t t = dw;
     int ntzBits = ctz64(t);
     int limit = maxToStrip;

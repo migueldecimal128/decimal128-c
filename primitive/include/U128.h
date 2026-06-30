@@ -4,10 +4,13 @@
 
 #include <stdint.h>
 
+#include "Native128.h" // DECIMAL128_NATIVE_UINT128
+
 // U128 - a pure 128-bit arithmetic magnitude (XPlatformCoreArchitecture
 // Section 4.2). A struct of two signed int64_t dwords, dw0 least significant
-// (D23). The dword field list is the uniform cross-platform surface; C reaches
-// 128-bit arithmetic through the native unsigned __int128 extension (§8.2).
+// (D23). The dword field list is the uniform cross-platform surface; the
+// native backend (§8.2) reaches 128-bit arithmetic through `unsigned __int128`,
+// the synthesize-from-limbs backend (MSVC) through the 64-bit leaf ops.
 // The arithmetic vocabulary over this type lives in U128Arith.h, mirroring the
 // Swift/Java/Kotlin U128 / U128Arith split.
 typedef struct {
@@ -15,8 +18,12 @@ typedef struct {
     int64_t dw1;
 } U128;
 
+#if defined(__SIZEOF_INT128__)
 // Pack/unpack between the dword surface and a native unsigned __int128. The
-// compiler is expected to fuse these to nothing.
+// compiler is expected to fuse these to nothing. Defined whenever the compiler
+// HAS __int128 (keyed on capability, not the selected backend) so that during
+// the MSVC port's incremental conversion a forced-synth build still compiles
+// the not-yet-converted concerns. Absent on MSVC, where every concern is synth.
 static inline unsigned __int128 u128_pack(int64_t dw0, int64_t dw1) {
     return ((unsigned __int128)(uint64_t)dw1 << 64) | (uint64_t)dw0;
 }
@@ -25,5 +32,6 @@ static inline U128 u128_unpack(unsigned __int128 v) {
     U128 r = {.dw0 = (int64_t)(uint64_t)v, .dw1 = (int64_t)(uint64_t)(v >> 64)};
     return r;
 }
+#endif
 
 #endif

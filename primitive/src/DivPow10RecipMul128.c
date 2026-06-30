@@ -3,11 +3,13 @@
 
 #include <stdbool.h>
 
-#include "Residue.h"  // Residue, RESIDUE_*
-#include "U128.h"     // u128_pack / u128_unpack, U128
-#include "U256.h"     // U256
-#include "U256Mul.h"  // mul_256_128x128
-#include "Verify.h"   // impossible
+#include "Native128.h"  // DECIMAL128_NATIVE_UINT128
+#include "Residue.h"    // Residue, RESIDUE_*
+#include "U128.h"       // u128_pack / u128_unpack, U128
+#include "U128Arith.h"  // shr_128_128, cmp_int_128x128
+#include "U256.h"       // U256
+#include "U256Mul.h"    // mul_256_128x128
+#include "Verify.h"     // impossible
 
 // M = ceil(2^S / 5^k) with S = S128 + 128: the reciprocal of 5^k scaled so
 // that multiplying the 2^(k-1)-stripped dividend by M and shifting right by S
@@ -15,6 +17,7 @@
 // half-ulp bit as the LSB. Both tables are 1-based (index 0 unused). Native
 // unsigned __int128 storage (the C native-128 direction, PrimitiveLayer.md
 // D44), composed from 64-bit halves via U128C since C has no 128-bit literal.
+#if DECIMAL128_NATIVE_UINT128
 #define U128C(hi, lo) (((unsigned __int128)(uint64_t)(hi) << 64) | (uint64_t)(lo))
 
 static const unsigned __int128 RMP10_128_M[39] = {
@@ -59,6 +62,56 @@ static const unsigned __int128 RMP10_128_M[39] = {
     U128C(0x0000000003671F73ULL, 0xB54F1C89565B9EF5ULL),  // 1/5^38
 };
 
+#else
+
+static const int64_t RMP10_128_M_LO[39] = {
+    (int64_t)0x0000000000000000ULL, (int64_t)0xCCCCCCCCCCCCCCCDULL,
+    (int64_t)0x8F5C28F5C28F5C29ULL, (int64_t)0xB22D0E5604189375ULL,
+    (int64_t)0xF4F0D844D013A92BULL, (int64_t)0x61F9F01B866E43ABULL,
+    (int64_t)0xAD31FCD24E160D89ULL, (int64_t)0x787A6520EC08D237ULL,
+    (int64_t)0xF9FB841A566D74F9ULL, (int64_t)0x2E62D01511F12A61ULL,
+    (int64_t)0xDF5AB9A2072D4427ULL, (int64_t)0x5FDEF1ED34A2A73BULL,
+    (int64_t)0x197F27F0F6E885C9ULL, (int64_t)0xE132865A5F206B07ULL,
+    (int64_t)0xC07A9C24260CF79DULL, (int64_t)0x66C87CE9B80A5FB1ULL,
+    (int64_t)0xF0ADA6175F343CC5ULL, (int64_t)0xB44909BEFEB9FAD5ULL,
+    (int64_t)0x5741CEBFCC8B9891ULL, (int64_t)0xB0D29598F4F1E837ULL,
+    (int64_t)0x446BAA23D2EC729BULL, (int64_t)0xA7BEED3F6FC16EBDULL,
+    (int64_t)0xB9658A9926345897ULL, (int64_t)0x4A289DD6DC14F03DULL,
+    (int64_t)0xEA76A58924D52CE5ULL, (int64_t)0xFBB1544EA0F76F61ULL,
+    (int64_t)0x962776A54D92BF81ULL, (int64_t)0x1E07E48775EA264DULL,
+    (int64_t)0x1806506C5E54EB71ULL, (int64_t)0xACD1D9F04B7722C1ULL,
+    (int64_t)0xE14FC31A1258379BULL, (int64_t)0x5A1FE7A407567CA5ULL,
+    (int64_t)0xA29CCA5D33EF0C77ULL, (int64_t)0xD0FADD61ECB1AD8BULL,
+    (int64_t)0xF69892AD2F56BC4FULL, (int64_t)0xF87A0EF0F2ABC9D9ULL,
+    (int64_t)0x5A5CE4B4B77942F5ULL, (int64_t)0x8A8B8EAEAFCA1AC9ULL,
+    (int64_t)0xB54F1C89565B9EF5ULL,
+};
+
+static const int64_t RMP10_128_M_HI[39] = {
+    (int64_t)0x0000000000000000ULL, (int64_t)0xCCCCCCCCCCCCCCCCULL,
+    (int64_t)0x28F5C28F5C28F5C2ULL, (int64_t)0x4189374BC6A7EF9DULL,
+    (int64_t)0x346DC5D63886594AULL, (int64_t)0x14F8B588E368F084ULL,
+    (int64_t)0x0431BDE82D7B634DULL, (int64_t)0x01AD7F29ABCAF485ULL,
+    (int64_t)0x015798EE2308C39DULL, (int64_t)0x0112E0BE826D694BULL,
+    (int64_t)0x006DF37F675EF6EAULL, (int64_t)0x0015FD7FE1796495ULL,
+    (int64_t)0x00119799812DEA11ULL, (int64_t)0x000E12E13424BB40ULL,
+    (int64_t)0x0005A126E1A84AE6ULL, (int64_t)0x000480EBE7B9D585ULL,
+    (int64_t)0x0000734ACA5F6226ULL, (int64_t)0x0000B877AA3236A4ULL,
+    (int64_t)0x000024E4BBA3A487ULL, (int64_t)0x0000760F253EDB4AULL,
+    (int64_t)0x000002F394219248ULL, (int64_t)0x00000971DA05074DULL,
+    (int64_t)0x0000078E480405D7ULL, (int64_t)0x00000305B6680256ULL,
+    (int64_t)0x000001357C299A88ULL, (int64_t)0x0000003DE5A1EBB4ULL,
+    (int64_t)0x000000318481895DULL, (int64_t)0x00000009E74D1B79ULL,
+    (int64_t)0x00000007EC3DAF94ULL, (int64_t)0x000000065697BFA9ULL,
+    (int64_t)0x0000000A2425FF75ULL, (int64_t)0x000000040E759962ULL,
+    (int64_t)0x0000000067D88F56ULL, (int64_t)0x00000000A6274BBDULL,
+    (int64_t)0x00000000213B0F25ULL, (int64_t)0x000000001A95A5B7ULL,
+    (int64_t)0x000000002A890926ULL, (int64_t)0x0000000011039D42ULL,
+    (int64_t)0x0000000003671F73ULL,
+};
+
+#endif
+
 static const uint8_t RMP10_128_S128[39] = {
     0, 2, 2, 5, 7, 8, 8, 9, 11, 13, 14, 14, 16, 18, 19, 21, 20, 23, 23, 27,
     24, 28, 30, 31, 32, 32, 34, 34, 36, 38, 41, 42, 41, 44, 44, 46, 49, 50, 50};
@@ -66,32 +119,36 @@ static const uint8_t RMP10_128_S128[39] = {
 Quot128Residue divPow10_q128res_128_recipmul(int64_t xDw0, int64_t xDw1, int pow10) {
     if (pow10 > 0 && pow10 <= 38) {
         int k = pow10;
+        int64_t mLo, mHi;
+#if DECIMAL128_NATIVE_UINT128
         unsigned __int128 M = RMP10_128_M[pow10];
+        mLo = (int64_t)(uint64_t)M;
+        mHi = (int64_t)(uint64_t)(M >> 64);
+#else
+        mLo = RMP10_128_M_LO[pow10];
+        mHi = RMP10_128_M_HI[pow10];
+#endif
         int S128 = RMP10_128_S128[pow10];  // = S - 128
 
-        unsigned __int128 x = u128_pack(xDw0, xDw1);
-
         // Strip k-1 low bits (the 2^(k-1) factor of 10^k); track as sticky.
-        unsigned __int128 dividendAlfa = x >> (k - 1);
-        unsigned __int128 alfaMask = ((unsigned __int128)1 << (k - 1)) - 1;
-        bool stickyAlfa = (x & alfaMask) != 0;
+        // k-1 is in 0..37 (< 64), so the stripped bits live in the low dword.
+        U128 alfa = shr_128_128(xDw0, xDw1, k - 1);
+        uint64_t alfaMask = (k > 1) ? ((((uint64_t)1) << (k - 1)) - 1) : 0;
+        bool stickyAlfa = ((uint64_t)xDw0 & alfaMask) != 0;
 
         // 256-bit product of the stripped dividend by the 5^k reciprocal.
-        U128 alfa = u128_unpack(dividendAlfa);
-        int64_t mLo = (int64_t)(uint64_t)M;
-        int64_t mHi = (int64_t)(uint64_t)(M >> 64);
         U256 p = mul_256_128x128(alfa.dw0, alfa.dw1, mLo, mHi);
-        unsigned __int128 pHigh = u128_pack(p.dw2, p.dw3);
-        unsigned __int128 pLow = u128_pack(p.dw0, p.dw1);
 
         // quotPlusRound = prod >> S; q = quotPlusRound >> 1; round bit is LSB.
-        unsigned __int128 quotPlusRound = pHigh >> S128;
-        unsigned __int128 q = quotPlusRound >> 1;
-        bool roundBit = (quotPlusRound & 1) != 0;
+        U128 quotPlusRound = shr_128_128(p.dw2, p.dw3, S128);
+        U128 q = shr_128_128(quotPlusRound.dw0, quotPlusRound.dw1, 1);
+        bool roundBit = ((uint64_t)quotPlusRound.dw0 & 1) != 0;
 
-        // stickyBeta: (prod mod 2^S) >= M, without a 256-bit compare.
-        unsigned __int128 highFrac = pHigh & (((unsigned __int128)1 << S128) - 1);
-        bool stickyBeta = (highFrac != 0) || (pLow >= M);
+        // stickyBeta: (prod mod 2^S) >= M, without a 256-bit compare. S128 is in
+        // 2..50 (< 64), so the low-S128 fraction lives in pHigh's low dword (p.dw2).
+        uint64_t fracMask = (((uint64_t)1) << S128) - 1;
+        bool highFracNonzero = ((uint64_t)p.dw2 & fracMask) != 0;
+        bool stickyBeta = highFracNonzero || (cmp_int_128x128(p.dw0, p.dw1, mLo, mHi) >= 0);
 
         bool sticky = stickyAlfa || stickyBeta;
 
@@ -106,8 +163,7 @@ Quot128Residue divPow10_q128res_128_recipmul(int64_t xDw0, int64_t xDw1, int pow
             residue = RESIDUE_EXACT;
         }
 
-        U128 qu = u128_unpack(q);
-        Quot128Residue result = {.quotDw0 = qu.dw0, .quotDw1 = qu.dw1, .residue = residue};
+        Quot128Residue result = {.quotDw0 = q.dw0, .quotDw1 = q.dw1, .residue = residue};
         return result;
     }
     impossible("why am I here?");

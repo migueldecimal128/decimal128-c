@@ -1,36 +1,35 @@
 // SPDX-License-Identifier: MIT
 #include "CalcBitLenDigitLen.h"
 
-#include "PrimitiveTables.h"
-#include "U128.h" // u128_pack
-#include "Verify.h" // verify (digitLen_int_32)
+#include "PrimitiveTables.h" // pow10 accessors, cmp_int_128x128_pow10
+#include "Tier0.h"           // clz_int_64
+#include "U256.h"            // cmp_int_256x256
+#include "Verify.h"          // verify (digitLen_int_32)
 
-// Leading-zero count of an unsigned __int128; clz128(0) == 128.
-static inline int clz128(unsigned __int128 v) {
-    uint64_t hi = (uint64_t)(v >> 64);
-    uint64_t lo = (uint64_t)v;
+// Backend-agnostic: 128/256-bit length is expressed through the dword primitives
+// (clz_int_64, cmp_int_128x128_pow10, cmp_int_256x256) and the pow10 accessors,
+// so no `unsigned __int128` appears here -- the native form fuses through those
+// inlines to the same code, and the synth (MSVC) form composes from dwords.
+
+// Leading-zero count of a 128-bit value from its dwords; clz128(0,0) == 128.
+static inline int clz128(int64_t lo, int64_t hi) {
     if (hi != 0) {
-        return __builtin_clzll((unsigned long long)hi);
+        return clz_int_64(hi);
     }
     if (lo != 0) {
-        return 64 + __builtin_clzll((unsigned long long)lo);
+        return 64 + clz_int_64(lo);
     }
     return 128;
 }
 
-// 10^p as a 128-bit value: a direct native-u128 element read (Region A).
-static inline unsigned __int128 pow10_128(int p) {
-    return POW10[p & POW10_BCE];
-}
-
 int bitLen_int_128(int64_t xDw0, int64_t xDw1) {
-    return 128 - clz128(u128_pack(xDw0, xDw1));
+    return 128 - clz128(xDw0, xDw1);
 }
 
 int digitLen_int_128_withBitLen(int64_t xDw0, int64_t xDw1, int bitLen) {
     int loDigitCount = (bitLen * 1233) >> 12;
     int hiDigitCount = loDigitCount + 1;
-    if (u128_pack(xDw0, xDw1) < pow10_128(loDigitCount)) {
+    if (cmp_int_128x128_pow10(xDw0, xDw1, loDigitCount) < 0) {
         return loDigitCount;
     }
     return hiDigitCount;
@@ -42,9 +41,9 @@ int digitLen_int_128(int64_t xDw0, int64_t xDw1) {
 
 int bitLen_int_256(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3) {
     if ((xDw2 | xDw3) != 0) {
-        return 256 - clz128(u128_pack(xDw2, xDw3));
+        return 256 - clz128(xDw2, xDw3);
     }
-    return 128 - clz128(u128_pack(xDw0, xDw1));
+    return 128 - clz128(xDw0, xDw1);
 }
 
 int digitLen_int_256_withBitLen(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3, int bitLen) {
@@ -58,18 +57,9 @@ int digitLen_int_256_withBitLen(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_
         loDigitCount = 39;
     }
     int b = loDigitCount - 39; // 0-based quad index
-    // Unsigned 256-bit compare x < 10^loDigitCount over the two halves.
-    int idx = POW10_QUAD_BASE + (b << 1);
-    unsigned __int128 pHi = POW10[(idx + 1) & POW10_BCE];
-    unsigned __int128 xHi = u128_pack(xDw2, xDw3);
-    int less;
-    if (xHi != pHi) {
-        less = xHi < pHi;
-    } else {
-        unsigned __int128 pLo = POW10[idx & POW10_BCE];
-        unsigned __int128 xLo = u128_pack(xDw0, xDw1);
-        less = xLo < pLo;
-    }
+    // Unsigned 256-bit compare x < 10^loDigitCount (Region B quad b).
+    int less = cmp_int_256x256(xDw0, xDw1, xDw2, xDw3, pow10_256_dw0(b), pow10_256_dw1(b),
+                               pow10_256_dw2(b), pow10_256_dw3(b)) < 0;
     return less ? loDigitCount : loDigitCount + 1;
 }
 
@@ -82,13 +72,20 @@ int digitLen_int_256(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3) {
 }
 
 // Bit length of a non-negative int; calcBitLenInt(0) == 0 (matches Swift's
-// leadingZeroBitCount path). Platform-local helper (D6).
+// leadingZeroBitCount path). Platform-local helper (D6). The 32-bit clz takes
+// its backend-specific form (builtin / MSVC intrinsic); zero is guarded first.
 static inline int calcBitLenInt(int x) {
     verify("", x >= 0);
     if (x == 0) {
         return 0;
     }
+#if defined(_MSC_VER)
+    unsigned long idx;
+    _BitScanReverse(&idx, (unsigned long)(unsigned int)x);
+    return (int)idx + 1;
+#else
     return 32 - __builtin_clz((unsigned int)x);
+#endif
 }
 
 // Digit length of a 64-bit value given its bit length, via the shared
