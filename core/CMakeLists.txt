@@ -50,8 +50,11 @@ add_library(core
     src/BasicFinance.c
 )
 target_include_directories(core PUBLIC include)
-target_link_libraries(core PUBLIC primitive m) # m: sqrt() in U256Sqrt
-target_compile_options(core PRIVATE -Wall -Wextra)
+target_link_libraries(core PUBLIC primitive)
+if(NOT WIN32)
+    target_link_libraries(core PUBLIC m) # libm: sqrt() in U256Sqrt; on the MSVC CRT it is built in
+endif()
+target_compile_options(core PRIVATE ${DECIMAL128C_WARN_FLAGS})
 # VERIFY_ENABLED defaults to 1 via Verify.h; respect a user-supplied override
 # (e.g., -DCMAKE_C_FLAGS="-DVERIFY_ENABLED=0") from the bench build.
 
@@ -68,6 +71,7 @@ endforeach()
 # big-integer oracle the primitive layer uses).
 find_path(GMP_INCLUDE_DIR gmp.h HINTS /opt/homebrew/opt/gmp/include /usr/local/opt/gmp/include)
 find_library(GMP_LIBRARY NAMES gmp HINTS /opt/homebrew/opt/gmp/lib /usr/local/opt/gmp/lib)
+if(GMP_LIBRARY) # skipped where libgmp is unavailable (e.g. the MSVC Windows CI)
 foreach(t test_core_divpow10 test_core_div256 test_core_mg test_core_sqrt)
     add_executable(${t} tests/${t}.c)
     target_link_libraries(${t} PRIVATE core ${GMP_LIBRARY})
@@ -75,3 +79,4 @@ foreach(t test_core_divpow10 test_core_div256 test_core_mg test_core_sqrt)
     target_compile_definitions(${t} PRIVATE VERIFY_ENABLED=1)
     add_test(NAME ${t} COMMAND ${t})
 endforeach()
+endif() # GMP_LIBRARY

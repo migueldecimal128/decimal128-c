@@ -27,7 +27,7 @@ set(ROSETTA_SOURCES
 add_library(rosetta ${ROSETTA_SOURCES})
 target_include_directories(rosetta PUBLIC include)
 target_link_libraries(rosetta PUBLIC core)
-target_compile_options(rosetta PRIVATE -Wall -Wextra)
+target_compile_options(rosetta PRIVATE ${DECIMAL128C_WARN_FLAGS})
 target_compile_definitions(rosetta PRIVATE VERIFY_ENABLED=1)
 
 # Public-API ("wrapper") variant: the identical harness, but the dispatch arm
@@ -39,7 +39,7 @@ target_compile_definitions(rosetta PRIVATE VERIFY_ENABLED=1)
 add_library(rosetta_pub ${ROSETTA_SOURCES})
 target_include_directories(rosetta_pub PUBLIC include)
 target_link_libraries(rosetta_pub PUBLIC core)
-target_compile_options(rosetta_pub PRIVATE -Wall -Wextra)
+target_compile_options(rosetta_pub PRIVATE ${DECIMAL128C_WARN_FLAGS})
 target_compile_definitions(rosetta_pub PRIVATE VERIFY_ENABLED=1 ROSETTA_PUBLIC_API)
 
 # --- tests ---

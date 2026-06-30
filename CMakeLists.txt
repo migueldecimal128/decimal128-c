@@ -18,7 +18,18 @@ enable_testing()
 # every TU instantiates) for uniformity. Note: GCC scopes -fwrapv to +/-/*;
 # logical bit-assembly shifts whose result can exceed the signed range stay
 # spelled as unsigned shifts, which are defined everywhere regardless.
-add_compile_options(-fwrapv)
+# MSVC has no -fwrapv (and rejects the flag); it compiles signed overflow as
+# two's-complement wrap in practice, so the same arithmetic holds there.
+if(NOT MSVC)
+    add_compile_options(-fwrapv)
+endif()
+
+# Warning flags differ by toolchain; -Wall/-Wextra are GCC/Clang spellings.
+if(MSVC)
+    set(DECIMAL128C_WARN_FLAGS "")
+else()
+    set(DECIMAL128C_WARN_FLAGS -Wall -Wextra)
+endif()
 
 # Link-Time Optimization in Release builds. The core's hot arithmetic chain
 # (add -> divPow10 -> finalize) spans translation units by design -- the
@@ -36,7 +47,8 @@ add_compile_options(-fwrapv)
 # the win; build consumers Release/`-flto` (or link the core via `-flto`) for the
 # full effect. Disable with -DDECIMAL128C_NO_LTO=ON.
 option(DECIMAL128C_NO_LTO "Disable Link-Time Optimization in Release builds" OFF)
-if(NOT DECIMAL128C_NO_LTO)
+# -flto is the GCC/Clang spelling; skip on MSVC (its LTO is /GL + /LTCG).
+if(NOT DECIMAL128C_NO_LTO AND NOT MSVC)
     string(APPEND CMAKE_C_FLAGS_RELEASE " -flto")
     string(APPEND CMAKE_CXX_FLAGS_RELEASE " -flto")
     string(APPEND CMAKE_EXE_LINKER_FLAGS_RELEASE " -flto")

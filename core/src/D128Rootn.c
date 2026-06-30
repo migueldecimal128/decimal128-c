@@ -8,6 +8,7 @@
 #include "D128Pow.h"            // d128_pow_rnd_ctxnull
 #include "D128Sqrt.h"           // d128_sqrt_rnd_ctxnull, d128_sqrt_tte
 #include "InvalidCause.h"
+#include "Tier0.h" // popcount_int_64, ctz_int_64
 #include "Verify.h"
 
 // Ported from the Swift reference (D128Rootn.swift). Intermediate sqrt steps use
@@ -18,10 +19,10 @@ static D128 rootnFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
     // |n| as an unsigned magnitude (handles n == INT32_MIN without overflow).
     uint64_t nAbs = n < 0 ? (uint64_t)(-(int64_t)n) : (uint64_t)n;
 
-    if (__builtin_popcountll(nAbs) == 1) {
+    if (popcount_int_64((int64_t)nAbs) == 1) {
         // |n| is a power of two: sqrt applied `shifts` times. Intermediate roots
         // are quiet/ties-to-even; the last honors the caller's rounding + flags.
-        int shifts = __builtin_ctzll(nAbs);
+        int shifts = ctz_int_64((int64_t)nAbs);
         D128 z = x;
         for (int i = 0; i < shifts; i++) {
             z = (i == shifts - 1) ? d128_sqrt_rnd_ctxnull(z, rounding, ctxnull) : d128_sqrt_tte(z);

@@ -8,6 +8,7 @@
 #include "D128ArithMul.h"     // d128_square_rnd_ctxnull, d128_multiply_rnd_ctxnull
 #include "Finalize.h"         // finalize_128_ctxnull, finalizeOverflow_ctxnull, finalizeUnderflowFullySwamped
 #include "PrimitiveTables.h"  // pow10U128
+#include "Tier0.h"            // clz_int_64
 #include "Verify.h"
 
 // IEEE 754-2019 §9.2 pown — ported from the Swift reference (D128Pown.swift):
@@ -77,7 +78,7 @@ static D128 pownFNZ_powGE3(D128 x, int n, Round rounding, Context *ctxnull) {
     // multiplies, so no separate sign bookkeeping in the loop.
     D128 m = x;
     D128 z = m;
-    int64_t bit = (int64_t)1 << (62 - __builtin_clzll((uint64_t)n));
+    int64_t bit = (int64_t)1 << (62 - clz_int_64((int64_t)n));
     while (bit != 0) {
         z = d128_square_rnd_ctxnull(z, rounding, ctxnull);
         if (((int64_t)n & bit) != 0) {

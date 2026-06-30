@@ -19,7 +19,7 @@ add_library(primitive
     src/Residue.c
 )
 target_include_directories(primitive PUBLIC include)
-target_compile_options(primitive PRIVATE -Wall -Wextra)
+target_compile_options(primitive PRIVATE ${DECIMAL128C_WARN_FLAGS})
 target_compile_definitions(primitive PRIVATE VERIFY_ENABLED=1)
 
 # A synth-backend twin of the primitive lib: the same sources forced to the
@@ -44,7 +44,7 @@ add_library(primitive_synth
     src/Residue.c
 )
 target_include_directories(primitive_synth PUBLIC include)
-target_compile_options(primitive_synth PRIVATE -Wall -Wextra)
+target_compile_options(primitive_synth PRIVATE ${DECIMAL128C_WARN_FLAGS})
 target_compile_definitions(primitive_synth PRIVATE VERIFY_ENABLED=1 DECIMAL128C_FORCE_SYNTH128)
 
 # --- tests ---
@@ -52,6 +52,11 @@ target_compile_definitions(primitive_synth PRIVATE VERIFY_ENABLED=1 DECIMAL128C_
 # targets. HINTS cover Homebrew on Apple Silicon and Intel.
 find_path(GMP_INCLUDE_DIR gmp.h HINTS /opt/homebrew/opt/gmp/include /usr/local/opt/gmp/include)
 find_library(GMP_LIBRARY NAMES gmp HINTS /opt/homebrew/opt/gmp/lib /usr/local/opt/gmp/lib)
+
+# The GMP-oracle tests (and their synth twins) are skipped where libgmp is
+# unavailable -- notably the MSVC Windows CI, where the Rosetta conformance suite
+# is the validation instead.
+if(GMP_LIBRARY)
 
 # GMP-oracle tests (link primitive for impossible/, gmp for the oracle).
 # GMP-oracle tests. Each builds twice: the native variant (link primitive) and a
@@ -78,6 +83,8 @@ foreach(t ${GMP_ORACLE_TESTS})
     add_test(NAME ${t}_synth COMMAND ${t}_synth)
 endforeach()
 
+endif() # GMP_LIBRARY
+
 # No-GMP tests (still link primitive for impossible).
 add_executable(test_residue tests/test_residue.c)
 target_link_libraries(test_residue PRIVATE primitive)
@@ -85,9 +92,12 @@ target_compile_definitions(test_residue PRIVATE VERIFY_ENABLED=1)
 add_test(NAME test_residue COMMAND test_residue)
 
 # Fork-based death tests: each trap runs in a child checked for abnormal exit.
+# POSIX fork() -- skipped on Windows (the MSVC CI relies on the Rosetta suite).
+if(NOT WIN32)
 foreach(t test_u256add_trap test_u256mul_trap test_mulpow10_trap test_div_trap)
     add_executable(${t} tests/${t}.c)
     target_link_libraries(${t} PRIVATE primitive)
     target_compile_definitions(${t} PRIVATE VERIFY_ENABLED=1)
     add_test(NAME ${t} COMMAND ${t})
 endforeach()
+endif() # NOT WIN32

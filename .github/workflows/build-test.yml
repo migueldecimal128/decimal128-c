@@ -22,3 +22,21 @@ jobs:
         run: cmake --build build
       - name: Test
         run: ctest --test-dir build --output-on-failure
+
+  # MSVC x64 build of the synthesize-from-limbs 128-bit backend (no __int128).
+  # libgmp is not available, so the CMake guards skip the GMP-oracle unit tests
+  # and the POSIX fork death tests; the Rosetta conformance suite (dectest /
+  # fptest / Intel / native, engine + public-umbrella) is the validation here.
+  # -A x64 is required: the VS generator can default to Win32, where the x64
+  # wide-arithmetic intrinsics (_umul128 / _udiv128 / _addcarry_u64) do not exist.
+  build-test-windows:
+    name: build-test (windows-msvc-x64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure (MSVC x64)
+        run: cmake -S . -B build -A x64
+      - name: Build
+        run: cmake --build build --config Release
+      - name: Test (Rosetta conformance)
+        run: ctest --test-dir build -C Release --output-on-failure

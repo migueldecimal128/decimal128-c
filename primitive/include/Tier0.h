@@ -58,6 +58,30 @@ static inline int clz_int_64(int64_t a) {
 #endif
 }
 
+// Trailing zero count; ctz_int_64(0) == 64. Both __builtin_ctzll(0) and MSVC's
+// _BitScanForward64 are undefined on zero, so it is guarded first.
+static inline int ctz_int_64(int64_t a) {
+    if (a == 0) {
+        return 64;
+    }
+#if defined(_MSC_VER)
+    unsigned long idx;
+    _BitScanForward64(&idx, (unsigned __int64)(uint64_t)a);
+    return (int)idx;
+#else
+    return __builtin_ctzll((unsigned long long)(uint64_t)a);
+#endif
+}
+
+// Population count (number of set bits).
+static inline int popcount_int_64(int64_t a) {
+#if defined(_MSC_VER)
+    return (int)__popcnt64((unsigned __int64)(uint64_t)a);
+#else
+    return __builtin_popcountll((unsigned long long)(uint64_t)a);
+#endif
+}
+
 // Logical right shift; n in 0..<64.
 static inline int64_t ushr_64_64(int64_t a, int n) {
     verify("", n >= 0 && n < 64);
