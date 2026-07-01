@@ -5,7 +5,7 @@
 
 #include "U128Strip.h" // strip_s128sc_128, Stripped128StripCount
 
-static int imin(int a, int b) { return a < b ? a : b; }
+static int imin(int a, int b) { return (a < b) ? a : b; }
 
 D128 stripTrailingZerosImpl(D128 x, int maxToStrip, Context *ctxnull) {
     (void)ctxnull;

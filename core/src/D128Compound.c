@@ -25,15 +25,15 @@ static D128 compoundFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
             return ctxSignalDivByZero_ctxnull(ctxnull, false); // +inf
         }
         // n > 0 -> +0 with the preferred exponent floor(n*min(0, Q(x))).
-        int nCapped = n < 10000 ? n : 10000;
+        int nCapped = (n < 10000) ? n : 10000;
         int qx = d128_qExp(x);
-        return d128_zero(false, nCapped * (qx < 0 ? qx : 0));
+        return d128_zero(false, nCapped * ((qx < 0) ? qx : 0));
     }
     D128 result = d128_pown_rnd_ctxnull(t, n, rounding, ctxnull);
     if (d128_isZER(result)) {
-        int64_t absN = (int64_t)n < 0 ? -(int64_t)n : (int64_t)n;
+        int64_t absN = ((int64_t)n < 0) ? -(int64_t)n : (int64_t)n;
         int qx = d128_qExp(x);
-        int64_t qp = absN * (int64_t)(qx < 0 ? qx : 0);
+        int64_t qp = absN * (int64_t)((qx < 0) ? qx : 0);
         if (qp > 6111) { qp = 6111; }
         if (qp < -6176) { qp = -6176; }
         return d128_zero(false, (int)qp);

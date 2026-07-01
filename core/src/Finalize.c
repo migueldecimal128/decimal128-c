@@ -35,7 +35,7 @@ static U128 u128_one(void) {
     return v;
 }
 
-static int imax(int a, int b) { return a > b ? a : b; }
+static int imax(int a, int b) { return (a > b) ? a : b; }
 
 D128 finalize_128_ctxnull(bool sign, int qExpIn, U128 coeffIn, Residue residueIn,
                       Round rounding, Context *ctxnull) {
@@ -123,7 +123,7 @@ D128 finalizeSwampedFnz_128_ctxnull(bool sign, int qExp, U128 coeff, Residue res
     }
     D128 z = decimalFNZ_64x64(sign, qExp, coeff0, coeff1);
     // The residue is never exact, so the result is always inexact.
-    return ctxnull != NULL ? ctxSignalInexact_ctxnull(ctxnull, z) : z;
+    return ctxnull != (NULL) ? ctxSignalInexact_ctxnull(ctxnull, z) : z;
 }
 
 static D128 finalize_128_nonTrivial_ctxnull(bool sign, int qExpIn, U128 coeffIn,

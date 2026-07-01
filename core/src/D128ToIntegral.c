@@ -47,7 +47,7 @@ D128 roundToIntegral128_ctxnull(D128 x, Round rounding, Context *ctxnull, bool s
         }
         bool isOdd = false;
         bool roundUp = needsRoundUp(rounding, xSign, isOdd, residue);
-        D128 z = roundUp ? decimalFNZ_64x64(xSign, 0, 1, 0) : d128_zero(xSign, 0);
+        D128 z = (roundUp) ? decimalFNZ_64x64(xSign, 0, 1, 0) : d128_zero(xSign, 0);
         if (!suppressInexact && ctxnull != NULL) {
             return ctxSignalInexact_ctxnull(ctxnull, z);
         }
@@ -59,7 +59,7 @@ D128 roundToIntegral128_ctxnull(D128 x, Round rounding, Context *ctxnull, bool s
     Quot128Residue qr = div_128_pow10_q128res(d128_u128(x), fracDigitLen);
     U128 coeff = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
     Residue residue = qr.residue;
-    Context *ctxForFinalize = suppressInexact ? NULL : ctxnull;
+    Context *ctxForFinalize = (suppressInexact) ? NULL : ctxnull;
     return finalize_128_ctxnull(xSign, 0, coeff, residue, rounding, ctxForFinalize);
 }
 
@@ -174,7 +174,7 @@ int64_t d128ConvertToInt64_ctxnull(D128 x, Round rounding, bool suppressInexact,
                 int64_t r0Initial = qr.quotDw0;
                 bool isOdd = (r0Initial & 1) != 0;
                 bool roundUp = needsRoundUp(rounding, sign, isOdd, residue);
-                int64_t r0 = roundUp ? r0Initial + 1 : r0Initial;
+                int64_t r0 = (roundUp) ? r0Initial + 1 : r0Initial;
 
                 if (r0 >= 0 || (r0 == INT64_MIN && sign)) {
                     int64_t ret = (r0 ^ signMask) - signMask;

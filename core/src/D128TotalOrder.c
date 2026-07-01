@@ -7,10 +7,10 @@
 #include "U128Arith.h"        // cmp_int_128x128
 #include "Verify.h"
 
-static int cmpInt(int a, int b) { return a < b ? -1 : (a > b ? 1 : 0); }
+static int cmpInt(int a, int b) { return (a < b) ? -1 : ((a > b) ? 1 : 0); }
 
 // (cmp ^ signMask) - signMask: cmp when signMask == 0, -cmp when signMask == -1.
-static int negateForSign(int cmp, int signMask) { return signMask == 0 ? cmp : -cmp; }
+static int negateForSign(int cmp, int signMask) { return signMask == (0) ? cmp : -cmp; }
 
 static int compareTotalOrderMagFnzFnz(D128 x, D128 y) {
     int cmpMag = cmpMagFnzFnz(x, y);
@@ -29,7 +29,7 @@ static int compareTotalOrderMagNaN(D128 x, D128 y, bool xNaN, bool yNaN) {
     bool xSNAN = d128_isSNAN(x);
     bool ySNAN = d128_isSNAN(y);
     if (xSNAN != ySNAN) {
-        return xSNAN ? -1 : 1;
+        return (xSNAN) ? -1 : 1;
     }
     // Same NaN kind: order by payload.
     U128 xPayload = d128_nanPayload(x);
@@ -42,7 +42,7 @@ static int totalOrderCompareMagNonNaN(D128 x, D128 y) {
         return compareTotalOrderMagFnzFnz(x, y);
     }
     if (d128_isINF(x)) {
-        return d128_isINF(y) ? 0 : 1;
+        return (d128_isINF(y)) ? 0 : 1;
     }
     if (d128_isINF(y)) {
         return -1;

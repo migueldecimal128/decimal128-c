@@ -12,7 +12,7 @@
 #include "DivPow10.h"           // div_128_pow10_q128res
 #include "Verify.h"
 
-static int imin(int a, int b) { return a < b ? a : b; }
+static int imin(int a, int b) { return (a < b) ? a : b; }
 
 static D38 addAlignedLikeSign(D38 x, D38 y) {
     U128 sum = add_128_128x128(x.coeffLo64, x.coeffHi64, y.coeffLo64, y.coeffHi64);
@@ -30,7 +30,7 @@ static D38 addAlignedUnlikeSign(D38 x, D38 y) {
         return D38_ZERO;
     }
     // swapped means |x| < |y|: flip the sign.
-    return d38_fromQExpAndSignBit_64x64(x.qExpAndSignBit ^ (ds.swap ? 1 : 0), ds.diffDw0, ds.diffDw1);
+    return d38_fromQExpAndSignBit_64x64(x.qExpAndSignBit ^ ((ds.swap) ? 1 : 0), ds.diffDw0, ds.diffDw1);
 }
 
 static D38 addUnalignedLikeSign(D38 x, D38 y) {
@@ -63,7 +63,7 @@ static D38 addUnalignedLikeSign(D38 x, D38 y) {
         zU128 = add_128_128x128(zU128.dw0, zU128.dw1, n.coeffLo64, n.coeffHi64);
         residue = RESIDUE_EXACT;
     } else if (shiftRight > nDigitLen) {
-        residue = d38_isZero(n) ? RESIDUE_EXACT : RESIDUE_LT_HALF;
+        residue = (d38_isZero(n)) ? RESIDUE_EXACT : RESIDUE_LT_HALF;
     } else if (shiftRight == nDigitLen) {
         U128 nU128 = d38_u128(n);
         residue = residueFromDecadeWithDigitLen_128(nU128.dw0, nU128.dw1, nDigitLen);

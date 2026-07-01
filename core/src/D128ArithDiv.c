@@ -19,7 +19,7 @@
 #include "U256Div.h"              // u256DivResidue_128
 #include "Verify.h"
 
-static int imin(int a, int b) { return a < b ? a : b; }
+static int imin(int a, int b) { return (a < b) ? a : b; }
 
 // PT fast path: divide by a power of ten (value 10^(m + qExp(y))).
 // The result is exact and keeps the dividend's coefficient: Cx * 10^(qPreferred - m),

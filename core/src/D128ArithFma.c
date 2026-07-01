@@ -15,8 +15,8 @@
 #include "U256Mul.h"            // mul_256_128x128
 #include "Verify.h"
 
-static int imin(int a, int b) { return a < b ? a : b; }
-static int imax(int a, int b) { return a > b ? a : b; }
+static int imin(int a, int b) { return (a < b) ? a : b; }
+static int imax(int a, int b) { return (a > b) ? a : b; }
 static bool u256IsZero(U256 v) { return (v.dw0 | v.dw1 | v.dw2 | v.dw3) == 0; }
 
 static D128 fmaSlow_rnd_ctxnull(D128 x, D128 y, D128 a, U256 prod, Round rounding, Context *ctxnull);

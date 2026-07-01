@@ -50,7 +50,7 @@ static FiniteParseResult finiteFailure(ParseStatus status) {
     return r;
 }
 
-static int imax(int a, int b) { return a > b ? a : b; }
+static int imax(int a, int b) { return (a > b) ? a : b; }
 
 // MARK: - Byte cursor
 
@@ -118,7 +118,7 @@ static FiniteParseResult parseFiniteValueText(bool sign, uint8_t chFirst, Txt *t
             } else {
                 residue = residueMerge(residue, residueFromDecimalDigit(d));
             }
-            fractionalDigitCount += hasDot ? 1 : 0;
+            fractionalDigitCount += (hasDot) ? 1 : 0;
 
         } else if (ch == ascii_dot) {
             if (hasDot) {
@@ -181,7 +181,7 @@ static FiniteParseResult parseFiniteValueText(bool sign, uint8_t chFirst, Txt *t
         return finiteFailure(PARSE_STATUS_UNEXPECTED_CHAR);
     }
 
-    int signedExp = expSign ? -exp : exp;
+    int signedExp = (expSign) ? -exp : exp;
     int qExp = signedExp - fractionalDigitCount + imax(0, significantDigitCount - maxDigitLen);
 
     U128 coeff = {0};

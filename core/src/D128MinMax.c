@@ -25,19 +25,19 @@ static int compareNumericSigned(D128 x, D128 y) {
     verify("", !d128_isNAN(x) && !d128_isNAN(y));
     if (bothFinite(x, y)) {
         if (d128_isZER(x) && d128_isZER(y)) { return 0; }
-        if (d128_isZER(x)) { return d128_signFlag(y) ? 1 : -1; }
-        if (d128_isZER(y)) { return d128_signFlag(x) ? -1 : 1; }
+        if (d128_isZER(x)) { return (d128_signFlag(y)) ? 1 : -1; }
+        if (d128_isZER(y)) { return (d128_signFlag(x)) ? -1 : 1; }
         bool xSignFlag = d128_signFlag(x);
-        if (xSignFlag != d128_signFlag(y)) { return xSignFlag ? -1 : 1; }
+        if (xSignFlag != d128_signFlag(y)) { return (xSignFlag) ? -1 : 1; }
         int cmpMag = cmpMagFnzFnz(x, y);
-        return xSignFlag ? -cmpMag : cmpMag;
+        return (xSignFlag) ? -cmpMag : cmpMag;
     }
     if (d128_isINF(x) && d128_isINF(y)) {
         if (d128_signFlag(x) == d128_signFlag(y)) { return 0; }
-        return d128_signFlag(x) ? -1 : 1;
+        return (d128_signFlag(x)) ? -1 : 1;
     }
-    if (d128_isINF(x)) { return d128_signFlag(x) ? -1 : 1; }
-    return d128_signFlag(y) ? 1 : -1;
+    if (d128_isINF(x)) { return (d128_signFlag(x)) ? -1 : 1; }
+    return (d128_signFlag(y)) ? 1 : -1;
 }
 
 // Unsigned magnitude compare (no NaN): -1/0/1.
@@ -46,10 +46,10 @@ static int compareNumericMagnitude(D128 x, D128 y) {
     if (d128_isFNZ(x) && d128_isFNZ(y)) {
         return cmpMagFnzFnz(x, y);
     }
-    int xInf = d128_isINF(x) ? 1 : 0;
-    int yInf = d128_isINF(y) ? 1 : 0;
-    int xZer = d128_isZER(x) ? 1 : 0;
-    int yZer = d128_isZER(y) ? 1 : 0;
+    int xInf = (d128_isINF(x)) ? 1 : 0;
+    int yInf = (d128_isINF(y)) ? 1 : 0;
+    int xZer = (d128_isZER(x)) ? 1 : 0;
+    int yZer = (d128_isZER(y)) ? 1 : 0;
     return (xInf - yInf) | (yZer - xZer);
 }
 
@@ -90,7 +90,7 @@ static D128 minMaxNonNaN(D128 x, D128 y, int op) {
     }
     // cmp >= 0 means x >= y. For max pick x; for min pick y.
     bool pickX = (cmp >= 0) == ((op & MM_MAX) != 0);
-    return pickX ? x : y;
+    return (pickX) ? x : y;
 }
 
 static D128 minMaxImpl(D128 x, D128 y, int op) {

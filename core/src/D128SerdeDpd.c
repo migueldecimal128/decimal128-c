@@ -250,7 +250,7 @@ static int encodeSignAndGCombinationFieldDpd128(D128 d, int mostSigBcd4) {
         gField = 0x1E << 12; // G0-G4 = 11110
     } else {
         verify("", d128_isNAN(d));
-        int isSignaling = d128_isSNAN(d) ? 1 : 0;
+        int isSignaling = (d128_isSNAN(d)) ? 1 : 0;
         gField = (0x1F << 12) | (isSignaling << 11); // G0-G4 = 11111, G5 = signaling
     }
     return (sBit << 17) | gField;

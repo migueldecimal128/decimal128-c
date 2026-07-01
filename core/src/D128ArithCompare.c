@@ -66,18 +66,18 @@ static Comparison754 compareFinFin(D128 x, D128 y) {
     verify("", bothFinite(x, y));
     if (d128_isZER(x)) {
         if (d128_isZER(y)) { return CMP754_EQ; }
-        return d128_signFlag(y) ? CMP754_GT : CMP754_LT;
+        return (d128_signFlag(y)) ? CMP754_GT : CMP754_LT;
     }
     if (d128_isZER(y)) {
-        return d128_signFlag(x) ? CMP754_LT : CMP754_GT;
+        return (d128_signFlag(x)) ? CMP754_LT : CMP754_GT;
     }
     bool xSignFlag = d128_signFlag(x);
     if (xSignFlag != d128_signFlag(y)) {
-        return xSignFlag ? CMP754_LT : CMP754_GT;
+        return (xSignFlag) ? CMP754_LT : CMP754_GT;
     }
     int cmpMag = cmpMagFnzFnz(x, y);
     if (cmpMag == 0) { return CMP754_EQ; }
-    int signed_ = xSignFlag ? -cmpMag : cmpMag;
+    int signed_ = (xSignFlag) ? -cmpMag : cmpMag;
     return comparison754_fromSignum(signed_);
 }
 
@@ -86,10 +86,10 @@ static Comparison754 compareNonFinite(D128 x, D128 y) {
     verify("", d128_isINF(x) || d128_isINF(y));
     if (d128_isINF(x) && d128_isINF(y)) {
         if (d128_signFlag(x) == d128_signFlag(y)) { return CMP754_EQ; }
-        return d128_signFlag(x) ? CMP754_LT : CMP754_GT;
+        return (d128_signFlag(x)) ? CMP754_LT : CMP754_GT;
     }
-    if (d128_isINF(x)) { return d128_signFlag(x) ? CMP754_LT : CMP754_GT; }
-    return d128_signFlag(y) ? CMP754_GT : CMP754_LT;
+    if (d128_isINF(x)) { return (d128_signFlag(x)) ? CMP754_LT : CMP754_GT; }
+    return (d128_signFlag(y)) ? CMP754_GT : CMP754_LT;
 }
 
 // MARK: - Tri-state cores

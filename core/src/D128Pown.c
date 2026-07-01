@@ -35,7 +35,7 @@ static D128 pownZER(D128 x, int n, Context *ctxnull) {
     if (n > 0) {
         // +-0, exponent scaled by n; clamp the multiplier so the product stays
         // well inside int (d128_zero clamps the exponent into range).
-        int pClamp = n < 9999 ? n : 9999;
+        int pClamp = (n < 9999) ? n : 9999;
         return d128_zero(resultSign, d128_qExp(x) * pClamp);
     }
     if (n < 0) {
@@ -105,7 +105,7 @@ static D128 pownFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
     // |x| == 1: result is +-1 carrying the preferred exponent n*Q(x), clamped to [-33, 0].
     if (cmpMagFnzFnz(x, d128_fromInt(1)) == 0) {
         int64_t prod = (int64_t)n * (int64_t)d128_qExp(x);
-        int64_t clamped = prod < 0 ? prod : 0;
+        int64_t clamped = (prod < 0) ? prod : 0;
         if (clamped < -33) {
             clamped = -33;
         }
@@ -128,7 +128,7 @@ static D128 pownFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
         if (minPreferredQExp > 0) {
             minPreferredQExp = 0;
         }
-        int64_t preferredQExp = preferredQExpLong > minPreferredQExp ? preferredQExpLong : minPreferredQExp;
+        int64_t preferredQExp = (preferredQExpLong > minPreferredQExp) ? preferredQExpLong : minPreferredQExp;
         return tenPowN(negative, n, (int)preferredQExp, rounding, ctxnull);
     }
 

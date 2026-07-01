@@ -15,7 +15,7 @@ U256 add_256_128x128(int64_t xDw0, int64_t xDw1, int64_t yDw0, int64_t yDw1) {
 #if DECIMAL128_NATIVE_UINT128
     unsigned __int128 lo;
     bool c = __builtin_add_overflow(u128_pack(xDw0, xDw1), u128_pack(yDw0, yDw1), &lo);
-    return u256_from_halves(lo, (unsigned __int128)(c ? 1 : 0));
+    return u256_from_halves(lo, (unsigned __int128)((c) ? 1 : 0));
 #else
     uint64_t r0, r1, c;
     c = addCarry64(0, (uint64_t)xDw0, (uint64_t)yDw0, &r0);
@@ -30,7 +30,7 @@ U256 add_256_256x64(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3, int6
     unsigned __int128 lo;
     bool c1 = __builtin_add_overflow(u128_pack(xDw0, xDw1), (unsigned __int128)(uint64_t)y, &lo);
     unsigned __int128 hi;
-    bool c2 = __builtin_add_overflow(u128_pack(xDw2, xDw3), (unsigned __int128)(c1 ? 1 : 0), &hi);
+    bool c2 = __builtin_add_overflow(u128_pack(xDw2, xDw3), (unsigned __int128)((c1) ? 1 : 0), &hi);
     if (c2) {
         impossible("add_256_256x64 overflow");
     }
@@ -55,7 +55,7 @@ U256 add_256_256x128(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3,
     unsigned __int128 lo;
     bool c1 = __builtin_add_overflow(u128_pack(xDw0, xDw1), u128_pack(yDw0, yDw1), &lo);
     unsigned __int128 hi;
-    bool c2 = __builtin_add_overflow(u128_pack(xDw2, xDw3), (unsigned __int128)(c1 ? 1 : 0), &hi);
+    bool c2 = __builtin_add_overflow(u128_pack(xDw2, xDw3), (unsigned __int128)((c1) ? 1 : 0), &hi);
     if (c2) {
         impossible("add_256_256x128 overflow");
     }
@@ -82,7 +82,7 @@ U256 add_256_256x256(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3,
     unsigned __int128 hiTmp;
     bool c2 = __builtin_add_overflow(u128_pack(xDw2, xDw3), u128_pack(yDw2, yDw3), &hiTmp);
     unsigned __int128 hi;
-    bool c3 = __builtin_add_overflow(hiTmp, (unsigned __int128)(c1 ? 1 : 0), &hi);
+    bool c3 = __builtin_add_overflow(hiTmp, (unsigned __int128)((c1) ? 1 : 0), &hi);
     if (c2 || c3) {
         impossible("add_256_256x256 overflow");
     }
@@ -109,7 +109,7 @@ U256 sub_256_256x256(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3,
     unsigned __int128 hiTmp;
     bool b2 = __builtin_sub_overflow(u128_pack(xDw2, xDw3), u128_pack(yDw2, yDw3), &hiTmp);
     unsigned __int128 hi;
-    bool b3 = __builtin_sub_overflow(hiTmp, (unsigned __int128)(b1 ? 1 : 0), &hi);
+    bool b3 = __builtin_sub_overflow(hiTmp, (unsigned __int128)((b1) ? 1 : 0), &hi);
     if (b2 || b3) {
         impossible("sub_256_256x256 underflow");
     }
@@ -138,13 +138,13 @@ static Diff256Swap subAbs(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3
     unsigned __int128 hiTmp;
     bool b2 = __builtin_sub_overflow(u128_pack(xDw2, xDw3), u128_pack(yDw2, yDw3), &hiTmp);
     unsigned __int128 hi;
-    bool b3 = __builtin_sub_overflow(hiTmp, (unsigned __int128)(b1 ? 1 : 0), &hi);
+    bool b3 = __builtin_sub_overflow(hiTmp, (unsigned __int128)((b1) ? 1 : 0), &hi);
 
     bool swap = b2 || b3;
-    unsigned __int128 mask = swap ? ~(unsigned __int128)0 : 0;
+    unsigned __int128 mask = (swap) ? ~(unsigned __int128)0 : 0;
     unsigned __int128 newLo;
     bool c = __builtin_add_overflow(lo ^ mask, mask & 1, &newLo);
-    unsigned __int128 newHi = (hi ^ mask) + (unsigned __int128)(c ? 1 : 0);
+    unsigned __int128 newHi = (hi ^ mask) + (unsigned __int128)((c) ? 1 : 0);
 
     U256 u = u256_from_halves(newLo, newHi);
     Diff256Swap d = {

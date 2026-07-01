@@ -22,7 +22,7 @@ static const int64_t ULP_BIAS_MAP = INT64_C(0x0E000C08);
 // indexed by (sign ? 8 : 0) | code (XPlatformCoreArchitecture Section 6.4).
 static Round forMagnitude(Round rounding, bool sign) {
     const int64_t magnitudeMap = INT64_C(0x0003421000043210);
-    int index = (sign ? 8 : 0) | rounding;
+    int index = ((sign) ? 8 : 0) | rounding;
     int shift = index << 2; // index * 4
     return (Round)((magnitudeMap >> shift) & 0xF);
 }
@@ -32,7 +32,7 @@ static Round forMagnitude(Round rounding, bool sign) {
 // bitIndex < 64, so a plain shift gives the bit extraction without a trap.
 static int64_t ulpBias(Round rounding, bool isOdd, Residue residue) {
     verify("", (residue & ~3) == 0);
-    int64_t biasMapEvenOdd = ULP_BIAS_MAP | ((int64_t)(isOdd ? 1 : 0) << 2);
+    int64_t biasMapEvenOdd = ULP_BIAS_MAP | ((int64_t)((isOdd) ? 1 : 0) << 2);
     int bitIndex = (rounding << 3) + residue;
     int64_t roundingMapShifted = biasMapEvenOdd >> bitIndex;
     int64_t bias = roundingMapShifted & 1;
@@ -48,14 +48,14 @@ bool needsRoundUp(Round rounding, bool sign, bool isOdd, Residue residue) {
 // (table >> (code * 4 + signBit)) & 1; returns false for any code outside 0..4.
 bool roundingOverflowsToInfinity(Round rounding, bool sign) {
     const int table = 0x21033;
-    int signBit = sign ? 1 : 0;
+    int signBit = (sign) ? 1 : 0;
     int shift = (rounding << 2) + signBit;
     return ((table >> shift) & 1) != 0;
 }
 
 bool roundingUnderflowsToZero(Round rounding, bool sign) {
     const int table = 0x12333;
-    int signBit = sign ? 1 : 0;
+    int signBit = (sign) ? 1 : 0;
     int shift = (rounding << 2) + signBit;
     return ((table >> shift) & 1) != 0;
 }

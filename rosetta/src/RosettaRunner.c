@@ -57,7 +57,7 @@ RosettaOutcome rrun_run(const RosettaCase *cases, int n) {
                 } else {
                     out.failed += 1;
                     if (printed < FAILURE_CAP) {
-                        const char *detail = v.pass ? sibDetail : v.detail;
+                        const char *detail = (v.pass) ? sibDetail : v.detail;
                         fprintf(stderr, "[%s] %s: %s\n  %s\n",
                                 sourceName(tc->source), op_name(tc->canonicalOp), tc->text, detail);
                         printed += 1;

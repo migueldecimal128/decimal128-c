@@ -60,7 +60,7 @@ int digitLen_int_256_withBitLen(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_
     // Unsigned 256-bit compare x < 10^loDigitCount (Region B quad b).
     int less = cmp_int_256x256(xDw0, xDw1, xDw2, xDw3, pow10_256_dw0(b), pow10_256_dw1(b),
                                pow10_256_dw2(b), pow10_256_dw3(b)) < 0;
-    return less ? loDigitCount : loDigitCount + 1;
+    return (less) ? loDigitCount : loDigitCount + 1;
 }
 
 int digitLen_int_256(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3) {

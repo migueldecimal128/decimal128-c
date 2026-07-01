@@ -9,8 +9,8 @@
 
 #include "U128Arith.h" // isZero_bool_128, fromLoHi
 
-static int imin(int a, int b) { return a < b ? a : b; }
-static int imax(int a, int b) { return a > b ? a : b; }
+static int imin(int a, int b) { return (a < b) ? a : b; }
+static int imax(int a, int b) { return (a > b) ? a : b; }
 
 D128 d128_logB_ctxnull(D128 x, Context *ctxnull) {
     if (d128_isZER(x)) {

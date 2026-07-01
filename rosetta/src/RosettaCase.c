@@ -69,7 +69,7 @@ void rv_describe(const ResultValue *v, char *out, size_t outSize) {
         snprintf(out, outSize, "int(%lld)", (long long)v->i);
         break;
     case RV_BOOL:
-        snprintf(out, outSize, "bool(%s)", v->b ? "true" : "false");
+        snprintf(out, outSize, "bool(%s)", (v->b) ? "true" : "false");
         break;
     case RV_CMP:
         snprintf(out, outSize, "cmp(%d)", v->cmp);

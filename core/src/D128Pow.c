@@ -88,7 +88,7 @@ static D128 applyPreferredScale(D128 x, int preferredQExp) {
 static int powPreferredQExp(D128 x, D128 y, D38 yd) {
     int qX = d128_qExp(x);
     if (qX == 0) { return 0; }
-    if (d128_sciExp(y) >= 5) { return d128_signFlag(y) ? Q_TINY : Q_MAX; }
+    if (d128_sciExp(y) >= 5) { return (d128_signFlag(y)) ? Q_TINY : Q_MAX; }
     D38 prod = d38_multiply(yd, d38_fromInt(qX));
     D38 floored = d38_roundToIntegralTowardNegative(prod);
     int64_t l = d38_toLongOrMin(floored);
@@ -133,7 +133,7 @@ D128 d128_pow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
         // |y| too large for pown: only a magnitude-1 base stays finite.
         if (d128_isFNZ(x) && cmpMagFnzFnz(x, d128_fromInt(1)) == 0) {
             bool neg = d128_signFlag(x) && d128_isOddIntegral(y);
-            return neg ? d128_fromInt(-1) : d128_fromInt(1);
+            return (neg) ? d128_fromInt(-1) : d128_fromInt(1);
         }
         // else fall through: a huge integer y overflows/underflows in the matrix.
     }
@@ -152,7 +152,7 @@ D128 d128_pow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
     if (d128_isZER(x)) {
         if (d128_isINF(y)) {
             // pow(+-0, +-inf): y > 0 -> +0, y < 0 -> +inf (no divideByZero).
-            return d128_signFlag(y) ? D128_POS_INFINITY : d128_zero(false, 0);
+            return (d128_signFlag(y)) ? D128_POS_INFINITY : d128_zero(false, 0);
         }
         return powZerFnz(y, ctxnull);
     }

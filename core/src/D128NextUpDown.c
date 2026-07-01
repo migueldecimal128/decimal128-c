@@ -9,7 +9,7 @@
 #include "U128Arith.h"          // add/sub/isZero
 #include "Verify.h"
 
-static int imin(int a, int b) { return a < b ? a : b; }
+static int imin(int a, int b) { return (a < b) ? a : b; }
 
 // Walk one ulp away from zero (increase magnitude).
 static D128 nextFnzAwayFromZero(D128 x) {

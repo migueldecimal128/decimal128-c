@@ -17,7 +17,7 @@
 
 static D128 rootnFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
     // |n| as an unsigned magnitude (handles n == INT32_MIN without overflow).
-    uint64_t nAbs = n < 0 ? (uint64_t)(-(int64_t)n) : (uint64_t)n;
+    uint64_t nAbs = (n < 0) ? (uint64_t)(-(int64_t)n) : (uint64_t)n;
 
     if (popcount_int_64((int64_t)nAbs) == 1) {
         // |n| is a power of two: sqrt applied `shifts` times. Intermediate roots
@@ -37,7 +37,7 @@ static D128 rootnFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
     D128 absX = d128_abs(x);
     D128 nReciprocal = d128_divide_tte(d128_fromInt(1), d128_fromInt(n));
     D128 z = d128_pow_rnd_ctxnull(absX, nReciprocal, rounding, ctxnull);
-    return d128_signFlag(x) ? d128_negate(z) : z;
+    return (d128_signFlag(x)) ? d128_negate(z) : z;
 }
 
 D128 d128_rootn_rnd_ctxnull(D128 x, int n, Round rounding, Context *ctxnull) {
@@ -67,12 +67,12 @@ D128 d128_rootn_rnd_ctxnull(D128 x, int n, Round rounding, Context *ctxnull) {
     }
     verify("", d128_isINF(x));
     if (xSign && nIsOdd) {
-        return n < 0 ? d128_zero(true, 0) : D128_NEG_INFINITY; // -inf, odd n
+        return (n < 0) ? d128_zero(true, 0) : D128_NEG_INFINITY; // -inf, odd n
     }
     if (xSign) {
         return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_ROOTN_BAD_ARGS); // -inf, even n
     }
-    return n < 0 ? d128_zero(false, 0) : D128_POS_INFINITY; // +inf
+    return (n < 0) ? d128_zero(false, 0) : D128_POS_INFINITY; // +inf
 }
 
 D128 d128_rootn_tte(D128 x, int n) { return d128_rootn_rnd_ctxnull(x, n, ROUND_TIES_TO_EVEN, NULL); }

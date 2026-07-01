@@ -64,7 +64,7 @@ static inline D128 d128_fromSignQExpCoeff(bool sign, int32_t qExp, U128 coeff) {
     verify("", qExp >= -6176 && qExp <= 6111);
     verify("", isLt_pow10_34_bool_128(coeff.dw0, coeff.dw1));
     int64_t qExpAndSignBit = (int64_t)((uint64_t)(int64_t)qExp << 50)
-                           | (int64_t)((uint64_t)(sign ? 1 : 0) << 49);
+                           | (int64_t)((uint64_t)((sign) ? 1 : 0) << 49);
     D128 d;
     d.ubdLo64 = coeff.dw0;
     d.ubdHi64 = qExpAndSignBit | coeff.dw1;

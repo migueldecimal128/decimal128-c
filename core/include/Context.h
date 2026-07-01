@@ -127,7 +127,7 @@ static inline D128 signalInvalidOperationWithNaN_quiet(InvalidCause invalidCause
 }
 
 static inline D128 signalDivByZero_quiet(bool resultSign) {
-    return resultSign ? D128_NEG_INFINITY : D128_POS_INFINITY;
+    return (resultSign) ? D128_NEG_INFINITY : D128_POS_INFINITY;
 }
 
 static inline D128 signalInexactOverflow_quiet(D128 dec) { return dec; }

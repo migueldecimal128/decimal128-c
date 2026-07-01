@@ -73,7 +73,7 @@ D38 logMagnitudeD38(D38 xd, bool isLog10) {
         sqrtCount += 1;
     }
 
-    const D38 *pWeights = isLog10 ? padeLog10PWeights : padeLnPWeights;
+    const D38 *pWeights = (isLog10) ? padeLog10PWeights : padeLnPWeights;
     D38 r = padeEval(zArg, pWeights, PADE_LN_P_COUNT, padeLogQWeights, PADE_LOG_Q_COUNT);
     r = d38_multiply(r, zArg); // log(c'^(1/2^N)) ~ z*P(z)/Q(z)
     D38 twoPowN = d38_fromInt((int64_t)1 << sqrtCount);

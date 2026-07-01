@@ -24,7 +24,7 @@ D128 ctxSignalDivByZero_ctxnull(Context *ctxnull, bool sign) {
     if (ctxnull != NULL) {
         flags_set(ctxnull->flags, EXC754_DIVISION_BY_ZERO);
     }
-    return sign ? D128_NEG_INFINITY : D128_POS_INFINITY;
+    return (sign) ? D128_NEG_INFINITY : D128_POS_INFINITY;
 }
 
 D128 ctxSignalInvalidOperation_ctxnull(Context *ctxnull, InvalidCause cause, D128 result) {
@@ -37,7 +37,7 @@ D128 ctxSignalInvalidOperation_ctxnull(Context *ctxnull, InvalidCause cause, D12
 
 D128 ctxSignalSNanOperandFound_ctxnull(Context *ctxnull, D128 nan) {
     verify("", d128_isNAN(nan));
-    D128 quietedNaN = d128_isSNAN(nan) ? d128_quieted(nan) : nan;
+    D128 quietedNaN = (d128_isSNAN(nan)) ? d128_quieted(nan) : nan;
     if (ctxnull != NULL) {
         flags_set(ctxnull->flags, EXC754_INVALID_OPERATION);
     }
@@ -47,7 +47,7 @@ D128 ctxSignalSNanOperandFound_ctxnull(Context *ctxnull, D128 nan) {
 D128 ctxNanOperand2_ctxnull(Context *ctxnull, D128 x, D128 y) {
     verify("", d128_isNAN(x) || d128_isNAN(y));
     bool takeY = !d128_isNAN(x) || (d128_isSNAN(y) && !d128_isSNAN(x));
-    D128 theNaN = takeY ? y : x;
+    D128 theNaN = (takeY) ? y : x;
     verify("", d128_isNAN(theNaN));
     bool isSignaling = d128_isSNAN(x) || d128_isSNAN(y);
     if (!isSignaling) {

@@ -83,7 +83,7 @@ static Comparison754 parseCmp(const char *s) {
         D128 d = rd_decodeExpectedDec(t, SRC_DECTEST);
         if (d128_isNAN(d)) { return CMP754_UNORDERED; }
         if (d128_isZER(d)) { return CMP754_EQ; }
-        return d128_isNegative(d) ? CMP754_LT : CMP754_GT;
+        return (d128_isNegative(d)) ? CMP754_LT : CMP754_GT;
     }
     if (strcmp(t, "-1") == 0) { return CMP754_LT; }
     if (strcmp(t, "0") == 0) { return CMP754_EQ; }

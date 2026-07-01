@@ -21,8 +21,8 @@ static inline Quot64Rem64 divRem_q64r64_64x64x64_mu_barrettStep(int64_t dw, int6
     // rHat - udenom, with the borrow flag (portable: unsigned wraps, MSVC-safe).
     uint64_t rMinusDenom = rHat - udenom;
     int underflow = (rHat < udenom);
-    uint64_t q = qHat + (underflow ? 0 : 1);
-    uint64_t r = underflow ? rHat : rMinusDenom;
+    uint64_t q = qHat + ((underflow) ? 0 : 1);
+    uint64_t r = (underflow) ? rHat : rMinusDenom;
     Quot64Rem64 result = {.quotDw0 = (int64_t)q, .remDw0 = (int64_t)r};
     return result;
 }

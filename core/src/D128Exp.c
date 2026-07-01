@@ -34,7 +34,7 @@ static D128 expImplFNZ(D128 x, Round rounding, Context *ctxnull) {
     // |x| >= 10^6: exp overflows (x>0) or underflows to 0 (x<0); also keeps
     // n = round(x/ln10) in range.
     if (d128_sciExp(x) >= 6) {
-        return d128_signFlag(x) ? transcendentalUnderflow(rounding, ctxnull)
+        return (d128_signFlag(x)) ? transcendentalUnderflow(rounding, ctxnull)
                                 : transcendentalOverflow(rounding, ctxnull);
     }
     D38 xd = d38_fromSignQExp_64x64(d128_signFlag(x), d128_qExp(x), x.ubdLo64, d128_hi49(x));
@@ -44,7 +44,7 @@ static D128 expImplFNZ(D128 x, Round rounding, Context *ctxnull) {
     int n = (int)d38_toLongOrMin(nDec);
     D38 r = xd;
     if (n != 0) {
-        int64_t nMag = (int64_t)(uint64_t)(n < 0 ? -(int64_t)n : (int64_t)n); // |n|
+        int64_t nMag = (int64_t)(uint64_t)((n < 0) ? -(int64_t)n : (int64_t)n); // |n|
         U256 nLn10 = mul_256_256x256(LN10_50_COEFF.dw0, LN10_50_COEFF.dw1, LN10_50_COEFF.dw2,
                                      LN10_50_COEFF.dw3, nMag, 0, 0, 0);
         U256 xdCoeff = {.dw0 = xd.coeffLo64, .dw1 = xd.coeffHi64, .dw2 = 0, .dw3 = 0};
@@ -81,7 +81,7 @@ D128 exp10FromD38(D38 xd, Round rounding, Context *ctxnull) {
     D38 nDec = d38_roundToIntegralTiesToAway(xd);
     int64_t nLong = d38_toLongOrMin(nDec);
     if (nLong == INT64_MIN) {
-        return d38_signFlag(xd) ? transcendentalUnderflow(rounding, ctxnull)
+        return (d38_signFlag(xd)) ? transcendentalUnderflow(rounding, ctxnull)
                                 : transcendentalOverflow(rounding, ctxnull);
     }
     if (nLong > 6200) { return transcendentalOverflow(rounding, ctxnull); }
@@ -111,7 +111,7 @@ static D128 expDispatch(D128 x, bool isExp10, Round rounding, Context *ctxnull) 
         if (d128_isZER(x)) {
             return d128_fromInt(1); // exp(+-0) = 1
         }
-        return isExp10 ? exp10ImplFNZ(x, rounding, ctxnull) : expImplFNZ(x, rounding, ctxnull);
+        return (isExp10) ? exp10ImplFNZ(x, rounding, ctxnull) : expImplFNZ(x, rounding, ctxnull);
     }
     if (d128_isNAN(x)) {
         return ctxNanOperand1_ctxnull(ctxnull, x);

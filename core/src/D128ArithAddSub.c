@@ -15,8 +15,8 @@
 #include "U128Arith.h"         // add/sub/isZero/subAbs/Diff128Swap
 #include "Verify.h"
 
-static int imin(int a, int b) { return a < b ? a : b; }
-static int imax(int a, int b) { return a > b ? a : b; }
+static int imin(int a, int b) { return (a < b) ? a : b; }
+static int imax(int a, int b) { return (a > b) ? a : b; }
 
 // Forward declarations of the file-private helpers.
 static D128 addFnzFnz_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
@@ -74,8 +74,8 @@ static D128 addFnzFnz_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnu
     int absYShift = d128_qExp(y) - qAligned;
     if (absXShift + absYShift <= 4) {
         // Exponents nearly aligned: align without overflowing 128 bits.
-        U128 xCoeffAligned = absXShift == 0 ? d128_u128(x) : mulPow10_128_128(x.ubdLo64, d128_hi49(x), absXShift);
-        U128 yCoeffAligned = absYShift == 0 ? d128_u128(y) : mulPow10_128_128(y.ubdLo64, d128_hi49(y), absYShift);
+        U128 xCoeffAligned = absXShift == (0) ? d128_u128(x) : mulPow10_128_128(x.ubdLo64, d128_hi49(x), absXShift);
+        U128 yCoeffAligned = absYShift == (0) ? d128_u128(y) : mulPow10_128_128(y.ubdLo64, d128_hi49(y), absYShift);
 
         bool resultSign;
         U128 resultCoeff;
@@ -119,7 +119,7 @@ D128 d128_subtract_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull)
         }
         Diff128Swap ds = subAbs_d128swap_128x128(x.ubdLo64, xHi49, y.ubdLo64, yHi49);
         if (!isZero_bool_128(ds.diffDw0, ds.diffDw1)) {
-            int64_t resultQExpAndSignBit = d128_qExpAndSignBit(x) ^ (ds.swap ? 1 : 0);
+            int64_t resultQExpAndSignBit = d128_qExpAndSignBit(x) ^ ((ds.swap) ? 1 : 0);
             return d128_fromPackedQExpCoeff(resultQExpAndSignBit,
                                             fromLoHi_128_64x64(ds.diffDw0, ds.diffDw1));
         }
@@ -172,7 +172,7 @@ static D128 addFnzFnzUnalignedLikeSign_rnd_ctxnull(D128 x, D128 y, Round roundin
     verify("", qDelta > 0);
     int headroom = 34 - mDigitLen;
     int shiftLeft = imin(imax(headroom, 0), qDelta);
-    U128 zCoeff = shiftLeft == 0 ? d128_u128(m) : mulPow10_128_128(m.ubdLo64, d128_hi49(m), shiftLeft);
+    U128 zCoeff = shiftLeft == (0) ? d128_u128(m) : mulPow10_128_128(m.ubdLo64, d128_hi49(m), shiftLeft);
     int qAlign = mQ - shiftLeft;
     int shiftRight = qAlign - nQ;
     // Fully Swamped fast path: n lies strictly below the result's least-
@@ -237,7 +237,7 @@ D128 preferMinimumQExp_exact(D128 x, int otherExp) {
     }
     int expRoom = xQ + 6176;
     int shiftLeft = imin(imin(headroom, delta), expRoom);
-    U128 zCoeff = shiftLeft == 0 ? xCoeff : mulPow10_128_128(xCoeff.dw0, xCoeff.dw1, shiftLeft);
+    U128 zCoeff = shiftLeft == (0) ? xCoeff : mulPow10_128_128(xCoeff.dw0, xCoeff.dw1, shiftLeft);
     int zQ = xQ - shiftLeft;
     verify("", isCanonical34_128(zQ, zCoeff));
     return d128_fromSignQExpCoeff(xSign, zQ, zCoeff);
@@ -284,7 +284,7 @@ static D128 subMagUnalignedFnzFnz_rnd_ctxnull(bool zSign, D128 m, D128 s, Round 
         isSwamped = (shiftS34 >= sDigitLen);
     }
     if (isSwamped) {
-        U128 mScaled = shiftM34 == 0 ? mCoeff : mulPow10_128_128(mCoeff.dw0, mCoeff.dw1, shiftM34);
+        U128 mScaled = shiftM34 == (0) ? mCoeff : mulPow10_128_128(mCoeff.dw0, mCoeff.dw1, shiftM34);
         if (cmp_int_128x128_pow10(mScaled.dw0, mScaled.dw1, 33) != 0) { // not 10^33
             Residue raw;
             if (shiftS34 >= 35 || shiftS34 > sDigitLen) {

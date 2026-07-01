@@ -23,7 +23,7 @@ typedef struct {
 // from limbs (no U128-accepting factory).
 static inline D38 d38_fromSignQExp_64x64(bool sign, int qExp, int64_t coeffLo64, int64_t coeffHi64) {
     D38 d = {.coeffLo64 = coeffLo64, .coeffHi64 = coeffHi64,
-             .qExpAndSignBit = (int32_t)(((uint32_t)qExp << 1) | (uint32_t)(sign ? 1 : 0))};
+             .qExpAndSignBit = (int32_t)(((uint32_t)qExp << 1) | (uint32_t)((sign) ? 1 : 0))};
     return d;
 }
 

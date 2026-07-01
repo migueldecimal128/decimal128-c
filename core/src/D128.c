@@ -41,21 +41,21 @@ int d128_ieeeClass(D128 x) {
     if (d128_isSNAN(x)) { return CLASS_SIGNALING_NAN; }
     if (d128_isQNAN(x)) { return CLASS_QUIET_NAN; }
     if (d128_isINF(x)) {
-        return d128_isNegative(x) ? CLASS_NEGATIVE_INFINITY : CLASS_POSITIVE_INFINITY;
+        return (d128_isNegative(x)) ? CLASS_NEGATIVE_INFINITY : CLASS_POSITIVE_INFINITY;
     }
     if (d128_isZER(x)) {
-        return d128_isNegative(x) ? CLASS_NEGATIVE_ZERO : CLASS_POSITIVE_ZERO;
+        return (d128_isNegative(x)) ? CLASS_NEGATIVE_ZERO : CLASS_POSITIVE_ZERO;
     }
     if (d128_isSubnormal(x)) {
-        return d128_isNegative(x) ? CLASS_NEGATIVE_SUBNORMAL : CLASS_POSITIVE_SUBNORMAL;
+        return (d128_isNegative(x)) ? CLASS_NEGATIVE_SUBNORMAL : CLASS_POSITIVE_SUBNORMAL;
     }
-    return d128_isNegative(x) ? CLASS_NEGATIVE_NORMAL : CLASS_POSITIVE_NORMAL;
+    return (d128_isNegative(x)) ? CLASS_NEGATIVE_NORMAL : CLASS_POSITIVE_NORMAL;
 }
 
 // MARK: - Non-finite factories
 
 D128 d128_infinity(bool sign) {
-    int64_t signBit = (int64_t)(sign ? 1 : 0) << 49;
+    int64_t signBit = (int64_t)((sign) ? 1 : 0) << 49;
     return d128_make(0, D128_INF_HI64 | signBit | D128_NON_FINITE_BIAS);
 }
 
@@ -75,9 +75,9 @@ D128 d128_nan_64x64(bool sign, bool signaling, int64_t payloadDw0, int64_t paylo
     int64_t payloadMid44 = payloadHi46 & ((INT64_C(1) << 44) - 1);
     int64_t payloadMid44Biased = D128_NON_FINITE_BIAS + payloadMid44;
     verify("", payloadMid44Biased < (INT64_C(1) << 49));
-    int64_t signBit = (int64_t)(sign ? 1 : 0) << 49;
+    int64_t signBit = (int64_t)((sign) ? 1 : 0) << 49;
     int64_t payloadQBits = payloadHi2 << 50;
-    int64_t snanBit = (int64_t)(signaling ? 1 : 0) << 58;
+    int64_t snanBit = (int64_t)((signaling) ? 1 : 0) << 58;
     int64_t ubdHi = D128_NAN_HI64 | snanBit | payloadQBits | signBit | payloadMid44Biased;
     return d128_make(payloadLo64, ubdHi);
 }
@@ -107,7 +107,7 @@ const D128 D128_NEG_INFINITY = {.ubdLo64 = 0, .ubdHi64 = INT64_C(0x7003F00000000
 // MARK: - Finite factories
 
 D128 d128_zero(bool sign, int32_t qExp) {
-    int32_t qClamped = qExp < -6176 ? -6176 : (qExp > 6111 ? 6111 : qExp);
+    int32_t qClamped = (qExp < -6176) ? -6176 : ((qExp > 6111) ? 6111 : qExp);
     U128 zero = {.dw0 = 0, .dw1 = 0};
     return d128_fromSignQExpCoeff(sign, qClamped, zero);
 }
@@ -125,7 +125,7 @@ D128 decimalFNZ_64x64(bool sign, int32_t qExp, int64_t dw0, int64_t dw1) {
     verify("", dw0 != 0 || dw1 != 0);
     verify("", isLt_pow10_34_bool_128(dw0, dw1));
     int64_t qExpAndSignBit = (int64_t)((uint64_t)(int64_t)qExp << 50)
-                           | (int64_t)((uint64_t)(sign ? 1 : 0) << 49);
+                           | (int64_t)((uint64_t)((sign) ? 1 : 0) << 49);
     D128 d;
     d.ubdLo64 = dw0;
     d.ubdHi64 = qExpAndSignBit | dw1;

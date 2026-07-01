@@ -31,8 +31,8 @@ Residue residueFromRemainderDivisor_64(int64_t remainder, int64_t divisor) {
         int64_t doubled = (int64_t)((uint64_t)remainder << 1);
         // doubled vs divisor: -1 -> LT, 0 -> HALF, +1 -> GT.
         int c = ucmp_int_64x64(doubled, divisor);
-        int ge = c >= 0 ? 1 : 0;
-        int eq = c == 0 ? 1 : 0;
+        int ge = c >= (0) ? 1 : 0;
+        int eq = c == (0) ? 1 : 0;
         return (ge << 1) | (1 ^ eq);
     }
     return RESIDUE_GT_HALF;
@@ -49,8 +49,8 @@ Residue residueFromRemainderDivisor_128(int64_t remDw0, int64_t remDw1,
         if (isZero_bool_128(remDw0, remDw1)) { return RESIDUE_EXACT; }
         U128 doubled = shl_128_128(remDw0, remDw1, 1);
         int c = cmp_int_128x128(doubled.dw0, doubled.dw1, divDw0, divDw1);
-        int ge = c >= 0 ? 1 : 0;
-        int eq = c == 0 ? 1 : 0;
+        int ge = c >= (0) ? 1 : 0;
+        int eq = c == (0) ? 1 : 0;
         return (ge << 1) | (1 ^ eq);
     }
     return RESIDUE_GT_HALF;
@@ -65,8 +65,8 @@ Residue residueFromRemainderDivisor_256(U256 remainder, U256 divisor) {
         U256 doubled = shl1_256_256(remainder.dw0, remainder.dw1, remainder.dw2, remainder.dw3);
         int c = cmp_int_256x256(doubled.dw0, doubled.dw1, doubled.dw2, doubled.dw3,
                                 divisor.dw0, divisor.dw1, divisor.dw2, divisor.dw3);
-        int ge = c >= 0 ? 1 : 0;
-        int eq = c == 0 ? 1 : 0;
+        int ge = c >= (0) ? 1 : 0;
+        int eq = c == (0) ? 1 : 0;
         return (ge << 1) | (1 ^ eq);
     }
     return RESIDUE_GT_HALF;
@@ -78,8 +78,8 @@ Residue residueFromDecadeWithDigitLen_128(int64_t dw0, int64_t dw1, int digitLen
     if (digitLen >= 0 && digitLen <= 38) {
         U128 halfPow10 = shr_128_128(pow10_128_dw0(digitLen), pow10_128_dw1(digitLen), 1);
         int c = cmp_int_128x128(dw0, dw1, halfPow10.dw0, halfPow10.dw1);
-        int ge = c >= 0 ? 1 : 0;
-        int eq = c == 0 ? 1 : 0;
+        int ge = c >= (0) ? 1 : 0;
+        int eq = c == (0) ? 1 : 0;
         return (ge << 1) | (1 ^ eq);
     }
     verify("", digitLen == 39);
@@ -97,8 +97,8 @@ Residue residueFromDecadeWithDigitLen_256(U256 u256, int digitLen) {
                                       pow10_256_dw2(i), pow10_256_dw3(i));
         int c = cmp_int_256x256(u256.dw0, u256.dw1, u256.dw2, u256.dw3,
                                 halfPow10.dw0, halfPow10.dw1, halfPow10.dw2, halfPow10.dw3);
-        int ge = c >= 0 ? 1 : 0;
-        int eq = c == 0 ? 1 : 0;
+        int ge = c >= (0) ? 1 : 0;
+        int eq = c == (0) ? 1 : 0;
         return (ge << 1) | (1 ^ eq);
     }
     impossible("invalid digitLen");

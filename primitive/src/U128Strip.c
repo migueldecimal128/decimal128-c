@@ -73,7 +73,7 @@ Stripped128StripCount strip_s128sc_128(int64_t cDw0, int64_t cDw1, int maxToStri
                                        .stripCount = stripCount128};
             return r;
         }
-        int chunk = ntzBits < remaining ? ntzBits : remaining;
+        int chunk = (ntzBits < remaining) ? ntzBits : remaining;
         if (chunk > BARRETT_POW10_MAX) {
             chunk = BARRETT_POW10_MAX;
         }

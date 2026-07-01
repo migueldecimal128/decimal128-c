@@ -10,7 +10,7 @@
 #include "U128Arith.h"          // isZero_bool_128
 #include "Verify.h"
 
-static int imin(int a, int b) { return a < b ? a : b; }
+static int imin(int a, int b) { return (a < b) ? a : b; }
 
 Quot128Residue div_128_pow10_q128res(U128 x, int pow10) {
     verify("", pow10 >= 1 && pow10 < digitLen_int_128(x.dw0, x.dw1));
@@ -38,7 +38,7 @@ Quot128Residue div_128_pow10_checked_q128res(U128 x, int pow10) {
     }
     Residue residue;
     if (pow10 > digitLen) {
-        residue = digitLen > 0 ? RESIDUE_LT_HALF : RESIDUE_EXACT;
+        residue = (digitLen > 0) ? RESIDUE_LT_HALF : RESIDUE_EXACT;
     } else { // pow10 == digitLen
         residue = residueFromDecadeWithDigitLen_128(x.dw0, x.dw1, digitLen);
     }
@@ -107,7 +107,7 @@ Quot256Residue div_256_pow10_checked_q256res(U256 x, int pow10) {
     }
     Residue residue;
     if (pow10 > digitLen) {
-        residue = digitLen > 0 ? RESIDUE_LT_HALF : RESIDUE_EXACT;
+        residue = (digitLen > 0) ? RESIDUE_LT_HALF : RESIDUE_EXACT;
     } else {
         residue = residueFromDecadeWithDigitLen_256(x, digitLen);
     }

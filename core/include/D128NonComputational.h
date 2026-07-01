@@ -16,7 +16,7 @@ static inline D128 d128_negate(D128 x) {
 
 // The two-arg Swift `d128_negate(_:_:)` overload; conditional negation.
 static inline D128 d128_negateIf(D128 x, bool performNegation) {
-    return d128_make(x.ubdLo64, x.ubdHi64 ^ ((int64_t)(performNegation ? 1 : 0) << 49));
+    return d128_make(x.ubdLo64, x.ubdHi64 ^ ((int64_t)((performNegation) ? 1 : 0) << 49));
 }
 
 static inline D128 d128_abs(D128 x) {

@@ -7,8 +7,8 @@
 #include "U128Arith.h"          // isZero_bool_128, cmp_int_128x128
 #include "Verify.h"
 
-static int imax(int a, int b) { return a > b ? a : b; }
-static int imin(int a, int b) { return a < b ? a : b; }
+static int imax(int a, int b) { return (a > b) ? a : b; }
+static int imin(int a, int b) { return (a < b) ? a : b; }
 
 static const char *const SPECIAL_VALUE_STRINGS[6] = {
     "Infinity", "-Infinity", "NaN", "-NaN", "sNaN", "-sNaN",
@@ -42,7 +42,7 @@ static int toNonFiniteString(D128 x, uint8_t *ascii) {
     if (d128_isINF(x)) {
         return copyLiteral(ascii, SPECIAL_VALUE_STRINGS[signBit]);
     }
-    int snanBit = d128_isNotSNAN(x) ? 0 : 1;
+    int snanBit = (d128_isNotSNAN(x)) ? 0 : 1;
     int nanIndex = 2 + (snanBit << 1);
     const char *nanStr = SPECIAL_VALUE_STRINGS[nanIndex + signBit];
     U128 nanPayload = d128_nanPayload(x);
@@ -65,7 +65,7 @@ static int toNonFiniteString(D128 x, uint8_t *ascii) {
 }
 
 static int toIntegerString(bool sign, U128 u128, uint8_t *ascii) {
-    int64_t signBit = sign ? 1 : 0;
+    int64_t signBit = (sign) ? 1 : 0;
     if (cmp_int_128x128(u128.dw0, u128.dw1, SMALL_INTEGER_MAXX, 0) < 0) {
         int64_t raw = (int64_t)((uint64_t)signBit << SMALL_INTEGER_MAXX_POW2) + u128.dw0;
         int i = (int)(raw & (int64_t)SMALL_INTEGER_BCE);
@@ -81,7 +81,7 @@ static int toIntegerString(bool sign, U128 u128, uint8_t *ascii) {
 static int toDecimalPointString(bool sign, int qExp, U128 u128, int digitLen, uint8_t *ascii) {
     int digitsRightOfDecimal = -qExp;
     int leadingZeroCount = imax(1 + digitsRightOfDecimal - digitLen, 0);
-    int signLen = sign ? 1 : 0;
+    int signLen = (sign) ? 1 : 0;
     int decimalPointLen = 1;
     int totalLen = signLen + leadingZeroCount + decimalPointLen + digitLen;
     verify("", ascii[0] == ascii_minus);
@@ -112,8 +112,8 @@ static int toExponentialString(bool sign, int qExp, int eExp, U128 u128, int dig
     (void)qExp;
     int eExpMask = eExp >> 31;
     int eExpAbs = (eExp ^ eExpMask) - eExpMask;
-    int signLen = sign ? 1 : 0;
-    int decimalPointLen = digitLen > 1 ? 1 : 0;
+    int signLen = (sign) ? 1 : 0;
+    int decimalPointLen = (digitLen > 1) ? 1 : 0;
     int printedDigitLen = digitLen + 1 + adjExp(digitLen);
     int expELen = 1;
     int expSignLen = 1;
@@ -136,7 +136,7 @@ static int toExponentialString(bool sign, int qExp, int eExp, U128 u128, int dig
 static int toEngineeringString(bool sign, int qExp, int eExp, U128 u128, int digitLen,
                                uint8_t *ascii) {
     (void)qExp;
-    int signLen = sign ? 1 : 0;
+    int signLen = (sign) ? 1 : 0;
     bool isZero = digitLen == 0;
     int zerExpAdjustment = 0;
     int fnzExpAdjustment = 0;
@@ -197,12 +197,12 @@ static int toEngineeringString(bool sign, int qExp, int eExp, U128 u128, int dig
 }
 
 static int toCoefficientQExpString(bool sign, int qExp, U128 u128, int digitLen, uint8_t *ascii) {
-    int signLen = sign ? 1 : 0;
-    int qExpAbs = qExp < 0 ? -qExp : qExp;
+    int signLen = (sign) ? 1 : 0;
+    int qExpAbs = (qExp < 0) ? -qExp : qExp;
     int printedDigitLen = imax(digitLen, 1);
     int expELen = 1;
     int expSignLen = 1;
-    uint8_t expSignByte = qExp < 0 ? ascii_minus : ascii_plus;
+    uint8_t expSignByte = (qExp < 0) ? ascii_minus : ascii_plus;
     int expDigitLen = imax(digitLen_int_32(qExpAbs), 1);
     int totalLen = signLen + printedDigitLen + expELen + expSignLen + expDigitLen;
     verify("", ascii[0] == ascii_minus);
