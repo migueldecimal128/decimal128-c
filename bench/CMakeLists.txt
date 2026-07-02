@@ -38,6 +38,25 @@ target_include_directories(decquad PUBLIC "${DECNUMBER_DIR}")
 target_compile_definitions(decquad PUBLIC DECLITEND=1)  # little-endian (arm64/x86-64)
 target_compile_options(decquad PRIVATE -O3 -march=native)
 
+# --- mpdecimal / libmpdec: the arbitrary-precision peer ----------------------
+# Stefan Krah's mpdecimal (the library behind CPython's `decimal`). Build it
+# first at -O3 (see bench/README.md): ./configure CFLAGS="-O3" && make. Default
+# MPDECIMAL_DIR points at the release tree's libmpdec/ (holds the header + .a).
+set(MPDECIMAL_DIR "$ENV{HOME}/libmpdec/mpdecimal-4.0.1/libmpdec"
+    CACHE PATH "mpdecimal libmpdec dir (contains mpdecimal.h and libmpdec.a)")
+# Force the STATIC archive: the tree ships both libmpdec.a and libmpdec.dylib,
+# and the dylib's install_name is /usr/local/lib (not installed) -> dyld fails at
+# runtime. Static also keeps the benchmark self-contained + reproducible.
+set(_mpd_saved_suffixes ${CMAKE_FIND_LIBRARY_SUFFIXES})
+set(CMAKE_FIND_LIBRARY_SUFFIXES ".a")
+find_library(MPDEC_A NAMES mpdec libmpdec PATHS "${MPDECIMAL_DIR}" NO_DEFAULT_PATH)
+set(CMAKE_FIND_LIBRARY_SUFFIXES ${_mpd_saved_suffixes})
+if(NOT MPDEC_A OR NOT EXISTS "${MPDECIMAL_DIR}/mpdecimal.h")
+    message(FATAL_ERROR
+        "mpdecimal not found in ${MPDECIMAL_DIR} (need mpdecimal.h + libmpdec.a). "
+        "Build it (see bench/README.md) or pass -DMPDECIMAL_DIR=/abs/path.")
+endif()
+
 # --- Google Benchmark (prefer an installed package; else fetch) --------------
 find_package(benchmark QUIET)
 if(NOT benchmark_FOUND)
@@ -56,6 +75,7 @@ target_compile_features(bench_libbid_vs_d128 PRIVATE cxx_std_20)
 # Match decimal128-c's wrapping-arithmetic posture; opt flags come from the
 # build type / CMAKE_CXX_FLAGS (use Release or -O2 [-march=native]; see README).
 target_compile_options(bench_libbid_vs_d128 PRIVATE -fwrapv)
-target_link_libraries(bench_libbid_vs_d128 PRIVATE core benchmark::benchmark "${LIBBID_A}" decquad)
+target_include_directories(bench_libbid_vs_d128 PRIVATE "${MPDECIMAL_DIR}")
+target_link_libraries(bench_libbid_vs_d128 PRIVATE core benchmark::benchmark "${LIBBID_A}" decquad "${MPDEC_A}")
 # `core` brings its PUBLIC include dirs (D128.h etc.) and the primitive lib + m.
 

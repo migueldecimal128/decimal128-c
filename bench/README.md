@@ -1,11 +1,13 @@
 # libbid vs decimal128-c benchmark (skeleton)
 
-Microbenchmark comparing Intel **libbid** against **decimal128-c** on identical
-BID inputs. See the cross-session design notes in memory
-(`benchmark-libbid-vs-c.md`) for the full plan and op-pairing table.
+Microbenchmark comparing **decimal128-c** against three reference decimal
+libraries on identical BID inputs: Intel **libbid** (native BID), IBM/Cowlishaw
+**decQuad** (DPD fixed-128), and Stefan Krah's **mpdecimal** (arbitrary
+precision, pinned to an IEEE decimal128 context). See the cross-session design
+notes in memory (`benchmark-libbid-vs-c.md`) for the full plan and op-pairing table.
 
 > **Status: SKELETON.** Tier-1 `add`/`mul`/`div` are wired as worked examples
-> (4 registrations each: {libbid, d128} × {throughput, latency}). Input
+> across all four arms {libbid, d128, decq, mpd} × {throughput, latency}. Input
 > generators implement `N`/`SE`/`NE`/`FE`/`SV`; the rest are stubbed. The
 > correctness gate and most ops are TODO.
 
@@ -44,6 +46,23 @@ unzip -q decNumber-icu-368.zip       # creates ./decNumber/
 No separate build step — the bench's CMake builds `decContext.c` + `decQuad.c`
 (`-O3 -march=native -DDECLITEND=1`) into a `decquad` static lib and links it.
 
+## Build mpdecimal (the arbitrary-precision peer, libmpdec)
+The fourth arm is Stefan Krah's **mpdecimal** (`libmpdec`) — the library behind
+CPython's `decimal`. Unlike the fixed-128 peers it is arbitrary-precision; the
+bench pins it to an IEEE decimal128 context (`mpd_ieee_context(&c, 128)`) and
+uses the quiet `mpd_q*` ops with a caller-owned status word. Build the **static**
+archive at `-O3` (the stock build is `-O2`), then point CMake at its `libmpdec/`
+dir (default `~/libmpdec/mpdecimal-4.0.1/libmpdec`, override `-DMPDECIMAL_DIR=`):
+```sh
+curl -sLO https://www.bytereef.org/software/mpdecimal/releases/mpdecimal-4.0.1.tar.gz
+tar xzf mpdecimal-4.0.1.tar.gz && cd mpdecimal-4.0.1
+./configure CFLAGS="-O3" && make        # produces libmpdec/libmpdec.a
+```
+CMake links `libmpdec.a` (the static archive — the tree also ships a `.dylib`
+whose `install_name` is an uninstalled `/usr/local/lib`, so the bench forces the
+`.a` to stay self-contained). Operands are fanned in once via the BID->string->
+`mpd_qset_string` round trip, like decQuad; the `mpd_t` results live for the run.
+
 ## Build + run the benchmark
 `LIBBID_DIR` defaults to `~/intel-libbid/IntelRDFPMathLib20U4/LIBRARY`; override
 with `-DLIBBID_DIR=...` if the lib is elsewhere.
@@ -59,6 +78,25 @@ cmake --build build-bench --target bench_libbid_vs_d128
 `-DVERIFY_ENABLED=0` measures decimal128-c's fast path (verify is on by default,
 NDEBUG-independent); `-march=native` lets its `__int128` mul/div use MULX/ADX.
 Apply identical flags to both libraries (libbid via `CFLAGS_OPT` above).
+
+### LTO: use ThinLTO on recent AppleClang (full `-flto` is broken there)
+d128's fast paths only reach the headline numbers when the cross-TU kernels are
+inlined into the timed loop — that needs LTO. The project's default LTO path uses
+**full** `-flto`, which is **miscompiled on Apple clang 21 / `ld-1267`** (Xcode-beta
+toolchain): it emits worse-than-`-O0` code at link (kernels left un-inlined *and*
+unoptimized — d128 add-SQ ~8.9 ns, slower than a no-LTO 5.4 ns). Use **ThinLTO**,
+which inlines correctly and reproduces the recorded headline (add-SQ ~2.3 ns):
+```sh
+cmake -B build-bench -DDECIMAL128C_BENCH=ON -DCMAKE_BUILD_TYPE=Release \
+  -DDECIMAL128C_NO_LTO=ON \
+  -DCMAKE_C_FLAGS="-DVERIFY_ENABLED=0 -march=native -flto=thin" \
+  -DCMAKE_CXX_FLAGS="-DVERIFY_ENABLED=0 -march=native -flto=thin" \
+  -DCMAKE_EXE_LINKER_FLAGS="-flto=thin"
+```
+Equivalently `-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON` (CMake IPO = ThinLTO on
+AppleClang). Verify the kernel actually inlined: `nm build-bench/bench/…` +
+`otool -tV` should show **no** `bl _d128_add_ctx` inside `BM_d128_add_SQ`. On a
+stable toolchain the default full-`-flto` path is fine.
 
 ## Fairness checklist (do NOT skip)
 - **Same explicit opt flags for both** libraries. `-march`/BMI2/ADX help

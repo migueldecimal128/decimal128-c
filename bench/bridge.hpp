@@ -30,6 +30,11 @@ extern "C" {
 #include "decQuad.h"
 }
 
+// mpdecimal (libmpdec) — the arbitrary-precision peer (Stefan Krah; the library
+// behind CPython's `decimal`). Manages its own C linkage via internal `extern
+// "C"` guards, so it is included at file scope. See bench/README.md.
+#include "mpdecimal.h"
+
 namespace bench {
 
 inline BID_UINT128 to_libbid(Bid128 v) { return BID_UINT128{{v.lo, v.hi}}; }
@@ -62,11 +67,38 @@ inline decQuad to_decquad(Bid128 v) {
     return q;
 }
 
+// mpdecimal context fixed to IEEE decimal128 (prec 34, Emax 6144, Emin -6143,
+// ROUND_HALF_EVEN, clamp on, traps off). One shared context; the quiet `mpd_q*`
+// ops take it as const and accumulate into a caller-owned status word.
+inline const mpd_context_t* mpd_ctx() {
+    static mpd_context_t ctx = [] {
+        mpd_context_t c;
+        mpd_ieee_context(&c, 128); // 128-bit interchange == IEEE decimal128
+        return c;
+    }();
+    return &ctx;
+}
+
+// Fan a canonical BID value into an mpd_t (heap, arbitrary precision) via its
+// decimal string. Done once at dataset build (outside the timed loop); the
+// BID->string->mpd round trip lands the exact same numeric value. The mpd_t is
+// intentionally never freed — it lives for the whole run like the dataset.
+inline mpd_t* to_mpd(Bid128 v) {
+    char buf[64];
+    _IDEC_flags fl = 0;
+    __bid128_to_string(buf, to_libbid(v), &fl);
+    mpd_t* m = mpd_qnew();
+    uint32_t status = 0;
+    mpd_qset_string(m, buf, mpd_ctx(), &status);
+    return m;
+}
+
 // Parallel native arrays for a binary op, built once from canonical inputs.
 struct BinaryDataset {
     std::vector<BID_UINT128> lx, ly; // libbid operands (BID)
     std::vector<D128> dx, dy;        // decimal128-c operands (UBD)
     std::vector<decQuad> qx, qy;     // decNumber operands (DPD)
+    std::vector<mpd_t*> mx, my;      // mpdecimal operands (arbitrary precision)
     std::size_t size() const { return lx.size(); }
 };
 
@@ -75,10 +107,12 @@ inline BinaryDataset make_binary_dataset(const std::vector<BinaryPair>& in) {
     d.lx.reserve(in.size()); d.ly.reserve(in.size());
     d.dx.reserve(in.size()); d.dy.reserve(in.size());
     d.qx.reserve(in.size()); d.qy.reserve(in.size());
+    d.mx.reserve(in.size()); d.my.reserve(in.size());
     for (const auto& p : in) {
         d.lx.push_back(to_libbid(p.first));  d.ly.push_back(to_libbid(p.second));
         d.dx.push_back(to_d128(p.first));    d.dy.push_back(to_d128(p.second));
         d.qx.push_back(to_decquad(p.first)); d.qy.push_back(to_decquad(p.second));
+        d.mx.push_back(to_mpd(p.first));     d.my.push_back(to_mpd(p.second));
     }
     return d;
 }

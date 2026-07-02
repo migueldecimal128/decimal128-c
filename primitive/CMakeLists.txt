@@ -20,7 +20,10 @@ add_library(primitive
 )
 target_include_directories(primitive PUBLIC include)
 target_compile_options(primitive PRIVATE ${DECIMAL128C_WARN_FLAGS})
-target_compile_definitions(primitive PRIVATE VERIFY_ENABLED=1)
+# VERIFY_ENABLED defaults to 1 via Verify.h; respect a user-supplied override
+# (e.g. -DCMAKE_C_FLAGS="-DVERIFY_ENABLED=0") from the bench build, exactly as
+# the core library does. Hardcoding =1 here silently forced verify ON in the hot
+# primitive kernels during benchmarking (the shipping fast path is verify-off).
 
 # A synth-backend twin of the primitive lib: the same sources forced to the
 # synthesize-from-limbs 128-bit backend (DECIMAL128C_FORCE_SYNTH128), used to

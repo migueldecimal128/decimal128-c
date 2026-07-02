@@ -63,7 +63,8 @@ const BinaryDataset& dataset(InputClass cls) {
 // ---- binary-op benchmark template ------------------------------------------
 //
 // LIBBID_FN: __bid128_* ;  D128_FN: d128_*_ctx. Both rounding + flag bearing.
-#define BENCH_BINARY(TAG, LIBBID_FN, D128_FN, DECQ_FN)                          \
+// DECQ_FN: decQuad* (DPD fixed-128) ; MPD_FN: mpd_q* (arbitrary precision).
+#define BENCH_BINARY(TAG, LIBBID_FN, D128_FN, DECQ_FN, MPD_FN)                  \
     static void BM_libbid_##TAG##_thr(benchmark::State& st) {                   \
         const auto& d = dataset_N();                                           \
         _IDEC_flags fl = 0;                                                     \
@@ -98,6 +99,20 @@ const BinaryDataset& dataset(InputClass cls) {
             }                                                                   \
         st.SetItemsProcessed((int64_t)st.iterations() * d.size());             \
     }                                                                           \
+    static void BM_mpd_##TAG##_thr(benchmark::State& st) {                      \
+        const auto& d = dataset_N();                                           \
+        const mpd_context_t* mc = bench::mpd_ctx();                             \
+        uint32_t status = 0;                                                    \
+        mpd_t* r = mpd_qnew();                                                  \
+        for (auto _ : st)                                                       \
+            for (std::size_t i = 0; i < d.size(); ++i) {                        \
+                MPD_FN(r, d.mx[i], d.my[i], mc, &status);                       \
+                benchmark::DoNotOptimize(r->data);                             \
+            }                                                                   \
+        st.SetItemsProcessed((int64_t)st.iterations() * d.size());             \
+        benchmark::DoNotOptimize(status);                                       \
+        mpd_del(r);                                                             \
+    }                                                                           \
     static void BM_libbid_##TAG##_lat(benchmark::State& st) {                   \
         const auto& d = dataset_lat();                                         \
         _IDEC_flags fl = 0;                                                     \
@@ -128,18 +143,33 @@ const BinaryDataset& dataset(InputClass cls) {
                 DECQ_FN(&acc, &acc, &d.qy[i], qc);                              \
         benchmark::DoNotOptimize(acc);                                          \
     }                                                                           \
+    static void BM_mpd_##TAG##_lat(benchmark::State& st) {                      \
+        const auto& d = dataset_lat();                                         \
+        const mpd_context_t* mc = bench::mpd_ctx();                             \
+        uint32_t status = 0;                                                    \
+        mpd_t* acc = mpd_qnew();                                                \
+        mpd_qcopy(acc, d.mx[0], &status);                                       \
+        for (auto _ : st)                                                       \
+            for (std::size_t i = 0; i < d.size(); ++i)                          \
+                MPD_FN(acc, acc, d.my[i], mc, &status);                         \
+        benchmark::DoNotOptimize(acc->data);                                    \
+        benchmark::DoNotOptimize(status);                                       \
+        mpd_del(acc);                                                           \
+    }                                                                           \
     BENCHMARK(BM_libbid_##TAG##_thr);                                           \
     BENCHMARK(BM_d128_##TAG##_thr);                                             \
     BENCHMARK(BM_decq_##TAG##_thr);                                             \
+    BENCHMARK(BM_mpd_##TAG##_thr);                                              \
     BENCHMARK(BM_libbid_##TAG##_lat);                                           \
     BENCHMARK(BM_d128_##TAG##_lat);                                             \
-    BENCHMARK(BM_decq_##TAG##_lat)
+    BENCHMARK(BM_decq_##TAG##_lat);                                             \
+    BENCHMARK(BM_mpd_##TAG##_lat)
 
 // Per-alignment THROUGHPUT pair for a binary op over one input class. Lets us
 // measure add across the alignment bands (one add body; the class selects how
 // much alignment work it does — SQ/NQ ride the in-body pack-direct fast path,
 // OQ aligns+rounds, FQ crosses into the unaligned/swamped helpers).
-#define BENCH_THR_CLASS(TAG, CLS, LIBBID_FN, D128_FN, DECQ_FN)                  \
+#define BENCH_THR_CLASS(TAG, CLS, LIBBID_FN, D128_FN, DECQ_FN, MPD_FN)          \
     static void BM_libbid_##TAG(benchmark::State& st) {                         \
         const auto& d = dataset(CLS);                                          \
         _IDEC_flags fl = 0;                                                     \
@@ -174,9 +204,24 @@ const BinaryDataset& dataset(InputClass cls) {
             }                                                                   \
         st.SetItemsProcessed((int64_t)st.iterations() * d.size());            \
     }                                                                           \
+    static void BM_mpd_##TAG(benchmark::State& st) {                            \
+        const auto& d = dataset(CLS);                                          \
+        const mpd_context_t* mc = bench::mpd_ctx();                             \
+        uint32_t status = 0;                                                    \
+        mpd_t* r = mpd_qnew();                                                  \
+        for (auto _ : st)                                                       \
+            for (std::size_t i = 0; i < d.size(); ++i) {                        \
+                MPD_FN(r, d.mx[i], d.my[i], mc, &status);                       \
+                benchmark::DoNotOptimize(r->data);                             \
+            }                                                                   \
+        st.SetItemsProcessed((int64_t)st.iterations() * d.size());            \
+        benchmark::DoNotOptimize(status);                                       \
+        mpd_del(r);                                                             \
+    }                                                                           \
     BENCHMARK(BM_libbid_##TAG);                                                 \
     BENCHMARK(BM_d128_##TAG);                                                   \
-    BENCHMARK(BM_decq_##TAG)
+    BENCHMARK(BM_decq_##TAG);                                                   \
+    BENCHMARK(BM_mpd_##TAG)
 
 // ---- lower-rung (tte/rnd) C-native arms ------------------------------------
 //
@@ -215,37 +260,37 @@ const BinaryDataset& dataset(InputClass cls) {
 // which is skewed toward the far/unaligned path. (_lat below stays near-unit =
 // aligned fast path.) Operand widths are uniform digit-length 1..34 ≈ P-gen;
 // the P-fin (64-bit) profile sweep is a follow-up. See www/BenchmarkMatrix.md.
-BENCH_THR_CLASS(add_SQ, InputClass::SQ, __bid128_add, d128_add_ctx, decQuadAdd);
-BENCH_THR_CLASS(add_NQ, InputClass::NQ, __bid128_add, d128_add_ctx, decQuadAdd);
-BENCH_THR_CLASS(add_OQ, InputClass::OQ, __bid128_add, d128_add_ctx, decQuadAdd);
-BENCH_THR_CLASS(add_FQ, InputClass::FQ, __bid128_add, d128_add_ctx, decQuadAdd);
+BENCH_THR_CLASS(add_SQ, InputClass::SQ, __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
+BENCH_THR_CLASS(add_NQ, InputClass::NQ, __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
+BENCH_THR_CLASS(add_OQ, InputClass::OQ, __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
+BENCH_THR_CLASS(add_FQ, InputClass::FQ, __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
 
 // sub: same alignment split. d128 subtract is x + (-y), so SQ/NQ/OQ/FQ hit the
 // same fast/unaligned paths as add but with the opposite like/unlike-sign branch.
-BENCH_THR_CLASS(sub_SQ, InputClass::SQ, __bid128_sub, d128_subtract_ctx, decQuadSubtract);
-BENCH_THR_CLASS(sub_NQ, InputClass::NQ, __bid128_sub, d128_subtract_ctx, decQuadSubtract);
-BENCH_THR_CLASS(sub_OQ, InputClass::OQ, __bid128_sub, d128_subtract_ctx, decQuadSubtract);
-BENCH_THR_CLASS(sub_FQ, InputClass::FQ, __bid128_sub, d128_subtract_ctx, decQuadSubtract);
+BENCH_THR_CLASS(sub_SQ, InputClass::SQ, __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
+BENCH_THR_CLASS(sub_NQ, InputClass::NQ, __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
+BENCH_THR_CLASS(sub_OQ, InputClass::OQ, __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
+BENCH_THR_CLASS(sub_FQ, InputClass::FQ, __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
 
-BENCH_BINARY(add, __bid128_add, d128_add_ctx, decQuadAdd); // class-N blend + lat
-BENCH_BINARY(mul, __bid128_mul, d128_multiply_ctx, decQuadMultiply);
-BENCH_BINARY(div, __bid128_div, d128_divide_ctx, decQuadDivide);
+BENCH_BINARY(add, __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd); // class-N blend + lat
+BENCH_BINARY(mul, __bid128_mul, d128_multiply_ctx, decQuadMultiply, mpd_qmul);
+BENCH_BINARY(div, __bid128_div, d128_divide_ctx, decQuadDivide, mpd_qdiv);
 
 // mul: split by product digitLen (CP ≤34 no-scale / WP 35-38 128-bit rmp10 /
 // XP >38 256-bit rmp10). See www/BenchmarkMatrix.md §3.2.
-BENCH_THR_CLASS(mul_CP, InputClass::CP, __bid128_mul, d128_multiply_ctx, decQuadMultiply);
-BENCH_THR_CLASS(mul_WP, InputClass::WP, __bid128_mul, d128_multiply_ctx, decQuadMultiply);
-BENCH_THR_CLASS(mul_XP, InputClass::XP, __bid128_mul, d128_multiply_ctx, decQuadMultiply);
+BENCH_THR_CLASS(mul_CP, InputClass::CP, __bid128_mul, d128_multiply_ctx, decQuadMultiply, mpd_qmul);
+BENCH_THR_CLASS(mul_WP, InputClass::WP, __bid128_mul, d128_multiply_ctx, decQuadMultiply, mpd_qmul);
+BENCH_THR_CLASS(mul_XP, InputClass::XP, __bid128_mul, d128_multiply_ctx, decQuadMultiply, mpd_qmul);
 
 // div: split by divisor digitLen (CD 1-4 128÷64 / WD 5-19 256÷64 / XD 20-34
 // 256÷128 Möller–Granlund). Scaled dividend = 34 + digitLen(y). §3.3.
-BENCH_THR_CLASS(div_CD, InputClass::CD, __bid128_div, d128_divide_ctx, decQuadDivide);
-BENCH_THR_CLASS(div_WD, InputClass::WD, __bid128_div, d128_divide_ctx, decQuadDivide);
-BENCH_THR_CLASS(div_XD, InputClass::XD, __bid128_div, d128_divide_ctx, decQuadDivide);
+BENCH_THR_CLASS(div_CD, InputClass::CD, __bid128_div, d128_divide_ctx, decQuadDivide, mpd_qdiv);
+BENCH_THR_CLASS(div_WD, InputClass::WD, __bid128_div, d128_divide_ctx, decQuadDivide, mpd_qdiv);
+BENCH_THR_CLASS(div_XD, InputClass::XD, __bid128_div, d128_divide_ctx, decQuadDivide, mpd_qdiv);
 // Value-driven divide paths (residue EXACT): ET = exact/terminating (CD-width divisor,
 // isolates the trailing-zero strip vs CD); PT = power-of-ten divisor (CD kernel). §3.3.
-BENCH_THR_CLASS(div_ET, InputClass::ET, __bid128_div, d128_divide_ctx, decQuadDivide);
-BENCH_THR_CLASS(div_PT, InputClass::PT, __bid128_div, d128_divide_ctx, decQuadDivide);
+BENCH_THR_CLASS(div_ET, InputClass::ET, __bid128_div, d128_divide_ctx, decQuadDivide, mpd_qdiv);
+BENCH_THR_CLASS(div_PT, InputClass::PT, __bid128_div, d128_divide_ctx, decQuadDivide, mpd_qdiv);
 
 // Lower rungs (tte/rnd) beside the ctx rows above: C-native, same datasets. The
 // flag-sink-cost comparison the discussion is about — each rung's row sits next
