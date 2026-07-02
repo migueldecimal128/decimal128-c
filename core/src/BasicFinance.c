@@ -37,6 +37,7 @@ D128 d128_mortgagePayment_tte(D128 principal, D128 periodicRate, int numPayments
 }
 
 void d128_amortizationSchedule_tte(D128 principal, D128 periodicRate, int numPayments, AmortizationRow *out) {
+    demand("amortizationSchedule: numPayments exceeds 100000", numPayments <= 100000);
     D128 payment = d128_mortgagePayment_tte(principal, periodicRate, numPayments);
     D128 halfCent = d128_parseOrNaN("0.005");
     D128 balance = principal;
