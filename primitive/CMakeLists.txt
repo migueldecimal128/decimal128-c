@@ -10,6 +10,8 @@ add_library(primitive
     src/MulPow10.c
     src/CalcBitLenDigitLen.c
     src/U256DivRem64.c
+    src/U256DivMG.c
+    src/U256Div.c
     src/DivMagic.c
     src/DivPow10Barrett.c
     src/DivPow10RecipMul128.c
@@ -38,6 +40,8 @@ add_library(primitive_synth
     src/MulPow10.c
     src/CalcBitLenDigitLen.c
     src/U256DivRem64.c
+    src/U256DivMG.c
+    src/U256Div.c
     src/DivMagic.c
     src/DivPow10Barrett.c
     src/DivPow10RecipMul128.c
@@ -70,7 +74,7 @@ if(GMP_LIBRARY)
 set(GMP_ORACLE_TESTS
     test_tier0 test_u128 test_u256add test_u256mul test_tables test_mulpow10
     test_shift test_length test_div128 test_u256divrem64 test_divpow10 test_strip
-    test_divpow10_recipmul test_divpow10_recipmul256
+    test_divpow10_recipmul test_divpow10_recipmul256 test_primitive_mg
     test_pow10_accessors test_calcdigitlen test_cmp256 test_u256double)
 foreach(t ${GMP_ORACLE_TESTS})
     add_executable(${t} tests/${t}.c)

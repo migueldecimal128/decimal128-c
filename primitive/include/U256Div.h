@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-#ifndef DECIMAL128C_CORE_U256DIV_H
-#define DECIMAL128C_CORE_U256DIV_H
+#ifndef DECIMAL128C_PRIMITIVE_U256DIV_H
+#define DECIMAL128C_PRIMITIVE_U256DIV_H
 
 #include "Quot128Rem128.h"
 #include "Quot128Residue.h"

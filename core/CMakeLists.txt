@@ -17,8 +17,6 @@ add_library(core
     src/D128ArithCompare.c
     src/D128ArithAddSub.c
     src/D128ArithMul.c
-    src/U256DivMG.c
-    src/U256Div.c
     src/D128ArithDiv.c
     src/D128ArithFma.c
     src/D128ToIntegral.c
@@ -72,7 +70,7 @@ endforeach()
 find_path(GMP_INCLUDE_DIR gmp.h HINTS /opt/homebrew/opt/gmp/include /usr/local/opt/gmp/include)
 find_library(GMP_LIBRARY NAMES gmp HINTS /opt/homebrew/opt/gmp/lib /usr/local/opt/gmp/lib)
 if(GMP_LIBRARY) # skipped where libgmp is unavailable (e.g. the MSVC Windows CI)
-foreach(t test_core_divpow10 test_core_div256 test_core_mg test_core_sqrt)
+foreach(t test_core_divpow10 test_core_div256 test_core_sqrt)
     add_executable(${t} tests/${t}.c)
     target_link_libraries(${t} PRIVATE core ${GMP_LIBRARY})
     target_include_directories(${t} PRIVATE ${GMP_INCLUDE_DIR})
