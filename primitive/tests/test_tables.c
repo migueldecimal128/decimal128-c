@@ -19,7 +19,7 @@ int main(void) {
                                               | (uint64_t)pow10_128_dw0(p)),
               "POW10 raw[%d]", p);
 #else
-        CHECK(POW10_LO[p] == pow10_128_dw0(p) && POW10_HI[p] == pow10_128_dw1(p),
+        CHECK(POW10[p << 1] == pow10_128_dw0(p) && POW10[(p << 1) | 1] == pow10_128_dw1(p),
               "POW10 raw[%d]", p);
 #endif
     }
@@ -45,7 +45,7 @@ int main(void) {
 #if DECIMAL128_NATIVE_UINT128
         CHECK(POW10[i] == 0, "POW10 tail %d nonzero", i);
 #else
-        CHECK(POW10_LO[i] == 0 && POW10_HI[i] == 0, "POW10 tail %d nonzero", i);
+        CHECK(POW10[i << 1] == 0 && POW10[(i << 1) | 1] == 0, "POW10 tail %d nonzero", i);
 #endif
     }
 

@@ -16,8 +16,8 @@ int main(void) {
         CHECK(pow10_128_dw0(p) == (int64_t)POW10[p], "pow10_128_dw0(%d)", p);
         CHECK(pow10_128_dw1(p) == (int64_t)(POW10[p] >> 64), "pow10_128_dw1(%d)", p);
 #else
-        CHECK(pow10_128_dw0(p) == POW10_LO[p], "pow10_128_dw0(%d)", p);
-        CHECK(pow10_128_dw1(p) == POW10_HI[p], "pow10_128_dw1(%d)", p);
+        CHECK(pow10_128_dw0(p) == POW10[p << 1], "pow10_128_dw0(%d)", p);
+        CHECK(pow10_128_dw1(p) == POW10[(p << 1) | 1], "pow10_128_dw1(%d)", p);
 #endif
         mpz_ui_pow_ui(E, 10, (unsigned long)p);
         mpz_set_u128v(G, pow10_128_dw0(p), pow10_128_dw1(p));
@@ -34,10 +34,10 @@ int main(void) {
         CHECK(pow10_256_dw2(i) == (int64_t)POW10[b + 1], "pow10_256_dw2(%d)", i);
         CHECK(pow10_256_dw3(i) == (int64_t)(POW10[b + 1] >> 64), "pow10_256_dw3(%d)", i);
 #else
-        CHECK(pow10_256_dw0(i) == POW10_LO[b], "pow10_256_dw0(%d)", i);
-        CHECK(pow10_256_dw1(i) == POW10_HI[b], "pow10_256_dw1(%d)", i);
-        CHECK(pow10_256_dw2(i) == POW10_LO[b + 1], "pow10_256_dw2(%d)", i);
-        CHECK(pow10_256_dw3(i) == POW10_HI[b + 1], "pow10_256_dw3(%d)", i);
+        CHECK(pow10_256_dw0(i) == POW10[b << 1], "pow10_256_dw0(%d)", i);
+        CHECK(pow10_256_dw1(i) == POW10[(b << 1) | 1], "pow10_256_dw1(%d)", i);
+        CHECK(pow10_256_dw2(i) == POW10[(b + 1) << 1], "pow10_256_dw2(%d)", i);
+        CHECK(pow10_256_dw3(i) == POW10[((b + 1) << 1) | 1], "pow10_256_dw3(%d)", i);
 #endif
         mpz_ui_pow_ui(E, 10, (unsigned long)(39 + i));
         mpz_set_u256v(G, pow10_256_dw0(i), pow10_256_dw1(i), pow10_256_dw2(i), pow10_256_dw3(i));

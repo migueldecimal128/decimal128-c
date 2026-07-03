@@ -3,7 +3,7 @@
 
 #include <stdbool.h>
 
-#include "DivPow10RecipMul256Tables.h"  // RMP10_256_MLO/MHI/S256
+#include "DivPow10RecipMul256Tables.h"  // RMP10_256_M/S256
 #include "Native128.h"                  // DECIMAL128_NATIVE_UINT128 + umulFull / addCarry64
 #include "Residue.h"                    // Residue, RESIDUE_*
 #include "U128.h"                       // u128_pack / u128_unpack, U128
@@ -110,13 +110,30 @@ static inline void mul512_256x256(uint64_t a0, uint64_t a1, uint64_t a2, uint64_
 #endif
 }
 
+// Dword accessors over the single interleaved RMP10_256_M table (D50): the two
+// 128-bit limbs of M live at [k<<1] (low) / [(k<<1)|1] (high) on native builds,
+// or as four dwords at [(k<<2)+0..3] on synth builds; dw0..dw3 are M's four
+// 64-bit dwords in ascending significance. Mirrors pow10_256_dw*.
+#if DECIMAL128_NATIVE_UINT128
+static inline int64_t rmp10_256_dw0(int k) { return (int64_t)RMP10_256_M[k << 1]; }
+static inline int64_t rmp10_256_dw1(int k) { return (int64_t)(RMP10_256_M[k << 1] >> 64); }
+static inline int64_t rmp10_256_dw2(int k) { return (int64_t)RMP10_256_M[(k << 1) | 1]; }
+static inline int64_t rmp10_256_dw3(int k) { return (int64_t)(RMP10_256_M[(k << 1) | 1] >> 64); }
+#else
+static inline int64_t rmp10_256_dw0(int k) { return RMP10_256_M[k << 2]; }
+static inline int64_t rmp10_256_dw1(int k) { return RMP10_256_M[(k << 2) | 1]; }
+static inline int64_t rmp10_256_dw2(int k) { return RMP10_256_M[(k << 2) | 2]; }
+static inline int64_t rmp10_256_dw3(int k) { return RMP10_256_M[(k << 2) | 3]; }
+#endif
+
 Quot128Residue divPow10_q128res_256_recipmul(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3,
                                              int pow10) {
     if (pow10 > 0 && pow10 <= 77) {
         int k = pow10;
 #if DECIMAL128_NATIVE_UINT128
-        unsigned __int128 mLo = RMP10_256_MLO[k];
-        unsigned __int128 mHi = RMP10_256_MHI[k];
+        // M's four dwords via the interleaved table; compose the 128-bit limbs.
+        unsigned __int128 mLo = u128_pack(rmp10_256_dw0(k), rmp10_256_dw1(k));
+        unsigned __int128 mHi = u128_pack(rmp10_256_dw2(k), rmp10_256_dw3(k));
         int s256 = RMP10_256_S256[k];  // = S - 256, in 0..127
 
         unsigned __int128 xLo = u128_pack(xDw0, xDw1);
@@ -181,8 +198,8 @@ Quot128Residue divPow10_q128res_256_recipmul(int64_t xDw0, int64_t xDw1, int64_t
         Quot128Residue result = {.quotDw0 = qu.dw0, .quotDw1 = qu.dw1, .residue = residue};
         return result;
 #else
-        int64_t mLo0 = RMP10_256_MLO_LO[k], mLo1 = RMP10_256_MLO_HI[k];
-        int64_t mHi0 = RMP10_256_MHI_LO[k], mHi1 = RMP10_256_MHI_HI[k];
+        int64_t mLo0 = rmp10_256_dw0(k), mLo1 = rmp10_256_dw1(k);
+        int64_t mHi0 = rmp10_256_dw2(k), mHi1 = rmp10_256_dw3(k);
         int s256 = RMP10_256_S256[k];  // = S - 256, in 0..127
 
         // Strip k-1 low bits; track as sticky. k-1 in 0..76 (< 128): x >> sh.
