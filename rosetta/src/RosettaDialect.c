@@ -3,8 +3,8 @@
 
 #include <string.h>
 
-#include "D128SerdeBid.h" // d128_fromBID
-#include "D128SerdeDpd.h" // d128_fromDPD
+#include "D128SerdeBid.h" // d128_from_bid128
+#include "D128SerdeDpd.h" // d128_from_dpd128
 #include "D128Parse.h"    // d128_parse, d128_parseOrNaN
 #include "RosettaText.h"  // rt_hasPrefix
 #include "U128Arith.h"    // fromLoHi_128_64x64
@@ -74,7 +74,7 @@ static D128 decodeDPD(const char *s) {
     U128 dpd;
     bool ok = rd_parseDpdHex(s, &dpd);
     demand("could not parse DPD", ok);
-    return d128_fromDPD(dpd);
+    return d128_from_dpd128(dpd);
 }
 
 // MARK: - Native decode
@@ -91,7 +91,7 @@ static D128 decodeNative(const char *s) {
         U128 bid;
         bool ok = rd_parseBidHex(s, &bid);
         demand("native: malformed [hex] operand", ok);
-        return d128_fromBID(bid);
+        return d128_from_bid128(bid);
     }
     D128 d;
     bool ok = d128_parse(s, &d);
@@ -117,7 +117,7 @@ static D128 decodeIntel(const char *s) {
         U128 bid;
         bool ok = rd_parseBidHex(s, &bid);
         demand("intel: not bid128 (legacy/ malformed hex)", ok);
-        return d128_fromBID(bid);
+        return d128_from_bid128(bid);
     }
     D128 d;
     bool ok = d128_parse(s, &d);

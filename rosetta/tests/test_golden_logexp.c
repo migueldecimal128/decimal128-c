@@ -58,8 +58,8 @@ int main(void) {
             failures++;
             continue;
         }
-        D128 x = d128_fromBID(obid);
-        D128 expected = d128_fromBID(ebid);
+        D128 x = d128_from_bid128(obid);
+        D128 expected = d128_from_bid128(ebid);
         unsigned expFlags = (unsigned)strtoul(flagStr, NULL, 16) & ~0x02u;
 
         // Intel rounding code: 0/1/2/3/4 -> ties-even / toward-neg / toward-pos

@@ -20,9 +20,9 @@ int64_t dpdDecodeDeclet(int64_t declet);
 int64_t dpdEncodeDeclet(int64_t n);
 
 // Decode a D128 from a 128-bit DPD-encoded value.
-D128 d128_fromDPD(U128 dpd);
+D128 d128_from_dpd128(U128 dpd);
 
 // Encode a D128 into a 128-bit DPD-encoded value.
-U128 d128_toDPD(D128 x);
+U128 d128_to_dpd128(D128 x);
 
 #endif

@@ -311,10 +311,10 @@ U128 dpd128Encode(D128 d) {
 
 // MARK: - D128 convenience surface
 
-D128 d128_fromDPD(U128 dpd) {
+D128 d128_from_dpd128(U128 dpd) {
     return dpd128Decode(dpd.dw1, dpd.dw0);
 }
 
-U128 d128_toDPD(D128 x) {
+U128 d128_to_dpd128(D128 x) {
     return dpd128Encode(x);
 }

@@ -29,11 +29,11 @@ static U128 u128(int64_t lo, int64_t hi) {
 }
 
 static void roundTrip(D128 x, const char *label) {
-    D128 viaBid = d128_fromBID(d128_toBID(x));
+    D128 viaBid = d128_from_bid128(d128_to_bid128(x));
     CHECK(d128_bitwiseEQ(viaBid, x), "BID round trip [%s]: %llx:%llx -> %llx:%llx",
           label, (unsigned long long)x.ubdHi64, (unsigned long long)x.ubdLo64,
           (unsigned long long)viaBid.ubdHi64, (unsigned long long)viaBid.ubdLo64);
-    D128 viaDpd = d128_fromDPD(d128_toDPD(x));
+    D128 viaDpd = d128_from_dpd128(d128_to_dpd128(x));
     CHECK(d128_bitwiseEQ(viaDpd, x), "DPD round trip [%s]: %llx:%llx -> %llx:%llx",
           label, (unsigned long long)x.ubdHi64, (unsigned long long)x.ubdLo64,
           (unsigned long long)viaDpd.ubdHi64, (unsigned long long)viaDpd.ubdLo64);
@@ -91,7 +91,7 @@ int main(void) {
     //     a couple of cross-format pairs for clarity). ---
     {
         D128 x = d128_fromSignQExpCoeff(false, 5, u128(0x75BCD15, 0));
-        CHECK(d128_bitwiseEQ(d128_fromBID(d128_toBID(x)), d128_fromDPD(d128_toDPD(x))),
+        CHECK(d128_bitwiseEQ(d128_from_bid128(d128_to_bid128(x)), d128_from_dpd128(d128_to_dpd128(x))),
               "BID and DPD agree on canonical decode");
     }
 

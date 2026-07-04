@@ -114,8 +114,8 @@
 #include "D128Print.h"
 
 // --- Interchange formats (128-bit encodings) ---------------------------------
-#include "D128SerdeBid.h" // d128_toBID / d128_fromBID (Binary Integer Decimal)
-#include "D128SerdeDpd.h" // d128_toDPD / d128_fromDPD (Densely Packed Decimal)
+#include "D128SerdeBid.h" // d128_to_bid128 / d128_from_bid128 (Binary Integer Decimal)
+#include "D128SerdeDpd.h" // d128_to_dpd128 / d128_from_dpd128 (Densely Packed Decimal)
 
 // --- Financial functions (compositions over the Core, all ties-to-even) ------
 // Convenience layer (simple/compound interest, annuities, NPV/IRR, amortization);

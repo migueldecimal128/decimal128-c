@@ -136,10 +136,10 @@ D128 bid128Decode(int64_t bidHi, int64_t bidLo) {
 
 // MARK: - D128 convenience surface
 
-D128 d128_fromBID(U128 bid) {
+D128 d128_from_bid128(U128 bid) {
     return bid128Decode(bid.dw1, bid.dw0);
 }
 
-U128 d128_toBID(D128 x) {
+U128 d128_to_bid128(D128 x) {
     return bid128Encode(x);
 }
