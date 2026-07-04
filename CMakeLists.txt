@@ -61,3 +61,8 @@ add_subdirectory(rosetta)
 # Benchmark vs Intel libbid. No-op unless configured with -DDECIMAL128C_BENCH=ON
 # (the subdir early-returns otherwise), so normal builds are unaffected.
 add_subdirectory(bench)
+
+# Standalone telco benchmark
+add_executable(telco_d128 bench/telco_d128.c)
+target_link_libraries(telco_d128 PRIVATE core)
+

@@ -7,3 +7,6 @@
 
 # clangd index cache
 .cache/
+
+# telco benchmark run output
+telco.out*
