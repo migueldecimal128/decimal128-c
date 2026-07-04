@@ -28,14 +28,14 @@ static D128 rootnFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
             z = (i == shifts - 1) ? d128_sqrt_rnd_ctxnull(z, rounding, ctxnull) : d128_sqrt_tte(z);
         }
         if (n < 0) {
-            z = d128_divide_rnd_ctxnull(d128_fromInt(1), z, rounding, ctxnull);
+            z = d128_divide_rnd_ctxnull(d128_fromInt64(1), z, rounding, ctxnull);
         }
         return z;
     }
 
     // General case: |x|^(1/n), with the sign restored for odd n.
     D128 absX = d128_abs(x);
-    D128 nReciprocal = d128_divide_tte(d128_fromInt(1), d128_fromInt(n));
+    D128 nReciprocal = d128_divide_tte(d128_fromInt64(1), d128_fromInt64(n));
     D128 z = d128_pow_rnd_ctxnull(absX, nReciprocal, rounding, ctxnull);
     return (d128_signFlag(x)) ? d128_negate(z) : z;
 }

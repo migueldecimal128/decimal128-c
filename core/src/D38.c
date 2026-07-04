@@ -19,7 +19,7 @@ D38 d38_square(D38 x) {
     return finalize38_256(false, zExp, u256, RESIDUE_EXACT);
 }
 
-D38 d38_fromInt(int64_t n) {
+D38 d38_fromInt32(int64_t n) {
     uint64_t mag = (n < 0) ? (~(uint64_t)n + 1) : (uint64_t)n; // |n|
     return d38_fromSignQExp_64x64(n < 0, 0, (int64_t)mag, 0);
 }

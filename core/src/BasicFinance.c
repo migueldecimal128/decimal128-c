@@ -22,17 +22,17 @@ D128 d128_compoundInterest_tte(D128 principal, D128 rate, int numPeriods) {
 }
 
 D128 d128_effectiveAnnualRate_tte(D128 nominalRate, int timesPerYear) {
-    D128 perPeriod = d128_divide_tte(nominalRate, d128_fromInt(timesPerYear));
-    return d128_subtract_tte(d128_compound_tte(perPeriod, timesPerYear), d128_fromInt(1));
+    D128 perPeriod = d128_divide_tte(nominalRate, d128_fromInt64(timesPerYear));
+    return d128_subtract_tte(d128_compound_tte(perPeriod, timesPerYear), d128_fromInt64(1));
 }
 
 D128 d128_mortgagePayment_tte(D128 principal, D128 periodicRate, int numPayments) {
     if (d128_isZER(periodicRate)) {
-        return d128_divide_tte(principal, d128_fromInt(numPayments));
+        return d128_divide_tte(principal, d128_fromInt64(numPayments));
     }
     D128 factor = d128_compound_tte(periodicRate, numPayments); // (1+r)^n
     D128 num = d128_multiply_tte(d128_multiply_tte(principal, periodicRate), factor);
-    D128 denom = d128_subtract_tte(factor, d128_fromInt(1));
+    D128 denom = d128_subtract_tte(factor, d128_fromInt64(1));
     return d128_divide_tte(num, denom);
 }
 
@@ -58,18 +58,18 @@ void d128_amortizationSchedule_tte(D128 principal, D128 periodicRate, int numPay
 
 D128 d128_presentValueAnnuity_tte(D128 payment, D128 periodicRate, int numPeriods) {
     if (d128_isZER(periodicRate)) {
-        return d128_multiply_tte(payment, d128_fromInt(numPeriods));
+        return d128_multiply_tte(payment, d128_fromInt64(numPeriods));
     }
-    D128 discount = d128_divide_tte(d128_fromInt(1), d128_compound_tte(periodicRate, numPeriods));
-    D128 oneMinus = d128_subtract_tte(d128_fromInt(1), discount);
+    D128 discount = d128_divide_tte(d128_fromInt64(1), d128_compound_tte(periodicRate, numPeriods));
+    D128 oneMinus = d128_subtract_tte(d128_fromInt64(1), discount);
     return d128_divide_tte(d128_multiply_tte(payment, oneMinus), periodicRate);
 }
 
 D128 d128_futureValueAnnuity_tte(D128 payment, D128 periodicRate, int numPeriods) {
     if (d128_isZER(periodicRate)) {
-        return d128_multiply_tte(payment, d128_fromInt(numPeriods));
+        return d128_multiply_tte(payment, d128_fromInt64(numPeriods));
     }
-    D128 growth = d128_subtract_tte(d128_compound_tte(periodicRate, numPeriods), d128_fromInt(1));
+    D128 growth = d128_subtract_tte(d128_compound_tte(periodicRate, numPeriods), d128_fromInt64(1));
     return d128_divide_tte(d128_multiply_tte(payment, growth), periodicRate);
 }
 
@@ -85,7 +85,7 @@ D128 d128_cagr_tte(D128 presentValue, D128 futureValue, int numPeriods) {
     verify("cagr: presentValue must be positive", d128_isGreater(presentValue, d128_zero(false, 0)));
     verify("cagr: futureValue must be positive", d128_isGreater(futureValue, d128_zero(false, 0)));
     D128 ratio = d128_divide_tte(futureValue, presentValue);
-    return d128_subtract_tte(d128_rootn_tte(ratio, numPeriods), d128_fromInt(1));
+    return d128_subtract_tte(d128_rootn_tte(ratio, numPeriods), d128_fromInt64(1));
 }
 
 D128 d128_npv_tte(D128 rate, const D128 *cashFlows, int count) {
@@ -99,7 +99,7 @@ D128 d128_npv_tte(D128 rate, const D128 *cashFlows, int count) {
 
 D128 d128_irr_tte(const D128 *cashFlows, int count, D128 guess, D128 tolerance, int maxIter) {
     verify("irr: need at least 2 cash flows", count >= 2);
-    D128 one = d128_fromInt(1);
+    D128 one = d128_fromInt64(1);
     D128 zero = d128_zero(false, 0);
     D128 rate = guess;
     for (int iter = 0; iter < maxIter; iter++) {
@@ -112,7 +112,7 @@ D128 d128_irr_tte(const D128 *cashFlows, int count, D128 guess, D128 tolerance, 
             npvVal = d128_add_tte(npvVal, d128_divide_tte(cf, divisor));
             if (t > 0) {
                 // derivative term: -t * CF_t / (divisor * (1+r))
-                D128 cfT = d128_multiply_tte(cf, d128_fromInt(t));
+                D128 cfT = d128_multiply_tte(cf, d128_fromInt64(t));
                 D128 denom = d128_multiply_tte(divisor, onePlusR);
                 npvDeriv = d128_subtract_tte(npvDeriv, d128_divide_tte(cfT, denom));
             }
@@ -144,5 +144,5 @@ D128 d128_mirr_tte(const D128 *cashFlows, int count, D128 financeRate, D128 rein
     }
     verify("mirr: no negative cash flows found", !d128_isZER(pvNeg));
     D128 ratio = d128_divide_tte(fvPos, d128_negate(pvNeg));
-    return d128_subtract_tte(d128_rootn_tte(ratio, count - 1), d128_fromInt(1));
+    return d128_subtract_tte(d128_rootn_tte(ratio, count - 1), d128_fromInt64(1));
 }

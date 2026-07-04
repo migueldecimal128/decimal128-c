@@ -12,12 +12,12 @@
 
 static D128 compoundFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
     // t = 1 + x.
-    D128 t = d128_add_rnd_ctxnull(d128_fromInt(1), x, rounding, ctxnull);
+    D128 t = d128_add_rnd_ctxnull(d128_fromInt64(1), x, rounding, ctxnull);
     if (d128_signFlag(t) && !d128_isZER(t)) {
         return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_COMPOUND_X_LT_NEG_ONE); // x < -1
     }
     if (n == 0) {
-        return d128_fromInt(1);
+        return d128_fromInt64(1);
     }
     if (d128_isZER(t)) {
         // x = -1 exactly.
@@ -44,14 +44,14 @@ static D128 compoundFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
 D128 d128_compound_rnd_ctxnull(D128 x, int n, Round rounding, Context *ctxnull) {
     if (d128_isFIN(x)) {
         if (d128_isZER(x)) {
-            return d128_fromInt(1); // (1 +- 0)^n = 1
+            return d128_fromInt64(1); // (1 +- 0)^n = 1
         }
         return compoundFNZ(x, n, rounding, ctxnull);
     }
     if (d128_isNAN(x)) {
         // compound(x, 0) is 1 for a quiet NaN (IEEE 754-2019 §9.2).
         if (n == 0 && d128_isQNAN(x)) {
-            return d128_fromInt(1);
+            return d128_fromInt64(1);
         }
         return ctxNanOperand1_ctxnull(ctxnull, x);
     }
@@ -60,7 +60,7 @@ D128 d128_compound_rnd_ctxnull(D128 x, int n, Round rounding, Context *ctxnull) 
         return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_COMPOUND_X_LT_NEG_ONE); // -inf < -1
     }
     if (n > 0) { return D128_POS_INFINITY; } // (1 + inf)^(n>0) = +inf
-    if (n == 0) { return d128_fromInt(1); }  // compound(+inf, 0) = 1
+    if (n == 0) { return d128_fromInt64(1); }  // compound(+inf, 0) = 1
     return d128_zero(false, 0);              // n < 0 -> +0
 }
 

@@ -99,20 +99,20 @@ int main(void) {
 
     // --- fromInt: sign and magnitude. ---
     {
-        D128 p = d128_fromInt(123456789);
+        D128 p = d128_fromInt64(123456789);
         CHECK(!d128_isNegative(p) && d128_u128(p).dw0 == 123456789, "fromInt positive");
-        D128 m = d128_fromInt(-42);
+        D128 m = d128_fromInt64(-42);
         CHECK(d128_isNegative(m) && d128_u128(m).dw0 == 42, "fromInt negative magnitude");
-        CHECK(d128_isZER(d128_fromInt(0)), "fromInt 0 is zero");
+        CHECK(d128_isZER(d128_fromInt64(0)), "fromInt 0 is zero");
         // branchless fromInt matches the branching ctor.
-        CHECK(d128_bitwiseEQ(d128_fromInt(-42), d128_fromIntValue(-42)), "fromInt == ctor (neg)");
-        CHECK(d128_bitwiseEQ(d128_fromInt(987654321), d128_fromIntValue(987654321)),
+        CHECK(d128_bitwiseEQ(d128_fromInt64(-42), d128_fromInt64Value(-42)), "fromInt == ctor (neg)");
+        CHECK(d128_bitwiseEQ(d128_fromInt64(987654321), d128_fromInt64Value(987654321)),
               "fromInt == ctor (pos)");
     }
 
     // --- Non-computational sign ops. ---
     {
-        D128 a = d128_fromInt(7);
+        D128 a = d128_fromInt64(7);
         D128 neg = d128_negate(a);
         CHECK(d128_isNegative(neg) && d128_u128(neg).dw0 == 7, "negate");
         CHECK(d128_bitwiseEQ(d128_negate(neg), a), "double negate identity");

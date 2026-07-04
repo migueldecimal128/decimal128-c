@@ -56,12 +56,12 @@ int main(void) {
     }
 
     // --- Integer values. ---
-    roundTrip(d128_fromInt(0), "0");
-    roundTrip(d128_fromInt(1), "1");
-    roundTrip(d128_fromInt(-1), "-1");
-    roundTrip(d128_fromInt(9), "9");
-    roundTrip(d128_fromInt(123456789), "123456789");
-    roundTrip(d128_fromInt(-987654321987654321LL), "-987654321987654321");
+    roundTrip(d128_fromInt64(0), "0");
+    roundTrip(d128_fromInt64(1), "1");
+    roundTrip(d128_fromInt64(-1), "-1");
+    roundTrip(d128_fromInt64(9), "9");
+    roundTrip(d128_fromInt64(123456789), "123456789");
+    roundTrip(d128_fromInt64(-987654321987654321LL), "-987654321987654321");
 
     // --- Finite with explicit exponents and coefficients. ---
     roundTrip(d128_fromSignQExpCoeff(false, -3, u128(123456789, 0)), "1.23456789");

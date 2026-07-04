@@ -109,7 +109,7 @@ static D128 exp10ImplFNZ(D128 x, Round rounding, Context *ctxnull) {
 static D128 expDispatch(D128 x, bool isExp10, Round rounding, Context *ctxnull) {
     if (d128_isFIN(x)) {
         if (d128_isZER(x)) {
-            return d128_fromInt(1); // exp(+-0) = 1
+            return d128_fromInt64(1); // exp(+-0) = 1
         }
         return (isExp10) ? exp10ImplFNZ(x, rounding, ctxnull) : expImplFNZ(x, rounding, ctxnull);
     }

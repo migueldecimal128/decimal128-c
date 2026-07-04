@@ -10,7 +10,7 @@
 #include "D128Pown.h"               // d128_pown_rnd_ctxnull
 #include "D128StripTrailingZeros.h" // d128_stripTrailingZeros
 #include "D128ToIntegral.h"         // d128_toInt64TowardZero_ctxnull
-#include "D38.h"                    // d38_multiply, d38_fromInt, accessors
+#include "D38.h"                    // d38_multiply, d38_fromInt32, accessors
 #include "D38RoundToIntegral.h"     // d38_roundToIntegralTowardNegative, d38_toLongOrMin
 #include "DivPow10.h"               // div_128_pow10_q128res, Quot128Residue
 #include "InvalidCause.h"
@@ -57,7 +57,7 @@ static D128 powInfFnz(D128 y) {
 }
 
 static D128 powFnzInf(D128 x, D128 y) {
-    if (d128_isFNZ(x) && cmpMagFnzFnz(x, d128_fromInt(1)) == 0) { return d128_fromInt(1); }
+    if (d128_isFNZ(x) && cmpMagFnzFnz(x, d128_fromInt64(1)) == 0) { return d128_fromInt64(1); }
     bool xLessThanOne = d128_isFNZ(x) && d128_sciExp(x) < 0;
     bool yNeg = d128_signFlag(y);
     return (xLessThanOne != yNeg) ? d128_zero(false, 0) : D128_POS_INFINITY;
@@ -89,7 +89,7 @@ static int powPreferredQExp(D128 x, D128 y, D38 yd) {
     int qX = d128_qExp(x);
     if (qX == 0) { return 0; }
     if (d128_sciExp(y) >= 5) { return (d128_signFlag(y)) ? Q_TINY : Q_MAX; }
-    D38 prod = d38_multiply(yd, d38_fromInt(qX));
+    D38 prod = d38_multiply(yd, d38_fromInt32(qX));
     D38 floored = d38_roundToIntegralTowardNegative(prod);
     int64_t l = d38_toLongOrMin(floored);
     if (l > Q_MAX) { l = Q_MAX; }
@@ -131,9 +131,9 @@ D128 d128_pow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
             return d128_pown_rnd_ctxnull(x, (int)n, rounding, ctxnull);
         }
         // |y| too large for pown: only a magnitude-1 base stays finite.
-        if (d128_isFNZ(x) && cmpMagFnzFnz(x, d128_fromInt(1)) == 0) {
+        if (d128_isFNZ(x) && cmpMagFnzFnz(x, d128_fromInt64(1)) == 0) {
             bool neg = d128_signFlag(x) && d128_isOddIntegral(y);
-            return (neg) ? d128_fromInt(-1) : d128_fromInt(1);
+            return (neg) ? d128_fromInt64(-1) : d128_fromInt64(1);
         }
         // else fall through: a huge integer y overflows/underflows in the matrix.
     }
@@ -142,8 +142,8 @@ D128 d128_pow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
     if (d128_isNAN(x) || d128_isNAN(y)) {
         // pow(1, qNaN) = 1 with no exception (IEEE 754-2019 §9.2).
         if (d128_isFNZ(x) && !d128_signFlag(x) && d128_isQNAN(y) &&
-            cmpMagFnzFnz(x, d128_fromInt(1)) == 0) {
-            return d128_fromInt(1);
+            cmpMagFnzFnz(x, d128_fromInt64(1)) == 0) {
+            return d128_fromInt64(1);
         }
         return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }

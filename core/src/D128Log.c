@@ -76,8 +76,8 @@ D38 logMagnitudeD38(D38 xd, bool isLog10) {
     const D38 *pWeights = (isLog10) ? padeLog10PWeights : padeLnPWeights;
     D38 r = padeEval(zArg, pWeights, PADE_LN_P_COUNT, padeLogQWeights, PADE_LOG_Q_COUNT);
     r = d38_multiply(r, zArg); // log(c'^(1/2^N)) ~ z*P(z)/Q(z)
-    D38 twoPowN = d38_fromInt((int64_t)1 << sqrtCount);
-    D38 eVal = d38_fromInt(eExp);
+    D38 twoPowN = d38_fromInt32((int64_t)1 << sqrtCount);
+    D38 eVal = d38_fromInt32(eExp);
 
     if (isLog10) {
         // log10(x) = 2^N*r + log10(k) + e
@@ -119,7 +119,7 @@ static D128 logDispatch(D128 x, bool isLog10, Round rounding, Context *ctxnull) 
             return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_LOG_OF_NEG_NUMBER);
         }
         if (isLog10 && isExactPowerOf10(x)) {
-            return d128_fromIntValue(d128_sciExp(x)); // log10(10^n) = n exactly
+            return d128_fromInt64Value(d128_sciExp(x)); // log10(10^n) = n exactly
         }
         return logImplFNZ(x, isLog10, rounding, ctxnull);
     }

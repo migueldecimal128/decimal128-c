@@ -72,7 +72,7 @@ static inline D128 d128_fromSignQExpCoeff(bool sign, int32_t qExp, U128 coeff) {
 }
 
 // From a signed integer value (the branching Swift `init(_ value: Int)`).
-static inline D128 d128_fromIntValue(int64_t value) {
+static inline D128 d128_fromInt64Value(int64_t value) {
     D128 d;
     if (value >= 0) {
         d.ubdLo64 = value;
@@ -203,7 +203,7 @@ static inline bool d128_bitwiseEQ(D128 x, D128 y) {
     return (x.ubdLo64 == y.ubdLo64) && (x.ubdHi64 == y.ubdHi64);
 }
 
-static inline D128 d128_fromInt(int64_t n) {
+static inline D128 d128_fromInt64(int64_t n) {
     int64_t mask = n >> 63;
     int64_t absv = (n ^ mask) - mask;
     int64_t signBit = mask & (INT64_C(1) << 49);
@@ -211,7 +211,7 @@ static inline D128 d128_fromInt(int64_t n) {
     return d;
 }
 
-static inline D128 d128_fromUInt(uint64_t u) {
+static inline D128 d128_fromUInt64(uint64_t u) {
     D128 d = {.ubdLo64 = (int64_t)u, .ubdHi64 = 0};
     return d;
 }

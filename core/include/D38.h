@@ -47,7 +47,7 @@ extern const D38 D38_ZERO;
 
 D38 d38_multiply(D38 x, D38 y);
 D38 d38_square(D38 x);
-D38 d38_fromInt(int64_t n);
+D38 d38_fromInt32(int64_t n);
 
 // Parse an exact <= 38-digit decimal string into a D38 (traps on malformed or
 // inexact input). Defined in D128Parse.c (reuses parseFiniteValueText).

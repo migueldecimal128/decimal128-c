@@ -92,8 +92,8 @@ int main(void) {
     CHECK(d38_toLongOrMin(P("0")) == 0, "toLong 0");
 
     // --- fromInt. ---
-    CHECK(eqv(d38_fromInt(7), "7"), "fromInt 7");
-    CHECK(eqv(d38_fromInt(-123), "-123"), "fromInt -123");
+    CHECK(eqv(d38_fromInt32(7), "7"), "fromInt 7");
+    CHECK(eqv(d38_fromInt32(-123), "-123"), "fromInt -123");
     CHECK(d38_sciExp(P("1000")) == 3 && d38_sciExp(P("0.001")) == -3, "sciExp");
 
     if (failures == 0) {

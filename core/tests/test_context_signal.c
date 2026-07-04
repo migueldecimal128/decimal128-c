@@ -28,7 +28,7 @@ int main(void) {
     Flags sink = flags_make();
     Context ctx = context_ieee754(&sink);
 
-    D128 seven = d128_fromInt(7);
+    D128 seven = d128_fromInt64(7);
 
     D128 r = ctxSignalInexact_ctxnull(&ctx, seven);
     CHECK(d128_bitwiseEQ(r, seven), "inexact returns value");
@@ -73,7 +73,7 @@ int main(void) {
 
     // NaN-operand-2 selection: prefers x unless x non-NaN, or y is the sNaN.
     flags_clearAll(&sink);
-    D128 finite = d128_fromInt(3);
+    D128 finite = d128_fromInt64(3);
     CHECK(d128_isQNAN(ctxNanOperand2_ctxnull(&ctx, qn, finite)), "operand2 picks the NaN (x)");
     CHECK(d128_isQNAN(ctxNanOperand2_ctxnull(&ctx, finite, qn)), "operand2 picks the NaN (y)");
     flags_clearAll(&sink);

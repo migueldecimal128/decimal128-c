@@ -99,7 +99,7 @@ int main(int argc, char *argv[]) {
             uint64_t duration = read_be_uint64(buffer);
             int calltype = (int)(duration & 0x01);
 
-            D128 n = d128_fromUInt(duration);
+            D128 n = d128_fromUInt64(duration);
             D128 rate = (calltype == 0) ? baserate : distrate;
             D128 p = d128_multiply_tte(rate, n);
 

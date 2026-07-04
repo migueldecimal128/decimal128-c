@@ -45,7 +45,7 @@ D128 inorm_nanTernary(D128 op1, D128 op2, D128 op3, D128 expected) {
 }
 
 D128 inorm_number(D128 op1, D128 op2, D128 expected, bool isMax) {
-    D128 zero = d128_fromInt(0);
+    D128 zero = d128_fromInt64(0);
     bool xNaN = d128_isNAN(op1);
     bool yNaN = d128_isNAN(op2);
 

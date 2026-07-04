@@ -27,7 +27,7 @@ static D128 pownINF(D128 x, int n) {
     if (n < 0) {
         return d128_zero(resultSign, 0);
     }
-    return d128_fromInt(1);
+    return d128_fromInt64(1);
 }
 
 static D128 pownZER(D128 x, int n, Context *ctxnull) {
@@ -41,7 +41,7 @@ static D128 pownZER(D128 x, int n, Context *ctxnull) {
     if (n < 0) {
         return ctxSignalDivByZero_ctxnull(ctxnull, resultSign);
     }
-    return d128_fromInt(1);
+    return d128_fromInt64(1);
 }
 
 // MARK: exact builders
@@ -91,7 +91,7 @@ static D128 pownFNZ_powGE3(D128 x, int n, Round rounding, Context *ctxnull) {
 
 static D128 pownFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
     if (n == 0) {
-        return d128_fromInt(1);
+        return d128_fromInt64(1);
     }
     if (n == 1) {
         return x;
@@ -103,7 +103,7 @@ static D128 pownFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
     bool negative = d128_signFlag(x) && (n & 1) != 0;
 
     // |x| == 1: result is +-1 carrying the preferred exponent n*Q(x), clamped to [-33, 0].
-    if (cmpMagFnzFnz(x, d128_fromInt(1)) == 0) {
+    if (cmpMagFnzFnz(x, d128_fromInt64(1)) == 0) {
         int64_t prod = (int64_t)n * (int64_t)d128_qExp(x);
         int64_t clamped = (prod < 0) ? prod : 0;
         if (clamped < -33) {
@@ -113,7 +113,7 @@ static D128 pownFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
     }
 
     // |x| == 10: an exact power of ten, carrying the preferred cohort exponent.
-    if (cmpMagFnzFnz(x, d128_fromInt(10)) == 0) {
+    if (cmpMagFnzFnz(x, d128_fromInt64(10)) == 0) {
         if (n > 6144) {
             return finalizeOverflow_ctxnull(negative, rounding, ctxnull);
         }
@@ -140,9 +140,9 @@ static D128 pownFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
         int64_t estimatedResultExp = (int64_t)d128_sciExp(x) * (int64_t)absPow;
         if (estimatedResultExp < 6100) {
             D128 raised = pownFNZ(x, absPow, rounding, ctxnull);
-            return d128_divide_rnd_ctxnull(d128_fromInt(1), raised, rounding, ctxnull);
+            return d128_divide_rnd_ctxnull(d128_fromInt64(1), raised, rounding, ctxnull);
         }
-        D128 reciprocal = d128_divide_rnd_ctxnull(d128_fromInt(1), x, rounding, ctxnull);
+        D128 reciprocal = d128_divide_rnd_ctxnull(d128_fromInt64(1), x, rounding, ctxnull);
         return pownFNZ(reciprocal, absPow, rounding, ctxnull);
     }
 
@@ -161,7 +161,7 @@ D128 d128_pown_rnd_ctxnull(D128 x, int n, Round rounding, Context *ctxnull) {
     if (d128_isNAN(x)) {
         // pown(x, 0) is 1 unless x is a signaling NaN (IEEE 754-2019 §9.2).
         if (n == 0 && d128_isQNAN(x)) {
-            return d128_fromInt(1);
+            return d128_fromInt64(1);
         }
         return ctxNanOperand1_ctxnull(ctxnull, x);
     }
