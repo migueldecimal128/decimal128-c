@@ -52,15 +52,15 @@ add_test(NAME test_rosetta_text COMMAND test_rosetta_text)
 add_executable(test_golden_logexp tests/test_golden_logexp.c)
 target_link_libraries(test_golden_logexp PRIVATE rosetta)
 target_compile_definitions(test_golden_logexp PRIVATE VERIFY_ENABLED=1
-    GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Resources/golden")
+    GOLDEN_DIR="${CMAKE_SOURCE_DIR}/resources/rosetta/golden")
 add_test(NAME test_golden_logexp COMMAND test_golden_logexp)
 
-# Native corpus runner: loads Resources/native/<file> by absolute path. One
+# Native corpus runner: loads resources/rosetta/native/<file> by absolute path. One
 # ctest per file whose ops are all wired (native is strict: 0 skips allowed).
 add_executable(run_native tests/run_native.c)
 target_link_libraries(run_native PRIVATE rosetta)
 target_compile_definitions(run_native PRIVATE VERIFY_ENABLED=1
-    NATIVE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Resources/native")
+    NATIVE_DIR="${CMAKE_SOURCE_DIR}/resources/rosetta/native")
 foreach(f nonfinite.txt isless.txt isequal.txt compare.txt
           add.txt add1.txt subtract.txt sub1.txt
           multiply.txt mul1.txt mul2.txt mulrounding.txt
@@ -77,7 +77,7 @@ endforeach()
 add_executable(run_fptest tests/run_fptest.c)
 target_link_libraries(run_fptest PRIVATE rosetta)
 target_compile_definitions(run_fptest PRIVATE VERIFY_ENABLED=1
-    FPTEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Resources/fptest")
+    FPTEST_DIR="${CMAKE_SOURCE_DIR}/resources/rosetta/fptest")
 foreach(f Decimal-Basic-Types-Inputs.fptest
           Decimal-Basic-Types-Intermediate.fptest
           Decimal-Clamping.fptest
@@ -95,7 +95,7 @@ endforeach()
 add_executable(test_fptest_coverage tests/test_fptest_coverage.c)
 target_link_libraries(test_fptest_coverage PRIVATE rosetta)
 target_compile_definitions(test_fptest_coverage PRIVATE VERIFY_ENABLED=1
-    FPTEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Resources/fptest")
+    FPTEST_DIR="${CMAKE_SOURCE_DIR}/resources/rosetta/fptest")
 add_test(NAME test_fptest_coverage COMMAND test_fptest_coverage)
 
 # Intel corpus runner: readtest.in -> included bid128_ cases. 43 per-line skips
@@ -103,7 +103,7 @@ add_test(NAME test_fptest_coverage COMMAND test_fptest_coverage)
 add_executable(run_intel tests/run_intel.c)
 target_link_libraries(run_intel PRIVATE rosetta)
 target_compile_definitions(run_intel PRIVATE VERIFY_ENABLED=1
-    INTEL_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Resources/intel")
+    INTEL_DIR="${CMAKE_SOURCE_DIR}/resources/rosetta/intel")
 add_test(NAME run_intel COMMAND run_intel readtest.in)
 
 # Intel operator-coverage meta-test (§6 partition invariant): every bid128_
@@ -111,7 +111,7 @@ add_test(NAME run_intel COMMAND run_intel readtest.in)
 add_executable(test_intel_coverage tests/test_intel_coverage.c)
 target_link_libraries(test_intel_coverage PRIVATE rosetta)
 target_compile_definitions(test_intel_coverage PRIVATE VERIFY_ENABLED=1
-    INTEL_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Resources/intel")
+    INTEL_DIR="${CMAKE_SOURCE_DIR}/resources/rosetta/intel")
 add_test(NAME test_intel_coverage COMMAND test_intel_coverage)
 
 # Dectest corpus runner: stateful per-file directive parse -> precision-34
@@ -119,7 +119,7 @@ add_test(NAME test_intel_coverage COMMAND test_intel_coverage)
 add_executable(run_dectest tests/run_dectest.c)
 target_link_libraries(run_dectest PRIVATE rosetta)
 target_compile_definitions(run_dectest PRIVATE VERIFY_ENABLED=1
-    DECTEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Resources/dectest")
+    DECTEST_DIR="${CMAKE_SOURCE_DIR}/resources/rosetta/dectest")
 add_test(NAME run_dectest COMMAND run_dectest)
 
 # Dectest operator-coverage meta-test (§6 partition invariant): every operation
@@ -127,7 +127,7 @@ add_test(NAME run_dectest COMMAND run_dectest)
 add_executable(test_dectest_coverage tests/test_dectest_coverage.c)
 target_link_libraries(test_dectest_coverage PRIVATE rosetta)
 target_compile_definitions(test_dectest_coverage PRIVATE VERIFY_ENABLED=1
-    DECTEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Resources/dectest")
+    DECTEST_DIR="${CMAKE_SOURCE_DIR}/resources/rosetta/dectest")
 add_test(NAME test_dectest_coverage COMMAND test_dectest_coverage)
 
 # --- public-API (umbrella header) Rosetta -----------------------------------
@@ -139,19 +139,19 @@ add_test(NAME test_dectest_coverage COMMAND test_dectest_coverage)
 add_executable(run_dectest_pub tests/run_dectest.c)
 target_link_libraries(run_dectest_pub PRIVATE rosetta_pub)
 target_compile_definitions(run_dectest_pub PRIVATE VERIFY_ENABLED=1
-    DECTEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Resources/dectest")
+    DECTEST_DIR="${CMAKE_SOURCE_DIR}/resources/rosetta/dectest")
 add_test(NAME run_dectest_pub COMMAND run_dectest_pub)
 
 add_executable(run_intel_pub tests/run_intel.c)
 target_link_libraries(run_intel_pub PRIVATE rosetta_pub)
 target_compile_definitions(run_intel_pub PRIVATE VERIFY_ENABLED=1
-    INTEL_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Resources/intel")
+    INTEL_DIR="${CMAKE_SOURCE_DIR}/resources/rosetta/intel")
 add_test(NAME run_intel_pub COMMAND run_intel_pub readtest.in)
 
 add_executable(run_fptest_pub tests/run_fptest.c)
 target_link_libraries(run_fptest_pub PRIVATE rosetta_pub)
 target_compile_definitions(run_fptest_pub PRIVATE VERIFY_ENABLED=1
-    FPTEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Resources/fptest")
+    FPTEST_DIR="${CMAKE_SOURCE_DIR}/resources/rosetta/fptest")
 foreach(f Decimal-Basic-Types-Inputs.fptest
           Decimal-Basic-Types-Intermediate.fptest
           Decimal-Clamping.fptest
