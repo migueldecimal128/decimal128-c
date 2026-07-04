@@ -5,6 +5,7 @@
 #include <time.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <sys/stat.h>
 #include "decimal128.h"
 
 #define INNUMLEN 8
@@ -28,6 +29,19 @@ static inline uint64_t read_be_uint64(const uint8_t *bytes) {
            ((uint64_t)bytes[7]);
 }
 
+// Create every parent directory of `filepath` (mkdir -p on its dirname).
+static void ensure_parent_dirs(const char *filepath) {
+    char tmp[MAXFILE + 1];
+    snprintf(tmp, sizeof tmp, "%s", filepath);
+    for (char *p = tmp + 1; *p; p++) {
+        if (*p == '/') {
+            *p = '\0';
+            mkdir(tmp, 0755);   // ignore EEXIST
+            *p = '/';
+        }
+    }
+}
+
 int main(int argc, char *argv[]) {
     D128 sumT = d128_zero(false, 0);
     D128 sumB = d128_zero(false, 0);
@@ -48,7 +62,10 @@ int main(int argc, char *argv[]) {
     d128_parse("0.01", &quantum_hundredth);
 
     char filein[MAXFILE + 1] = TELCO_RESOURCES_DIR "/telco/expon180.1e6b";
-    char fileou[MAXFILE + 1] = "telco.outc";
+    const char *tmpdir = getenv("TMPDIR");
+    if ((tmpdir == NULL) || (tmpdir[0] == '\0')) { tmpdir = "/tmp"; }
+    char fileou[MAXFILE + 1];
+    snprintf(fileou, sizeof fileou, "%s/benchmark/telco/out/c/telco.out", tmpdir);
     bool calc = true;
     bool tax = true;
 
@@ -76,6 +93,7 @@ int main(int argc, char *argv[]) {
 
     printf("telco decimal128-c benchmark; processing '%s'\n", filein);
 
+    ensure_parent_dirs(fileou);
     remove(fileou);
 
     struct timespec tsStart, tsFinis;
