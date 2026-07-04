@@ -10,6 +10,12 @@
 #define INNUMLEN 8
 #define MAXFILE 255
 
+// Absolute path to the decimal128-resources submodule, injected by CMake
+// (target_compile_definitions). Fallback keeps a bare build compilable.
+#ifndef TELCO_RESOURCES_DIR
+#define TELCO_RESOURCES_DIR "resources"
+#endif
+
 // Portable big-endian 64-bit integer reader
 static inline uint64_t read_be_uint64(const uint8_t *bytes) {
     return ((uint64_t)bytes[0] << 56) |
@@ -41,7 +47,7 @@ int main(int argc, char *argv[]) {
     d128_parse("0.0341", &disttax);
     d128_parse("0.01", &quantum_hundredth);
 
-    char filein[MAXFILE + 1] = "telco.testb";
+    char filein[MAXFILE + 1] = TELCO_RESOURCES_DIR "/telco/expon180.1e6b";
     char fileou[MAXFILE + 1] = "telco.outc";
     bool calc = true;
     bool tax = true;

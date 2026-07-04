@@ -65,4 +65,6 @@ add_subdirectory(bench)
 # Standalone telco benchmark
 add_executable(telco_d128 bench/telco_d128.c)
 target_link_libraries(telco_d128 PRIVATE core)
+target_compile_definitions(telco_d128 PRIVATE
+    TELCO_RESOURCES_DIR="${CMAKE_SOURCE_DIR}/resources")
 
