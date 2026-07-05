@@ -26,4 +26,10 @@ D128 d128_from_bid128(U128 bid);
 // Encode a D128 into a 128-bit BID-encoded value.
 U128 d128_to_bid128(D128 x);
 
+// Decode a D128 from a 64-bit BID-encoded decimal64 value.
+D128 bid64Decode(int64_t bid64);
+
+// Decode a D128 from a 64-bit BID-encoded decimal64 value.
+D128 d128_from_bid64(int64_t bid64);
+
 #endif

@@ -114,6 +114,15 @@ target_compile_definitions(test_intel_coverage PRIVATE VERIFY_ENABLED=1
     INTEL_DIR="${CMAKE_SOURCE_DIR}/resources/rosetta/intel")
 add_test(NAME test_intel_coverage COMMAND test_intel_coverage)
 
+# Decimal64 (BID) decode oracle: d128_from_bid64 vs the reference bid64_to_bid128
+# vectors (exact widening). Skips 14 sNaN (convertFormat signals) + 7 quiet-NaN
+# payload lines (libbid left-justify); ~152 vectors checked.
+add_executable(test_bid64 tests/test_bid64.c)
+target_link_libraries(test_bid64 PRIVATE rosetta)
+target_compile_definitions(test_bid64 PRIVATE VERIFY_ENABLED=1
+    INTEL_DIR="${CMAKE_SOURCE_DIR}/resources/rosetta/intel")
+add_test(NAME test_bid64 COMMAND test_bid64)
+
 # Dectest corpus runner: stateful per-file directive parse -> precision-34
 # included cases. 160 per-line skips are expected. (Target: 12388 / 160.)
 add_executable(run_dectest tests/run_dectest.c)

@@ -39,6 +39,17 @@ static void roundTrip(D128 x, const char *label) {
           (unsigned long long)viaDpd.ubdHi64, (unsigned long long)viaDpd.ubdLo64);
 }
 
+// Decode a 64-bit BID (decimal64) pattern and check it equals the expected D128.
+// The bits are passed as uint64_t (raw pattern) and reinterpreted to the int64_t
+// scalar d128_from_bid64 accepts.
+static void checkBid64(uint64_t bits, D128 expected, const char *label) {
+    D128 decoded = d128_from_bid64((int64_t)bits);
+    CHECK(d128_bitwiseEQ(decoded, expected),
+          "bid64 decode [%s]: got %llx:%llx want %llx:%llx", label,
+          (unsigned long long)decoded.ubdHi64, (unsigned long long)decoded.ubdLo64,
+          (unsigned long long)expected.ubdHi64, (unsigned long long)expected.ubdLo64);
+}
+
 int main(void) {
     // --- Declet codec: exhaustive 0..999 round trip. ---
     for (int64_t n = 0; n <= 999; n++) {
@@ -94,6 +105,33 @@ int main(void) {
         CHECK(d128_bitwiseEQ(d128_from_bid128(d128_to_bid128(x)), d128_from_dpd128(d128_to_dpd128(x))),
               "BID and DPD agree on canonical decode");
     }
+
+    // --- Decimal64 (BID) decode. decimal64 is a strict subset of decimal128, so
+    //     d128_from_bid64 must produce the same canonical D128 as the Core factory.
+    //     Decode-only (there is no bid64 encoder). ---
+    checkBid64(0x31C0000000000001ULL, decimalFNZ_64x64(false, 0, 1, 0), "one");
+    checkBid64(0xB1C0000000000001ULL, decimalFNZ_64x64(true, 0, 1, 0), "negOne");
+    checkBid64(0x31C0000000000064ULL, decimalFNZ_64x64(false, 0, 100, 0), "hundred_q0");
+    checkBid64(0x3180000000000064ULL, decimalFNZ_64x64(false, -2, 100, 0), "oneDotZeroZero");
+    checkBid64(0x31C0000000000007ULL, decimalFNZ_64x64(false, 0, 7, 0), "seven");
+    // Case B (leading digit 8): combination 6940 -> prefix 8, coeff = 8*2^50 + 5.
+    checkBid64((6940ULL << 50) | 5ULL,
+               decimalFNZ_64x64(false, 0, (int64_t)((8ULL << 50) | 5ULL), 0), "caseB_prefix8");
+    // Non-canonical finite (prefix 9, coeff > 10^16 - 1) canonicalizes to zero.
+    checkBid64(6941ULL << 50, d128_zero(false, 0), "caseB_prefix9_noncanonical");
+    checkBid64(0x31C0000000000000ULL, d128_zero(false, 0), "posZero_q0");
+    checkBid64(0x7800000000000000ULL, d128_infinity(false), "posInfinity");
+    checkBid64(0xF800000000000000ULL, d128_infinity(true), "negInfinity");
+    checkBid64(0x7C00000000000000ULL, d128_nan_64x64(false, false, 0, 0), "posQNaN");
+    checkBid64(0x7E00000000000000ULL, d128_nan_64x64(false, true, 0, 0), "posSNaN");
+    checkBid64(0xFC00000000000000ULL, d128_nan_64x64(true, false, 0, 0), "negQNaN");
+    checkBid64(0x7C00000000003039ULL, d128_nan_64x64(false, false, 12345, 0), "qnan_payload_12345");
+    checkBid64(0x7E00000000003039ULL, d128_nan_64x64(false, true, 12345, 0), "snan_payload_12345");
+    // 15-digit max canonical payload (10^15 - 1); non-canonical (10^15) -> zero.
+    checkBid64(0x7C00000000000000ULL | 999999999999999ULL,
+               d128_nan_64x64(false, false, 999999999999999LL, 0), "qnan_payload_max15");
+    checkBid64(0x7C00000000000000ULL | 1000000000000000ULL,
+               d128_nan_64x64(false, false, 0, 0), "qnan_payload_noncanonical");
 
     if (failures == 0) {
         printf("serde: all checks passed\n");
