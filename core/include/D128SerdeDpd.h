@@ -25,4 +25,10 @@ D128 d128_from_dpd128(U128 dpd);
 // Encode a D128 into a 128-bit DPD-encoded value.
 U128 d128_to_dpd128(D128 x);
 
+// Decode a D128 from a 64-bit DPD-encoded decimal64 value.
+D128 dpd64Decode(int64_t dpd64);
+
+// Decode a D128 from a 64-bit DPD-encoded decimal64 value.
+D128 d128_from_dpd64(int64_t dpd64);
+
 #endif

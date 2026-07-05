@@ -318,3 +318,79 @@ D128 d128_from_dpd128(U128 dpd) {
 U128 d128_to_dpd128(D128 x) {
     return dpd128Encode(x);
 }
+
+// MARK: - Decimal64 (DPD) decode
+
+// Decodes a D128 from a 64-bit DPD-encoded decimal64 value (IEEE 754-2019
+// Table 3.6). Every decimal64 value is a strict subset of decimal128, so this
+// decode is exact and lossless -- no rounding, no context, no signaling. The
+// combination decode is identical to dpd128Decode, only narrower (w = 8,
+// w5 = 13, t = 50, bias = 398). The coefficient (<= 16 digits, < 2^54) and NaN
+// payload (<= 15 digits) each fit one word -- 5 trailing declets plus the
+// leading digit d0 -- so unlike dpd128Decode this is entirely single-word. DPD
+// declets always decode to <= 999, so no canonicalization is needed (unlike
+// bid64Decode, where a binary coefficient can exceed range).
+D128 dpd64Decode(int64_t dpd64) {
+    // IEEE 754-2019 Table 3.6 Decimal64 interchange-format parameters.
+    const int bias = 398;
+    const int w = 8;    // exponent continuation width
+    const int w5 = 13;  // combination field width
+    const int t = 50;   // trailing significand width (5 declets)
+
+    bool sign = ushr_64_64(dpd64, 63) != 0;
+    int combination = (int)(ushr_64_64(dpd64, t) & 0x1FFF);
+    int64_t coeffT = dpd64 & ((INT64_C(1) << t) - 1); // low 50 bits: 5 declets
+    int expContinuation = combination & 0xFF;         // G5..G12 (8 bits)
+
+    int64_t d0;
+    int qExp;
+    bool isNaN = false;
+
+    int top2 = combination >> (w5 - 2);
+    int top4 = combination >> (w5 - 4);
+    int top5 = combination >> (w5 - 5);
+
+    if (top2 != 0x3) {
+        // Case A: leading digit 0..7.
+        int expMSB = top2;
+        int biasedExponent = (expMSB << w) | expContinuation;
+        qExp = biasedExponent - bias;
+        d0 = (int64_t)((combination >> w) & 0x7); // d0 = G2 G3 G4
+    } else if (top4 != 0xF) {
+        // Case B: leading digit 8 or 9.
+        int expMSB = (combination >> (w5 - 4)) & 0x3;
+        int biasedExponent = (expMSB << w) | expContinuation;
+        qExp = biasedExponent - bias;
+        d0 = 8 + (int64_t)((combination >> w) & 0x1); // d0 = 8 + G4
+    } else if (top5 == 0x1E) {
+        return d128_infinity(sign); // Infinity: lower bits ignored.
+    } else {
+        verify("", top5 == 0x1F);
+        isNaN = true;
+        d0 = 0;
+        qExp = 0;
+    }
+
+    // Fold d0 into the 6th declet slot (multiplier 10^15): a single digit 0..9
+    // decodes to itself, so binFromDecletsUpTo7 prepends d0 above the 5 trailing
+    // declets -- the same trick dpd128Decode uses for its leading digit. For a
+    // NaN, d0 = 0 and coeffT alone is the raw payload.
+    int64_t coeff = binFromDecletsUpTo7((int64_t)((uint64_t)d0 << 50) | coeffT);
+
+    if (isNaN) {
+        bool isSignaling = ((combination >> (w5 - 6)) & 1) != 0; // bit 7 = G5
+        return d128_nan_64x64(sign, isSignaling, coeff, 0);
+    }
+
+    // Finite. A zero coefficient preserves the cohort exponent.
+    if (coeff == 0) {
+        return d128_zero(sign, qExp);
+    }
+    return decimalFNZ_64x64(sign, qExp, coeff, 0);
+}
+
+// Decode a D128 from a 64-bit DPD-encoded decimal64 value. The scalar carries
+// the raw bits as int64_t, mirroring the int64_t limbs of the dpd128 U128 seam.
+D128 d128_from_dpd64(int64_t dpd64) {
+    return dpd64Decode(dpd64);
+}

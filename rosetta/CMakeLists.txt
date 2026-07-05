@@ -123,6 +123,16 @@ target_compile_definitions(test_bid64 PRIVATE VERIFY_ENABLED=1
     INTEL_DIR="${CMAKE_SOURCE_DIR}/resources/rosetta/intel")
 add_test(NAME test_bid64 COMMAND test_bid64)
 
+# Decimal64 (DPD) decode oracle: d128_from_dpd64 vs the Cowlishaw telco corpus,
+# which stores each duration both as a dpd64 word (.testr/.1e6r) and as a plain
+# big-endian uint64 integer (.testb/.1e6b). The 1e6 pair is optional (skipped if
+# absent). Small pair alone checks 10 records; with the 1e6 pair, 1,000,010.
+add_executable(test_dpd64 tests/test_dpd64.c)
+target_link_libraries(test_dpd64 PRIVATE rosetta)
+target_compile_definitions(test_dpd64 PRIVATE VERIFY_ENABLED=1
+    TELCO_DIR="${CMAKE_SOURCE_DIR}/resources/telco")
+add_test(NAME test_dpd64 COMMAND test_dpd64)
+
 # Dectest corpus runner: stateful per-file directive parse -> precision-34
 # included cases. 160 per-line skips are expected. (Target: 12388 / 160.)
 add_executable(run_dectest tests/run_dectest.c)

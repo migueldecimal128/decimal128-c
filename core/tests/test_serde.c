@@ -50,6 +50,15 @@ static void checkBid64(uint64_t bits, D128 expected, const char *label) {
           (unsigned long long)expected.ubdHi64, (unsigned long long)expected.ubdLo64);
 }
 
+// Decode a 64-bit DPD (decimal64) pattern and check it equals the expected D128.
+static void checkDpd64(uint64_t bits, D128 expected, const char *label) {
+    D128 decoded = d128_from_dpd64((int64_t)bits);
+    CHECK(d128_bitwiseEQ(decoded, expected),
+          "dpd64 decode [%s]: got %llx:%llx want %llx:%llx", label,
+          (unsigned long long)decoded.ubdHi64, (unsigned long long)decoded.ubdLo64,
+          (unsigned long long)expected.ubdHi64, (unsigned long long)expected.ubdLo64);
+}
+
 int main(void) {
     // --- Declet codec: exhaustive 0..999 round trip. ---
     for (int64_t n = 0; n <= 999; n++) {
@@ -132,6 +141,32 @@ int main(void) {
                d128_nan_64x64(false, false, 999999999999999LL, 0), "qnan_payload_max15");
     checkBid64(0x7C00000000000000ULL | 1000000000000000ULL,
                d128_nan_64x64(false, false, 0, 0), "qnan_payload_noncanonical");
+
+    // --- Decimal64 (DPD) decode. Mirrors the bid64 decode above: decimal64 is a
+    //     strict subset of decimal128, so d128_from_dpd64 must produce the same
+    //     canonical D128 as the Core factory. Decode-only (there is no dpd64
+    //     encoder), reusing the shared declet decoder that dpd128Decode calls. ---
+    checkDpd64(0x2238000000000001ULL, decimalFNZ_64x64(false, 0, 1, 0), "one");
+    checkDpd64(0xA238000000000001ULL, decimalFNZ_64x64(true, 0, 1, 0), "negOne");
+    checkDpd64(0x2238000000000007ULL, decimalFNZ_64x64(false, 0, 7, 0), "seven");
+    checkDpd64(0x2238000000000400ULL, decimalFNZ_64x64(false, 0, 1000, 0), "thousand");
+    checkDpd64(0x2230000000000080ULL, decimalFNZ_64x64(false, -2, 100, 0), "oneDotZeroZero");
+    // Leading digit d0 folded in at 10^15 (Case A, prefix digit 1).
+    checkDpd64(0x2638000000000000ULL,
+               decimalFNZ_64x64(false, 0, INT64_C(1000000000000000), 0), "tenToThe15_leadingDigit");
+    // Case B (leading digit 8 or 9): d0 = 9 -> 9 * 10^15.
+    checkDpd64(0x6E38000000000000ULL,
+               decimalFNZ_64x64(false, 0, INT64_C(9000000000000000), 0), "caseB_nineLeading");
+    checkDpd64(0x2238000000000000ULL, d128_zero(false, 0), "posZero_q0");
+    checkDpd64(0xA238000000000000ULL, d128_zero(true, 0), "negZero_q0");
+    checkDpd64(0x7800000000000000ULL, d128_infinity(false), "posInfinity");
+    checkDpd64(0xF800000000000000ULL, d128_infinity(true), "negInfinity");
+    checkDpd64(0x7C00000000000000ULL, d128_nan_64x64(false, false, 0, 0), "posQNaN");
+    checkDpd64(0x7E00000000000000ULL, d128_nan_64x64(false, true, 0, 0), "posSNaN");
+    checkDpd64(0xFC00000000000000ULL, d128_nan_64x64(true, false, 0, 0), "negQNaN");
+    checkDpd64(0x7C00000000000005ULL, d128_nan_64x64(false, false, 5, 0), "qnan_payload_5");
+    checkDpd64(0x7C00000000000400ULL, d128_nan_64x64(false, false, 1000, 0), "qnan_payload_1000");
+    checkDpd64(0x7E00000000000005ULL, d128_nan_64x64(false, true, 5, 0), "snan_payload_5");
 
     if (failures == 0) {
         printf("serde: all checks passed\n");
