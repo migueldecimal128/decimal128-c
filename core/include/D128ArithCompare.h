@@ -14,20 +14,20 @@
 
 // Tri-state cores. Quiet: signals only on sNaN; signaling: on any NaN. The
 // non-ctx forms discard flags; the _ctx forms accumulate invalidOperation.
-Comparison754 compareQuiet754(D128 x, D128 y);
-Comparison754 compareSignaling754(D128 x, D128 y);
-Comparison754 compareQuiet754_ctx(D128 x, D128 y, Context *ctx);
-Comparison754 compareSignaling754_ctx(D128 x, D128 y, Context *ctx);
+Comparison754 comparePartialQuiet754(D128 x, D128 y);
+Comparison754 comparePartialSignaling754(D128 x, D128 y);
+Comparison754 comparePartialQuiet754_ctx(D128 x, D128 y, Context *ctx);
+Comparison754 comparePartialSignaling754_ctx(D128 x, D128 y, Context *ctx);
 
 // Magnitude compare of two finite-non-zero values: -1 / 0 / 1. Shared with the
 // arithmetic cores (add/sub).
 int cmpMagFnzFnz(D128 x, D128 y);
 
 // Public Int boundary (CMP754_* codes).
-int d128_compare(D128 x, D128 y);
-int d128_compareSignaling(D128 x, D128 y);
-int d128_compare_ctx(D128 x, D128 y, Context *ctx);
-int d128_compareSignaling_ctx(D128 x, D128 y, Context *ctx);
+int d128_comparePartial(D128 x, D128 y);
+int d128_comparePartialSignaling(D128 x, D128 y);
+int d128_comparePartial_ctx(D128 x, D128 y, Context *ctx);
+int d128_comparePartialSignaling_ctx(D128 x, D128 y, Context *ctx);
 
 // Quiet Boolean predicates (no ctx).
 bool d128_isEqual(D128 x, D128 y);

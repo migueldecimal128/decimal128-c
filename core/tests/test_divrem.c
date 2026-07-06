@@ -30,7 +30,7 @@ static D128 P(const char *s) {
     return d;
 }
 // Numeric equality (cohort-robust).
-static bool eqv(D128 a, const char *s) { return d128_compare(a, P(s)) == CMP754_EQ; }
+static bool eqv(D128 a, const char *s) { return d128_comparePartial(a, P(s)) == CMP754_EQ; }
 
 int main(void) {
     Context *NIL = NULL;

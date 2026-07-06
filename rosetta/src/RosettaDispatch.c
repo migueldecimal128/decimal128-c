@@ -441,9 +441,9 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
 
     // Tri-state compare -> Comparison754 (ctx). Phase D compare.
     case OP_d128_compare_ctx:
-        return cmpResult(tc, compareQuiet754_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
+        return cmpResult(tc, comparePartialQuiet754_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
     case OP_d128_compareSignaling_ctx:
-        return cmpResult(tc, compareSignaling754_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
+        return cmpResult(tc, comparePartialSignaling754_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx));
 
     // Non-computational sign-bit ops -> D128 (no ctx). abs/copySign are intel-
     // included; copy/negate are intel-excluded but reachable from other sources.

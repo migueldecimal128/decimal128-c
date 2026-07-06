@@ -30,28 +30,28 @@ static D128 P(const char *s) {
 
 int main(void) {
     // Cohort equality: same value, different exponents, compares EQ.
-    CHECK(d128_compare(P("1"), P("1.0")) == CMP754_EQ, "1 == 1.0");
-    CHECK(d128_compare(P("1.5"), P("15E-1")) == CMP754_EQ, "1.5 == 15e-1");
+    CHECK(d128_comparePartial(P("1"), P("1.0")) == CMP754_EQ, "1 == 1.0");
+    CHECK(d128_comparePartial(P("1.5"), P("15E-1")) == CMP754_EQ, "1.5 == 15e-1");
     CHECK(d128_isEqual(P("100"), P("1E2")), "100 == 1e2");
 
     // Magnitude ordering across exponents.
-    CHECK(d128_compare(P("3"), P("5")) == CMP754_LT, "3 < 5");
-    CHECK(d128_compare(P("5"), P("3")) == CMP754_GT, "5 > 3");
-    CHECK(d128_compare(P("9.99E10"), P("1E11")) == CMP754_LT, "9.99e10 < 1e11");
-    CHECK(d128_compare(P("-2"), P("-1")) == CMP754_LT, "-2 < -1");
-    CHECK(d128_compare(P("-1"), P("1")) == CMP754_LT, "-1 < 1");
+    CHECK(d128_comparePartial(P("3"), P("5")) == CMP754_LT, "3 < 5");
+    CHECK(d128_comparePartial(P("5"), P("3")) == CMP754_GT, "5 > 3");
+    CHECK(d128_comparePartial(P("9.99E10"), P("1E11")) == CMP754_LT, "9.99e10 < 1e11");
+    CHECK(d128_comparePartial(P("-2"), P("-1")) == CMP754_LT, "-2 < -1");
+    CHECK(d128_comparePartial(P("-1"), P("1")) == CMP754_LT, "-1 < 1");
 
     // Signed zeros compare equal.
-    CHECK(d128_compare(P("0"), P("-0")) == CMP754_EQ, "0 == -0");
-    CHECK(d128_compare(P("0"), P("0.000")) == CMP754_EQ, "0 == 0.000");
+    CHECK(d128_comparePartial(P("0"), P("-0")) == CMP754_EQ, "0 == -0");
+    CHECK(d128_comparePartial(P("0"), P("0.000")) == CMP754_EQ, "0 == 0.000");
 
     // Infinities.
-    CHECK(d128_compare(P("Infinity"), P("1E6000")) == CMP754_GT, "+inf > big");
-    CHECK(d128_compare(P("-Infinity"), P("Infinity")) == CMP754_LT, "-inf < +inf");
-    CHECK(d128_compare(P("Infinity"), P("Infinity")) == CMP754_EQ, "+inf == +inf");
+    CHECK(d128_comparePartial(P("Infinity"), P("1E6000")) == CMP754_GT, "+inf > big");
+    CHECK(d128_comparePartial(P("-Infinity"), P("Infinity")) == CMP754_LT, "-inf < +inf");
+    CHECK(d128_comparePartial(P("Infinity"), P("Infinity")) == CMP754_EQ, "+inf == +inf");
 
     // NaN -> unordered (quiet).
-    CHECK(d128_compare(P("NaN"), P("1")) == CMP754_UNORDERED, "NaN unordered");
+    CHECK(d128_comparePartial(P("NaN"), P("1")) == CMP754_UNORDERED, "NaN unordered");
     CHECK(d128_isUnordered(P("NaN"), P("NaN")), "NaN NaN unordered");
     CHECK(!d128_isLess(P("NaN"), P("1")), "NaN not less");
     CHECK(d128_isNotLess(P("NaN"), P("1")), "NaN isNotLess true (unordered)");
@@ -60,11 +60,11 @@ int main(void) {
     {
         Flags fl = flags_make();
         Context ctx = context_ieee754(&fl);
-        d128_compare_ctx(P("NaN"), P("1"), &ctx);
+        d128_comparePartial_ctx(P("NaN"), P("1"), &ctx);
         CHECK(!context_isSet(&ctx, EXC754_INVALID_OPERATION), "quiet compare qNaN: no flag");
 
         flags_clearAll(&fl);
-        d128_compare_ctx(d128_nan_64x64(false, true, 0, 0), P("1"), &ctx);
+        d128_comparePartial_ctx(d128_nan_64x64(false, true, 0, 0), P("1"), &ctx);
         CHECK(context_isSet(&ctx, EXC754_INVALID_OPERATION), "quiet compare sNaN: invalid flag");
     }
 
@@ -72,7 +72,7 @@ int main(void) {
     {
         Flags fl = flags_make();
         Context ctx = context_ieee754(&fl);
-        d128_compareSignaling_ctx(P("NaN"), P("1"), &ctx);
+        d128_comparePartialSignaling_ctx(P("NaN"), P("1"), &ctx);
         CHECK(context_isSet(&ctx, EXC754_INVALID_OPERATION), "signaling compare qNaN: invalid flag");
     }
 

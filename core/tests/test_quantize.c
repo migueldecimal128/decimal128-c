@@ -29,7 +29,7 @@ static D128 P(const char *s) {
     d128_parse(s, &d);
     return d;
 }
-static bool eqv(D128 a, const char *s) { return d128_compare(a, P(s)) == CMP754_EQ; }
+static bool eqv(D128 a, const char *s) { return d128_comparePartial(a, P(s)) == CMP754_EQ; }
 
 int main(void) {
     // --- quantize: result takes x's value rounded to y's exponent, x's sign. ---

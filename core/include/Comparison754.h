@@ -8,7 +8,7 @@
 // the IEEE 754 predicate family). The constant values ARE the tri-state
 // boundary codes, so the cores cross the wrapper/core boundary with the raw
 // value -- no mapping table, no conversion. The same constants are the single
-// point that names those codes for callers of the d128_compare* int API, so the
+// point that names those codes for callers of the d128_comparePartial* int API, so the
 // two can never drift.
 //
 // C carries the value as a plain int (§6.3); the enum names the codes.
