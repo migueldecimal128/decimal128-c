@@ -14,6 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive   # decimal128-resources (rosetta corpora) mounted at resources/
       - name: Install CMake and GMP
         run: sudo apt-get update && sudo apt-get install -y cmake libgmp-dev
       - name: Configure
@@ -34,6 +36,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive   # decimal128-resources (rosetta corpora) mounted at resources/
       - name: Configure (MSVC x64)
         run: cmake -S . -B build -A x64
       - name: Build
