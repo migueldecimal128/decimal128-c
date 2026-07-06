@@ -8,6 +8,24 @@
 #include <sys/stat.h>
 #include "decimal128.h"
 
+// Monotonic wall-clock in microseconds. POSIX has clock_gettime(CLOCK_MONOTONIC);
+// MSVC/Windows has neither, so use the QueryPerformanceCounter high-res timer.
+#if defined(_WIN32)
+#include <windows.h>
+static double monotonic_us(void) {
+    LARGE_INTEGER freq, ctr;
+    QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&ctr);
+    return (double)ctr.QuadPart * 1e6 / (double)freq.QuadPart;
+}
+#else
+static double monotonic_us(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec * 1e6 + (double)ts.tv_nsec / 1e3;
+}
+#endif
+
 #define INNUMLEN 8
 #define MAXFILE 255
 
@@ -96,8 +114,7 @@ int main(int argc, char *argv[]) {
     ensure_parent_dirs(fileou);
     remove(fileou);
 
-    struct timespec tsStart, tsFinis;
-    clock_gettime(CLOCK_MONOTONIC, &tsStart);
+    double usStart = monotonic_us();
 
     FILE *inp = fopen(filein, "rb");
     if (inp == NULL) {
@@ -158,10 +175,7 @@ int main(int argc, char *argv[]) {
     fclose(inp);
     fclose(oup);
 
-    clock_gettime(CLOCK_MONOTONIC, &tsFinis);
-
-    double total_us = (double)(tsFinis.tv_sec - tsStart.tv_sec) * 1e6 +
-                      (double)(tsFinis.tv_nsec - tsStart.tv_nsec) / 1e3;
+    double total_us = monotonic_us() - usStart;
 
     printf("-- telco C benchmark result --\n");
     printf("   %d numbers read from '%s'\n", numbers, filein);
