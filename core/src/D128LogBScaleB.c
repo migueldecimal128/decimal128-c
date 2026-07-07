@@ -57,7 +57,23 @@ int64_t d128_quantumInt_ctxnull(D128 x, Context *ctxnull) {
     return INT64_MIN;
 }
 
-D128 d128_quantize_ctxnull(D128 x, D128 y, Context *ctxnull) {
+// `_rnd_ctxnull` is the canonical body (rounding as a value, sink optional); the
+// `_tte` / `_rnd` / `_ctx` rungs forward into it — the same factoring as
+// d128_divide_* (D128ArithDiv.c). quantize is the sole rounding op with a `_rnd`
+// form; the non-rounding neighbours (scaleB/logB/…) keep bare `_ctxnull`.
+D128 d128_quantize_tte(D128 x, D128 y) {
+    return d128_quantize_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
+}
+
+D128 d128_quantize_rnd(D128 x, D128 y, Round rnd) {
+    return d128_quantize_rnd_ctxnull(x, y, rnd, NULL);
+}
+
+D128 d128_quantize_ctx(D128 x, D128 y, Context *ctx) {
+    return d128_quantize_rnd_ctxnull(x, y, ctx->round, ctx);
+}
+
+D128 d128_quantize_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
     if (d128_isNAN(x) || d128_isNAN(y)) {
         return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
@@ -84,7 +100,6 @@ D128 d128_quantize_ctxnull(D128 x, D128 y, Context *ctxnull) {
     if (delta == 0) {
         return x;
     }
-    Round rounding = (ctxnull != NULL) ? ctxnull->round : ROUND_TIES_TO_EVEN;
     if (delta > 0) {
         // Finer quantum: append delta zeros (exact unless > 34 digits).
         if (digitLen_int_128(coeff.dw0, coeff.dw1) + delta > 34) {

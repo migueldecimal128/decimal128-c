@@ -145,20 +145,20 @@ int main(int argc, char *argv[]) {
             D128 p = d128_multiply_tte(rate, n);
 
             // Round price to 2 decimal places using round-half-even
-            p = d128_quantize_ctxnull(p, quantum_hundredth, &ctx_half_even);
+            p = d128_quantize_ctx(p, quantum_hundredth, &ctx_half_even);
 
             D128 t = p;
             if (tax) {
                 // Truncate basic tax to 2 decimal places (round toward zero)
                 D128 b = d128_multiply_tte(p, basetax);
-                b = d128_quantize_ctxnull(b, quantum_hundredth, &ctx_toward_zero);
+                b = d128_quantize_ctx(b, quantum_hundredth, &ctx_toward_zero);
                 sumB = d128_add_tte(sumB, b);
                 t = d128_add_tte(t, b);
 
                 if (calltype != 0) {
                     // Truncate distance tax to 2 decimal places (round toward zero)
                     D128 d = d128_multiply_tte(p, disttax);
-                    d = d128_quantize_ctxnull(d, quantum_hundredth, &ctx_toward_zero);
+                    d = d128_quantize_ctx(d, quantum_hundredth, &ctx_toward_zero);
                     sumD = d128_add_tte(sumD, d);
                     t = d128_add_tte(t, d);
                 }

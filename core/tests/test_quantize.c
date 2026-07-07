@@ -34,24 +34,38 @@ static bool eqv(D128 a, const char *s) { return d128_comparePartial(a, P(s)) == 
 int main(void) {
     // --- quantize: result takes x's value rounded to y's exponent, x's sign. ---
     {
-        D128 r = d128_quantize_ctxnull(P("2.17"), P("0.001"), NULL); // finer: append zeros
+        D128 r = d128_quantize_tte(P("2.17"), P("0.001")); // finer: append zeros
         CHECK(eqv(r, "2.17") && d128_qExp(r) == -3, "quantize 2.17 to e-3 = 2.170");
-        r = d128_quantize_ctxnull(P("2.17"), P("0.1"), NULL); // coarser: rounds
+        r = d128_quantize_tte(P("2.17"), P("0.1")); // coarser: rounds
         CHECK(eqv(r, "2.2") && d128_qExp(r) == -1, "quantize 2.17 to e-1 = 2.2");
-        r = d128_quantize_ctxnull(P("2"), P("0.001"), NULL);
+        r = d128_quantize_tte(P("2"), P("0.001"));
         CHECK(eqv(r, "2") && d128_qExp(r) == -3, "quantize 2 to e-3 = 2.000");
-        CHECK(d128_isZER(d128_quantize_ctxnull(P("0"), P("1E5"), NULL)), "quantize 0 stays 0");
+        CHECK(d128_isZER(d128_quantize_tte(P("0"), P("1E5"))), "quantize 0 stays 0");
     }
     // quantize inexact + invalid.
     {
         Flags fl = flags_make();
         Context ctx = context_ieee754(&fl);
-        d128_quantize_ctxnull(P("2.17"), P("0.1"), &ctx);
+        d128_quantize_ctx(P("2.17"), P("0.1"), &ctx);
         CHECK(flags_isSet(&fl, EXC754_INEXACT), "quantize coarser signals inexact");
         flags_clearAll(&fl);
-        D128 r = d128_quantize_ctxnull(P("2"), P("Infinity"), &ctx);
+        D128 r = d128_quantize_ctx(P("2"), P("Infinity"), &ctx);
         CHECK(d128_isNAN(r) && flags_isSet(&fl, EXC754_INVALID_OPERATION), "quantize one inf -> NaN+invalid");
-        CHECK(d128_isINF(d128_quantize_ctxnull(P("-Infinity"), P("Infinity"), NULL)), "quantize both inf");
+        CHECK(d128_isINF(d128_quantize_tte(P("-Infinity"), P("Infinity"))), "quantize both inf");
+    }
+    // quantize _rnd rung: rounding as a value, no flag sink. Direction is honored
+    // and the result matches the _ctx rung fed the same direction.
+    {
+        // 2.175 -> e-2 : toward-zero truncates to 2.17, ties-even rounds to 2.18.
+        CHECK(eqv(d128_quantize_rnd(P("2.175"), P("0.01"), ROUND_TOWARD_ZERO), "2.17"),
+              "quantize_rnd toward-zero truncates");
+        CHECK(eqv(d128_quantize_rnd(P("2.175"), P("0.01"), ROUND_TIES_TO_EVEN), "2.18"),
+              "quantize_rnd ties-even rounds");
+        Flags fl = flags_make();
+        Context ctx = context_make(ROUND_TOWARD_ZERO, &fl);
+        CHECK(d128_comparePartial(d128_quantize_rnd(P("2.175"), P("0.01"), ROUND_TOWARD_ZERO),
+                                  d128_quantize_ctx(P("2.175"), P("0.01"), &ctx)) == CMP754_EQ,
+              "quantize_rnd == quantize_ctx for same direction");
     }
 
     // --- scaleB: x * 10^delta. ---

@@ -24,6 +24,11 @@ bool d128_isSameQuantum(D128 x, D128 other);
 int64_t d128_quantumInt_ctxnull(D128 x, Context *ctxnull);
 
 // quantize(x, y): x rescaled to y's quantum, keeping x's sign (Section 5.3.2).
-D128 d128_quantize_ctxnull(D128 x, D128 y, Context *ctxnull);
+// d128_quantize_rnd_ctxnull is the general body; the rungs forward into it,
+// mirroring d128_divide_* (rounding as a value; sink optional).
+D128 d128_quantize_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
+D128 d128_quantize_tte(D128 x, D128 y);
+D128 d128_quantize_rnd(D128 x, D128 y, Round rnd);
+D128 d128_quantize_ctx(D128 x, D128 y, Context *ctx);
 
 #endif

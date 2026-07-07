@@ -331,7 +331,7 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
     case OP_d128_quantize: {
         D128 x = op(tc, ctx, 0);
         D128 y = op(tc, ctx, 1);
-        return decBinary(tc, d128_quantize_ctxnull(x, y, ctx), x, y);
+        return decBinary(tc, d128_quantize_ctx(x, y, ctx), x, y);
     }
     case OP_d128_quantexp:
         return intResult(tc, d128_quantumInt_ctxnull(op0(tc, ctx), ctx));
