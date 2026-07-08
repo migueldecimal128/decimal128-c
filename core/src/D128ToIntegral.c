@@ -3,6 +3,7 @@
 
 #include <stddef.h> // NULL
 
+#include "D128ArithCompare.h" // d128_isLessEqual
 #include "DivPow10.h"        // div_128_pow10_q128res
 #include "Finalize.h"        // finalize_128_ctxnull
 #include "PrimitiveTables.h" // pow10_128_dw0, fromLoHi, cmp_int_128x128
@@ -239,4 +240,36 @@ int64_t d128_toInt64TowardPositiveSignalInexact_ctxnull(D128 x, Context *ctxnull
 }
 int64_t d128_toInt64TowardNegativeSignalInexact_ctxnull(D128 x, Context *ctxnull) {
     return d128ConvertToInt64_ctxnull(x, ROUND_TOWARD_NEGATIVE, false, ctxnull);
+}
+
+// MARK: - Range predicates
+
+// d128_fitsInt64 / d128_fitsUInt64 report whether x is finite and lies within
+// the target integer type's range, so a convertToInt64 / UInt64 cannot overflow.
+// The comparison is on the real value against the closed interval [MIN, MAX].
+// Because MIN and MAX are integers, MIN <= x <= MAX implies both floor(x) and
+// ceil(x) are in range, so the converted result stays in range under EVERY
+// rounding direction -- no rounding parameter is needed. A value strictly
+// between MAX and MAX+1 therefore reports false even though truncation alone
+// would fit: the conservative, rounding-independent guarantee. NaN / infinity
+// report false; d128_fitsUInt64 also rejects negatives.
+
+// true iff x is finite and INT64_MIN <= x <= INT64_MAX.
+bool d128_fitsInt64(D128 x) {
+    if (!d128_isFinite(x)) {
+        return false;
+    }
+    D128 lo = d128_fromInt64(INT64_MIN);
+    D128 hi = d128_fromInt64(INT64_MAX);
+    return (d128_isLessEqual(lo, x) && d128_isLessEqual(x, hi));
+}
+
+// true iff x is finite, non-negative (accepting -0), and x <= UINT64_MAX.
+bool d128_fitsUInt64(D128 x) {
+    if (!d128_isFinite(x)) {
+        return false;
+    }
+    bool nonNegative = (d128_isZER(x) || !d128_isNegative(x));
+    D128 hi = d128_fromUInt64(UINT64_MAX);
+    return (nonNegative && d128_isLessEqual(x, hi));
 }

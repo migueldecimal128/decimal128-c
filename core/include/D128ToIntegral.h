@@ -58,4 +58,13 @@ int64_t d128_toInt64TowardZeroSignalInexact_ctxnull(D128 x, Context *ctxnull);
 int64_t d128_toInt64TowardPositiveSignalInexact_ctxnull(D128 x, Context *ctxnull);
 int64_t d128_toInt64TowardNegativeSignalInexact_ctxnull(D128 x, Context *ctxnull);
 
+// MARK: - Range predicates
+
+// Rounding-independent, conservative closed-interval range checks: report
+// whether x is finite and within Int64 / UInt64 range so a convertToInteger
+// cannot overflow. NaN / infinity -> false; d128_fitsUInt64 accepts -0 but
+// rejects negative nonzero values.
+bool d128_fitsInt64(D128 x);
+bool d128_fitsUInt64(D128 x);
+
 #endif
