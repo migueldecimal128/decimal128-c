@@ -18,7 +18,7 @@ set(LIBBID_DIR "$ENV{HOME}/intel-libbid/IntelRDFPMathLib20U4/LIBRARY"
 find_library(LIBBID_A NAMES bid libbid PATHS "${LIBBID_DIR}" NO_DEFAULT_PATH)
 if(NOT LIBBID_A)
     message(FATAL_ERROR
-        "libbid.a not found in ${LIBBID_DIR}. Build it first (see bench/README.md) "
+        "libbid.a not found in ${LIBBID_DIR}. Build it first (see benchmark/README.md) "
         "or pass -DLIBBID_A=/abs/path/to/libbid.a")
 endif()
 
@@ -31,7 +31,7 @@ set(DECNUMBER_DIR "$ENV{HOME}/decnumber/decNumber"
 if(NOT EXISTS "${DECNUMBER_DIR}/decQuad.c")
     message(FATAL_ERROR
         "decNumber not found in ${DECNUMBER_DIR} (need decQuad.c). Fetch "
-        "speleotrove.com/decimal/decNumber-icu-368.zip (see bench/README.md).")
+        "speleotrove.com/decimal/decNumber-icu-368.zip (see benchmark/README.md).")
 endif()
 add_library(decquad STATIC "${DECNUMBER_DIR}/decContext.c" "${DECNUMBER_DIR}/decQuad.c")
 target_include_directories(decquad PUBLIC "${DECNUMBER_DIR}")
@@ -40,7 +40,7 @@ target_compile_options(decquad PRIVATE -O3 -march=native)
 
 # --- mpdecimal / libmpdec: the arbitrary-precision peer ----------------------
 # Stefan Krah's mpdecimal (the library behind CPython's `decimal`). Build it
-# first at -O3 (see bench/README.md): ./configure CFLAGS="-O3" && make. Default
+# first at -O3 (see benchmark/README.md): ./configure CFLAGS="-O3" && make. Default
 # MPDECIMAL_DIR points at the release tree's libmpdec/ (holds the header + .a).
 set(MPDECIMAL_DIR "$ENV{HOME}/libmpdec/mpdecimal-4.0.1/libmpdec"
     CACHE PATH "mpdecimal libmpdec dir (contains mpdecimal.h and libmpdec.a)")
@@ -54,7 +54,7 @@ set(CMAKE_FIND_LIBRARY_SUFFIXES ${_mpd_saved_suffixes})
 if(NOT MPDEC_A OR NOT EXISTS "${MPDECIMAL_DIR}/mpdecimal.h")
     message(FATAL_ERROR
         "mpdecimal not found in ${MPDECIMAL_DIR} (need mpdecimal.h + libmpdec.a). "
-        "Build it (see bench/README.md) or pass -DMPDECIMAL_DIR=/abs/path.")
+        "Build it (see benchmark/README.md) or pass -DMPDECIMAL_DIR=/abs/path.")
 endif()
 
 # --- Google Benchmark (prefer an installed package; else fetch) --------------
