@@ -18,8 +18,15 @@
 // flags; suppressInexact true matches the non-Exact IEEE variants (no inexact).
 D128 roundToIntegral128_ctxnull(D128 x, Round rounding, Context *ctxnull, bool suppressInexact);
 
-D128 d128_roundedToIntegral(D128 x);
-D128 d128_roundedToIntegralRnd(D128 x, Round rounding);
+D128 d128_roundToIntegral(D128 x);
+D128 d128_roundToIntegral_rnd(D128 x, Round rounding);
+
+// Non-Exact bare per-mode forwarders (IEEE 754-2019 §5.3.1 spec names; no flags).
+D128 d128_roundToIntegralTiesToEven(D128 x);
+D128 d128_roundToIntegralTiesToAway(D128 x);
+D128 d128_roundToIntegralTowardZero(D128 x);
+D128 d128_roundToIntegralTowardPositive(D128 x);
+D128 d128_roundToIntegralTowardNegative(D128 x);
 
 // Non-Exact ctx variants (round, no inexact signal; sNaN still signals).
 D128 d128_roundToIntegralTiesToEven_ctx(D128 x, Context *ctx);

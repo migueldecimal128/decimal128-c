@@ -63,11 +63,28 @@ D128 roundToIntegral128_ctxnull(D128 x, Round rounding, Context *ctxnull, bool s
     return finalize_128_ctxnull(xSign, 0, coeff, residue, rounding, ctxForFinalize);
 }
 
-D128 d128_roundedToIntegral(D128 x) {
+D128 d128_roundToIntegral(D128 x) {
     return roundToIntegral128_ctxnull(x, ROUND_TIES_TO_EVEN, NULL, true);
 }
-D128 d128_roundedToIntegralRnd(D128 x, Round rounding) {
+D128 d128_roundToIntegral_rnd(D128 x, Round rounding) {
     return roundToIntegral128_ctxnull(x, rounding, NULL, true);
+}
+
+// IEEE 754-2019 §5.3.1 spec-name forwarders (quiet, no flags).
+D128 d128_roundToIntegralTiesToEven(D128 x) {
+    return d128_roundToIntegral_rnd(x, ROUND_TIES_TO_EVEN);
+}
+D128 d128_roundToIntegralTiesToAway(D128 x) {
+    return d128_roundToIntegral_rnd(x, ROUND_TIES_TO_AWAY);
+}
+D128 d128_roundToIntegralTowardZero(D128 x) {
+    return d128_roundToIntegral_rnd(x, ROUND_TOWARD_ZERO);
+}
+D128 d128_roundToIntegralTowardPositive(D128 x) {
+    return d128_roundToIntegral_rnd(x, ROUND_TOWARD_POSITIVE);
+}
+D128 d128_roundToIntegralTowardNegative(D128 x) {
+    return d128_roundToIntegral_rnd(x, ROUND_TOWARD_NEGATIVE);
 }
 
 D128 d128_roundToIntegralTiesToEven_ctx(D128 x, Context *ctx) {
