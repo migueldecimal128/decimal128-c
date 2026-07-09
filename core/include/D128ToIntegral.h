@@ -58,6 +58,13 @@ int64_t d128_toInt64TowardZeroSignalInexact_ctxnull(D128 x, Context *ctxnull);
 int64_t d128_toInt64TowardPositiveSignalInexact_ctxnull(D128 x, Context *ctxnull);
 int64_t d128_toInt64TowardNegativeSignalInexact_ctxnull(D128 x, Context *ctxnull);
 
+// MARK: - Convert to UInt64 (toward zero)
+
+// Unsigned toward-zero convertToInteger. Truncates x toward zero to a UInt64;
+// returns 0 and raises invalidOperation when x is NaN, infinite, negative
+// (magnitude >= 1), or >= 2^64. A value in (-1, 0] (including -0) yields 0.
+uint64_t d128_toUInt64TowardZero_ctxnull(D128 x, Context *ctxnull);
+
 // MARK: - Range predicates
 
 // Rounding-independent, conservative closed-interval range checks: report

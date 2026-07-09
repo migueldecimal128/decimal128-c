@@ -242,6 +242,32 @@ int64_t d128_toInt64TowardNegativeSignalInexact_ctxnull(D128 x, Context *ctxnull
     return d128ConvertToInt64_ctxnull(x, ROUND_TOWARD_NEGATIVE, false, ctxnull);
 }
 
+// MARK: - Convert to UInt64 (toward zero)
+
+// The unsigned counterpart of the signed convertToInteger family. Only the
+// toward-zero form exists (WrapperLayer.md §4.8). Built on
+// roundToIntegralTowardZero + fitsUInt64: truncating first makes the range test
+// exact (no conservative fringe), and fitsUInt64 then guarantees the integral
+// magnitude coeff*10^qExp is < 2^64, so it fits the low dword. NaN, infinity,
+// negative magnitude >= 1, or magnitude >= 2^64 raises invalidOperation and
+// returns 0; a value in (-1, 0] (including -0) yields 0.
+
+// Truncate x toward zero to a UInt64; 0 + invalidOperation when NaN, infinite,
+// negative (magnitude >= 1), or >= 2^64.
+uint64_t d128_toUInt64TowardZero_ctxnull(D128 x, Context *ctxnull) {
+    D128 t = d128_roundToIntegralTowardZero(x);
+    if (!d128_fitsUInt64(t)) {
+        (void)ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_CONVERT_NON_FINITE_TO_INTEGER, D128_QNAN0);
+        return 0;
+    }
+    // t is an integral value in [0, UINT64_MAX]; its magnitude is coeff * 10^qExp
+    // with qExp >= 0, and it is < 2^64, so the product stays in the low dword.
+    U128 cu = d128_u128(t);
+    int qExp = d128_qExp(t);
+    uint64_t mag = (qExp == 0) ? cu.dw0 : (cu.dw0 * pow10_128_dw0(qExp));
+    return mag;
+}
+
 // MARK: - Range predicates
 
 // d128_fitsInt64 / d128_fitsUInt64 report whether x is finite and lies within
