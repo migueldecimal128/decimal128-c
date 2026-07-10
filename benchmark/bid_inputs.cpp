@@ -222,20 +222,34 @@ std::vector<BinaryPair> generate_binary(InputClass cls, std::size_t n, uint64_t 
             out.push_back({randFinite(r), randFinite(r)});
             break;
 
-        case InputClass::SQ: { // same qExp (Δ=0)
-            int e = r.range(-40, 40);
-            int ka = r.range(1, 34), kb = r.range(1, 34);
+        case InputClass::SQ: { // same qExp (Δ=0); compact regime so the compact
+            // alternatives (rust_decimal / System.Decimal, ≤28 digits, scale ≤28)
+            // can represent operands AND the sum: qExp ∈ [0,-8] (scale ≤8) and
+            // widths ≤27 so the carry keeps the sum ≤28 digits (<10^28).
+            int e = r.range(-8, 0);
+            int ka = r.range(1, 27), kb = r.range(1, 27);
             out.push_back({make_bid_c(r.sign(), e, coeff_kdigits(r, ka)),
                            make_bid_c(r.sign(), e, coeff_kdigits(r, kb))});
             break;
         }
-        case InputClass::NQ: { // near qExp, NO rounding: narrow operands + small
-            // gap so the aligned result still fits <=34 digits (trim=0). Widths
-            // <=14 and gap <=6 => span <=20 digits.
-            int e = r.range(-40, 40), d = r.range(1, 6);
-            int ka = r.range(1, 14), kb = r.range(1, 14);
-            out.push_back({make_bid_c(r.sign(), e,     coeff_kdigits(r, ka)),
-                           make_bid_c(r.sign(), e + d, coeff_kdigits(r, kb))});
+        case InputClass::NQ: { // near qExp: 1≤Δ≤4, trim=0 (pack-direct path). Compact
+            // (qExp ∈ [0,-8]). The aligned result spans max(kLo, Δ+kHi) digits, so
+            // cap the higher-exponent operand at 27-Δ ⇒ result ≤28 digits (<10^28,
+            // compact-alt representable) and trim=0.
+            int d = r.range(1, 4);
+            int eLo = r.range(-8, -d);          // lower-exp operand; higher = eLo+d ≤ 0
+            int ka = r.range(1, 27), kb = r.range(1, 27 - d);
+            out.push_back({make_bid_c(r.sign(), eLo,     coeff_kdigits(r, ka)),
+                           make_bid_c(r.sign(), eLo + d, coeff_kdigits(r, kb))});
+            break;
+        }
+        case InputClass::MQ: { // middle qExp: Δ>4 (5..8), trim=0 (qAlignDelta>4 path,
+            // no round). Same compact construction as NQ with the wider gap.
+            int d = r.range(5, 8);
+            int eLo = r.range(-8, -d);
+            int ka = r.range(1, 27), kb = r.range(1, 27 - d);
+            out.push_back({make_bid_c(r.sign(), eLo,     coeff_kdigits(r, ka)),
+                           make_bid_c(r.sign(), eLo + d, coeff_kdigits(r, kb))});
             break;
         }
         case InputClass::OQ: { // overlapping qExp: align + round (trim>=1, smaller
@@ -346,6 +360,26 @@ std::vector<BinaryPair> generate_binary(InputClass cls, std::size_t n, uint64_t 
             out.push_back({randFinite(r), randFinite(r)});
             break;
         }
+    }
+    return out;
+}
+
+// FMA (self + lhs*rhs) triples. lhs/rhs are 33–34-digit coefficients at a fixed
+// small exponent ⇒ the product is genuinely wide (~66–68 sig digits, value ~1e9
+// spanning exp ~9..-58). `self` is a 1–3-digit coefficient whose exponent picks
+// the finalize path: FN (near) drops it INSIDE the product's span (exp -4..4) so
+// the full wide product survives ⇒ 256-bit Barrett finalize; FF (far) puts it far
+// ABOVE the product MSD (exp 18..24) so the product rounds off ⇒ result fits 128.
+std::vector<FmaTriple> generate_fma(bool far, std::size_t n, uint64_t seed) {
+    Rng r(seed);
+    std::vector<FmaTriple> out;
+    out.reserve(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        Bid128 lhs = make_bid_c(r.sign(), -29, coeff_kdigits(r, r.range(33, 34)));
+        Bid128 rhs = make_bid_c(r.sign(), -29, coeff_kdigits(r, r.range(33, 34)));
+        int se = far ? r.range(18, 24) : r.range(-4, 4);
+        Bid128 fself = make_bid_c(r.sign(), se, coeff_kdigits(r, r.range(1, 3)));
+        out.push_back({fself, lhs, rhs});
     }
     return out;
 }

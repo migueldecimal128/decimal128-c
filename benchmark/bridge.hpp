@@ -25,6 +25,7 @@ extern "C" {
 #include "D128ArithAddSub.h"
 #include "D128ArithMul.h"
 #include "D128ArithDiv.h"
+#include "D128ArithFma.h"
 // IBM/Cowlishaw decNumber — the DPD fixed-128 peer (decQuad). See bench/README.md.
 #include "decContext.h"
 #include "decQuad.h"

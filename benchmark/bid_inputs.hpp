@@ -27,8 +27,9 @@ struct Bid128 {
 // (SQ/NQ/OQ/FQ); see www/BenchmarkMatrix.md §3.1.
 enum class InputClass {
     N,   // finite-normal random
-    SQ,  // same qExp pair (Δ=0); was SE
-    NQ,  // near qExp, NO rounding (trim=0): result still fits 34 digits
+    SQ,  // same qExp pair (Δ=0); compact (qExp 0..-8, result <10^28 ⇒ compact-alt representable)
+    NQ,  // near qExp: 1≤Δ≤4, trim=0 (pack-direct path); compact
+    MQ,  // middle qExp: Δ>4 (5..8), trim=0 (qAlignDelta>4 path, no round); compact
     OQ,  // overlapping qExp: align + round (trim≥1, smaller operand overlaps); was NE
     FQ,  // far qExp: smaller operand fully swamped; was FE
     FM,  // P-fin financial add/sub MIX: currency quantum {0,-2,-4,-6}, 75% same
@@ -101,6 +102,15 @@ enum class Profile {
 std::vector<BinaryPair> generate_binary(InputClass cls, std::size_t n = kDefaultN,
                                         uint64_t seed = 0x1234567,
                                         Profile profile = Profile::P_gen);
+
+// FMA (self + lhs*rhs) operand triple. lhs/rhs are wide (33–34 digit) ⇒ the
+// product is genuinely wide (~68 significant digits). `self`'s exponent selects
+// the finalize path — the only FMA cost distinction that matters (BenchmarkMatrix
+// §3.4): far=false → FN (near): self inside the product's digit span ⇒ full wide
+// result ⇒ 256-bit Barrett finalize (slow); far=true → FF (far): self far above
+// the product MSD ⇒ product rounds off ⇒ result fits 128 ⇒ fits-128 fast path.
+struct FmaTriple { Bid128 fself, lhs, rhs; };
+std::vector<FmaTriple> generate_fma(bool far, std::size_t n = kDefaultN, uint64_t seed = 0x1234567);
 
 // Generate `n` operands for a unary op (sqrt, exp, predicates, ...).
 std::vector<Bid128> generate_unary(InputClass cls, std::size_t n = kDefaultN, uint64_t seed = 0x1234567);

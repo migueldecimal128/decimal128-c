@@ -44,7 +44,7 @@ std::string canon_string(Bid128 v) {
 
 struct Band { InputClass cls; const char* name; };
 const Band kBands[] = {
-    {InputClass::SQ, "SQ"}, {InputClass::NQ, "NQ"}, {InputClass::OQ, "OQ"},
+    {InputClass::SQ, "SQ"}, {InputClass::NQ, "NQ"}, {InputClass::MQ, "MQ"}, {InputClass::OQ, "OQ"},
     {InputClass::FQ, "FQ"}, {InputClass::CP, "CP"}, {InputClass::WP, "WP"},
     {InputClass::XP, "XP"}, {InputClass::CD, "CD"}, {InputClass::WD, "WD"},
     {InputClass::XD, "XD"}, {InputClass::ET, "ET"}, {InputClass::PT, "PT"},
@@ -78,7 +78,7 @@ const Band* find_band(const std::string& name) {
 
 struct ProfileSpec { Profile prof; const char* name; const char* bands; };
 const ProfileSpec kProfiles[] = {
-    {Profile::P_gen, "P-gen", "SQ NQ OQ FQ CP WP XP CD WD XD ET PT"},
+    {Profile::P_gen, "P-gen", "SQ NQ MQ OQ FQ CP WP XP CD WD XD ET PT"},
     {Profile::P_fin, "P-fin", "MIX CP WP CD WD ET PT"},
     {Profile::P_max, "P-max", "SQ OQ FQ XP XD"},
 };
@@ -106,6 +106,22 @@ int main() {
             bad += band_bad;
         }
     }
+    // FMA (regime-based, 3-operand self+lhs*rhs) — verify each operand round-trips.
+    std::fprintf(stderr, "FMA:\n");
+    for (int far = 0; far <= 1; ++far) {
+        const char* band = far ? "FF" : "FN";
+        std::vector<FmaTriple> t = generate_fma(far != 0, bench::kDefaultN, 0x1234567);
+        long long band_bad = 0;
+        for (const auto& x : t) {
+            if (!roundtrip_ok(x.fself, band)) ++band_bad;
+            if (!roundtrip_ok(x.lhs,   band)) ++band_bad;
+            if (!roundtrip_ok(x.rhs,   band)) ++band_bad;
+            checked += 3;
+        }
+        std::fprintf(stderr, "  FMA/%s: %zu triples, %lld mismatches\n", band, t.size(), band_bad);
+        bad += band_bad;
+    }
+
     std::fprintf(stderr, "checked %lld operands, %lld mismatches\n", checked, bad);
     return bad == 0 ? 0 : 1;
 }

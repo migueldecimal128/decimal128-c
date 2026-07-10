@@ -63,7 +63,8 @@ struct Band {
 // per band, so a single file per band serves both ops.
 const Band kBands[] = {
     {InputClass::SQ, "SQ", "Same QExponent (delta=0; pack-direct fast path)"},
-    {InputClass::NQ, "NQ", "Near QExponent (small gap, no rounding; result still fits 34 digits)"},
+    {InputClass::NQ, "NQ", "Near QExponent (1<=delta<=4, no rounding; pack-direct path; compact)"},
+    {InputClass::MQ, "MQ", "Middle QExponent (delta>4, no rounding; qAlignDelta>4 path; compact)"},
     {InputClass::OQ, "OQ", "Overlapping QExponent (align + round; heaviest add/sub path)"},
     {InputClass::FQ, "FQ", "Far QExponent (smaller operand fully swamped)"},
     {InputClass::CP, "CP", "Compact Product (<=34 digits; no scaling)"},
@@ -88,7 +89,7 @@ struct ProfileSpec {
     const char* bands;
 };
 const ProfileSpec kProfiles[] = {
-    {Profile::P_gen, "P-gen", "SQ NQ OQ FQ CP WP XP CD WD XD ET PT"},
+    {Profile::P_gen, "P-gen", "SQ NQ MQ OQ FQ CP WP XP CD WD XD ET PT"},
     {Profile::P_fin, "P-fin", "MIX CP WP CD WD ET PT"},
     {Profile::P_max, "P-max", "SQ OQ FQ XP XD"},
 };
@@ -133,6 +134,29 @@ bool dump_band(const std::string& dir, const ProfileSpec& ps, const Band& b,
     return true;
 }
 
+// FMA is regime-based (3-operand self + lhs*rhs), not a magnitude profile, so it
+// lives in its own FMA/ dir with the two feasible bands (BenchmarkMatrix §3.4):
+// FN (near ⇒ Barrett) and FF (far ⇒ fits-128). Three canonical strings per line.
+bool dump_fma(const std::string& dir, bool far, const char* band, const char* desc,
+              uint64_t seed) {
+    std::vector<FmaTriple> t = generate_fma(far, kDefaultN, seed);
+    std::string path = dir + "/" + band + ".txt";
+    FILE* f = std::fopen(path.c_str(), "w");
+    if (!f) { std::fprintf(stderr, "open %s: %s\n", path.c_str(), std::strerror(errno)); return false; }
+    std::fprintf(f, "# swept corpus: band=%s profile=FMA seed=0x%llx count=%zu\n",
+                 band, (unsigned long long)seed, t.size());
+    std::fprintf(f, "# %s = %s\n", band, desc);
+    std::fprintf(f, "# format: three space-separated canonical decimal strings per "
+                    "line (self lhs rhs) for self + lhs*rhs\n");
+    for (const auto& x : t) {
+        std::fprintf(f, "%s %s %s\n", canon_string(x.fself).c_str(),
+                     canon_string(x.lhs).c_str(), canon_string(x.rhs).c_str());
+    }
+    std::fclose(f);
+    std::fprintf(stderr, "  FMA/%s.txt (%zu triples)\n", band, t.size());
+    return true;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -153,6 +177,13 @@ int main(int argc, char** argv) {
             if (!dump_band(pdir, ps, *b, seed)) ++fails;
         }
     }
+    // FMA (regime-based, 3-operand) — its own FMA/ dir, not a magnitude profile.
+    const std::string fdir = outdir + "/FMA";
+    ensure_dir(fdir);
+    std::fprintf(stderr, "dumping FMA corpus -> %s\n", fdir.c_str());
+    if (!dump_fma(fdir, false, "FN", "FMA Near (self inside product span; genuinely-wide, 256-bit Barrett finalize)", seed)) ++fails;
+    if (!dump_fma(fdir, true,  "FF", "FMA Far (self far above product MSD; product rounds off, fits-128 fast path)", seed)) ++fails;
+
     std::fprintf(stderr, "done (%d failures)\n", fails);
     return fails == 0 ? 0 : 1;
 }

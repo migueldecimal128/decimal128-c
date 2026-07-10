@@ -67,6 +67,7 @@ const BinaryDataset& dataset(InputClass cls) {
     switch (cls) {
     case InputClass::SQ: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::SQ, kDefaultN, 0x1234567, p)); return d; }
     case InputClass::NQ: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::NQ, kDefaultN, 0x1234567, p)); return d; }
+    case InputClass::MQ: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::MQ, kDefaultN, 0x1234567, p)); return d; }
     case InputClass::OQ: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::OQ, kDefaultN, 0x1234567, p)); return d; }
     case InputClass::FQ: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::FQ, kDefaultN, 0x1234567, p)); return d; }
     case InputClass::FM: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::FM, kDefaultN, 0x1234567, Profile::P_fin)); return d; }
@@ -80,6 +81,25 @@ const BinaryDataset& dataset(InputClass cls) {
     case InputClass::PT: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::PT, kDefaultN, 0x1234567, p)); return d; }
     default:             return dataset_N();
     }
+}
+
+// FMA (self + lhs*rhs) dataset — 3-operand, d128-only (no decimal FMA peer). Built
+// once per regime from generate_fma: FN (near ⇒ Barrett), FF (far ⇒ fits-128).
+struct FmaDataset { std::vector<D128> s, l, r; };
+FmaDataset make_fma_dataset(bool far) {
+    std::vector<FmaTriple> t = generate_fma(far, kDefaultN, 0x1234567);
+    FmaDataset d;
+    d.s.reserve(t.size()); d.l.reserve(t.size()); d.r.reserve(t.size());
+    for (const auto& x : t) {
+        d.s.push_back(to_d128(x.fself));
+        d.l.push_back(to_d128(x.lhs));
+        d.r.push_back(to_d128(x.rhs));
+    }
+    return d;
+}
+const FmaDataset& fma_dataset(bool far) {
+    if (far) { static const FmaDataset d = make_fma_dataset(true);  return d; }
+    else     { static const FmaDataset d = make_fma_dataset(false); return d; }
 }
 
 } // namespace
@@ -287,6 +307,7 @@ const BinaryDataset& dataset(InputClass cls) {
 // See www/BenchmarkMatrix.md §2.1.
 BENCH_THR_CLASS(add_SQ, InputClass::SQ, __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
 BENCH_THR_CLASS(add_NQ, InputClass::NQ, __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
+BENCH_THR_CLASS(add_MQ, InputClass::MQ, __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
 BENCH_THR_CLASS(add_OQ, InputClass::OQ, __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
 BENCH_THR_CLASS(add_FQ, InputClass::FQ, __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
 
@@ -294,6 +315,7 @@ BENCH_THR_CLASS(add_FQ, InputClass::FQ, __bid128_add, d128_add_ctx, decQuadAdd, 
 // same fast/unaligned paths as add but with the opposite like/unlike-sign branch.
 BENCH_THR_CLASS(sub_SQ, InputClass::SQ, __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
 BENCH_THR_CLASS(sub_NQ, InputClass::NQ, __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
+BENCH_THR_CLASS(sub_MQ, InputClass::MQ, __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
 BENCH_THR_CLASS(sub_OQ, InputClass::OQ, __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
 BENCH_THR_CLASS(sub_FQ, InputClass::FQ, __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
 
@@ -328,16 +350,42 @@ BENCH_THR_CLASS(div_PT, InputClass::PT, __bid128_div, d128_divide_ctx, decQuadDi
 // to its _ctx sibling.
 BENCH_RUNGS_C(add_SQ, dataset(InputClass::SQ), d128_add_tte, d128_add_rnd);
 BENCH_RUNGS_C(add_NQ, dataset(InputClass::NQ), d128_add_tte, d128_add_rnd);
+BENCH_RUNGS_C(add_MQ, dataset(InputClass::MQ), d128_add_tte, d128_add_rnd);
 BENCH_RUNGS_C(add_OQ, dataset(InputClass::OQ), d128_add_tte, d128_add_rnd);
 BENCH_RUNGS_C(add_FQ, dataset(InputClass::FQ), d128_add_tte, d128_add_rnd);
 BENCH_RUNGS_C(sub_SQ, dataset(InputClass::SQ), d128_subtract_tte, d128_subtract_rnd);
 BENCH_RUNGS_C(sub_NQ, dataset(InputClass::NQ), d128_subtract_tte, d128_subtract_rnd);
+BENCH_RUNGS_C(sub_MQ, dataset(InputClass::MQ), d128_subtract_tte, d128_subtract_rnd);
 BENCH_RUNGS_C(sub_OQ, dataset(InputClass::OQ), d128_subtract_tte, d128_subtract_rnd);
 BENCH_RUNGS_C(sub_FQ, dataset(InputClass::FQ), d128_subtract_tte, d128_subtract_rnd);
 BENCH_RUNGS_C(add_MIX, dataset(InputClass::FM), d128_add_tte, d128_add_rnd);
 BENCH_RUNGS_C(sub_MIX, dataset(InputClass::FM), d128_subtract_tte, d128_subtract_rnd);
 BENCH_RUNGS_C(mul,    dataset_N(),             d128_multiply_tte, d128_multiply_rnd);
 BENCH_RUNGS_C(div,    dataset_N(),             d128_divide_tte, d128_divide_rnd);
+
+// FMA (self + lhs*rhs) — d128-only flag-free _tte rung, swept over the 3-operand
+// FN (Barrett) / FF (fits-128) regimes. d128_fma_tte(x,y,a) = x*y + a, so pass
+// (lhs, rhs, self). No decimal-FMA peer, so no libbid/decQuad/mpd arm.
+static void BM_d128_fma_FN_tte(benchmark::State& st) {
+    const auto& d = fma_dataset(false);
+    for (auto _ : st)
+        for (std::size_t i = 0; i < d.s.size(); ++i) {
+            D128 rr = d128_fma_tte(d.l[i], d.r[i], d.s[i]);
+            benchmark::DoNotOptimize(rr);
+        }
+    st.SetItemsProcessed((int64_t)st.iterations() * d.s.size());
+}
+static void BM_d128_fma_FF_tte(benchmark::State& st) {
+    const auto& d = fma_dataset(true);
+    for (auto _ : st)
+        for (std::size_t i = 0; i < d.s.size(); ++i) {
+            D128 rr = d128_fma_tte(d.l[i], d.r[i], d.s[i]);
+            benchmark::DoNotOptimize(rr);
+        }
+    st.SetItemsProcessed((int64_t)st.iterations() * d.s.size());
+}
+BENCHMARK(BM_d128_fma_FN_tte);
+BENCHMARK(BM_d128_fma_FF_tte);
 
 // TODO: sqrt/exp (unary template), fma (ternary), compare (returns int/bool),
 // Tier-2/Tier-3 rows, parametrize over input classes (SQ/NQ/OQ/FQ/...), add the
@@ -361,16 +409,22 @@ int main(int argc, char** argv) {
     }
     std::string filterArg;
     if (!hasFilter) {
-        switch (swept_profile()) {
-        case Profile::P_gen:
-            filterArg = "--benchmark_filter=_(SQ|NQ|OQ|FQ|CP|WP|XP|CD|WD|XD|ET|PT)|_(add|mul|div)_(thr|lat|tte|rnd)";
-            break;
-        case Profile::P_fin:
-            filterArg = "--benchmark_filter=_(MIX|CP|WP|CD|WD|ET|PT)";
-            break;
-        case Profile::P_max:
-            filterArg = "--benchmark_filter=_(SQ|OQ|FQ|XP|XD)";
-            break;
+        const char* pe = std::getenv("SWEPT_PROFILE");
+        if (pe && std::strcmp(pe, "FMA") == 0) {
+            // FMA is regime-based (d128-only FN/FF), not a magnitude profile.
+            filterArg = "--benchmark_filter=_fma_(FN|FF)";
+        } else {
+            switch (swept_profile()) {
+            case Profile::P_gen:
+                filterArg = "--benchmark_filter=_(SQ|NQ|MQ|OQ|FQ|CP|WP|XP|CD|WD|XD|ET|PT)|_(add|mul|div)_(thr|lat|tte|rnd)";
+                break;
+            case Profile::P_fin:
+                filterArg = "--benchmark_filter=_(MIX|CP|WP|CD|WD|ET|PT)";
+                break;
+            case Profile::P_max:
+                filterArg = "--benchmark_filter=_(SQ|OQ|FQ|XP|XD)";
+                break;
+            }
         }
         args.push_back(const_cast<char*>(filterArg.c_str()));
     }
