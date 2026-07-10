@@ -103,6 +103,17 @@ Quot256Residue div_256_pow10_checked_q256res(U256 x, int pow10) {
     }
     int digitLen = digitLen_int_256(x.dw0, x.dw1, x.dw2, x.dw3);
     if (pow10 < digitLen) {
+        // Fits-128 fast path: when the quotient is <= 34 digits it fits 128 bits, so use
+        // the single-shot recipmul q128res instead of the multi-chunk Barrett q256res loop
+        // (the FMA analog of the wide-mul finalize routing). Only the genuinely-wide tail
+        // (quotient > 128 bits) still needs Barrett's 256-bit quotient. Transparent: same
+        // value/residue, widened to 256 with zero high half.
+        if (digitLen - pow10 <= 34) {
+            Quot128Residue qr = div_256_pow10_q128res(x, pow10);
+            Quot256Residue r = {.quotDw0 = qr.quotDw0, .quotDw1 = qr.quotDw1,
+                                .quotDw2 = 0, .quotDw3 = 0, .residue = qr.residue};
+            return r;
+        }
         return div_256_pow10_q256res(x, pow10);
     }
     Residue residue;
