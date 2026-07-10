@@ -38,7 +38,7 @@ inline GateResult gate_binary_class(const char* op, const char* cls,
         BID_UINT128 lr = lf(to_libbid(p.first), to_libbid(p.second),
                             LIBBID_RND_NEAREST_EVEN, &lfl);
         D128 dr = df(to_d128(p.first), to_d128(p.second), &ctx);
-        U128 drb = d128_toBID(dr);
+        U128 drb = d128_to_bid128(dr);
         g.checked++;
 
         // NaN-payload-agnostic: both NaN => agree.

@@ -12,8 +12,11 @@
 // Every op result is sunk via benchmark::DoNotOptimize, or the compiler deletes
 // the entire loop (ops are pure functions returning a 2-word struct).
 
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
+#include <vector>
 
 #include <benchmark/benchmark.h>
 
@@ -37,23 +40,44 @@ const BinaryDataset& dataset_lat() {
     return d;
 }
 
+// Active magnitude profile (BenchmarkMatrix.md §2.1) for the per-band datasets,
+// read ONCE from the SWEPT_PROFILE env var (default P-gen). P-fin/P-max clamp the
+// operand widths in generate_profiled; main() restricts the run to each profile's
+// feasible bands (the corpus every other port reads is dumped from these same
+// generators, so the C bench sweeps byte-identical operands).
+Profile swept_profile() {
+    static const Profile p = [] {
+        const char* s = std::getenv("SWEPT_PROFILE");
+        if (!s || std::strcmp(s, "P-gen") == 0) return Profile::P_gen;
+        if (std::strcmp(s, "P-fin") == 0) return Profile::P_fin;
+        if (std::strcmp(s, "P-max") == 0) return Profile::P_max;
+        std::fprintf(stderr, "unknown SWEPT_PROFILE '%s' (expect P-gen|P-fin|P-max)\n", s);
+        std::exit(1);
+    }();
+    return p;
+}
+
 // Per-input-class throughput dataset, built once per class. Used to measure an
 // op across the alignment bands (SQ same-qExp / NQ near-no-round / OQ overlap
-// +round / FQ far-swamped). See www/BenchmarkMatrix.md §3.1.
+// +round / FQ far-swamped). See www/BenchmarkMatrix.md §3.1. Operand widths follow
+// the active magnitude profile; FM (the financial add/sub MIX) is intrinsically a
+// P-fin band, so it is always generated under P-fin regardless of the profile.
 const BinaryDataset& dataset(InputClass cls) {
+    const Profile p = swept_profile();
     switch (cls) {
-    case InputClass::SQ: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::SQ)); return d; }
-    case InputClass::NQ: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::NQ)); return d; }
-    case InputClass::OQ: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::OQ)); return d; }
-    case InputClass::FQ: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::FQ)); return d; }
-    case InputClass::CP: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::CP)); return d; }
-    case InputClass::WP: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::WP)); return d; }
-    case InputClass::XP: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::XP)); return d; }
-    case InputClass::CD: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::CD)); return d; }
-    case InputClass::WD: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::WD)); return d; }
-    case InputClass::XD: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::XD)); return d; }
-    case InputClass::ET: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::ET)); return d; }
-    case InputClass::PT: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::PT)); return d; }
+    case InputClass::SQ: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::SQ, kDefaultN, 0x1234567, p)); return d; }
+    case InputClass::NQ: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::NQ, kDefaultN, 0x1234567, p)); return d; }
+    case InputClass::OQ: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::OQ, kDefaultN, 0x1234567, p)); return d; }
+    case InputClass::FQ: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::FQ, kDefaultN, 0x1234567, p)); return d; }
+    case InputClass::FM: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::FM, kDefaultN, 0x1234567, Profile::P_fin)); return d; }
+    case InputClass::CP: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::CP, kDefaultN, 0x1234567, p)); return d; }
+    case InputClass::WP: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::WP, kDefaultN, 0x1234567, p)); return d; }
+    case InputClass::XP: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::XP, kDefaultN, 0x1234567, p)); return d; }
+    case InputClass::CD: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::CD, kDefaultN, 0x1234567, p)); return d; }
+    case InputClass::WD: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::WD, kDefaultN, 0x1234567, p)); return d; }
+    case InputClass::XD: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::XD, kDefaultN, 0x1234567, p)); return d; }
+    case InputClass::ET: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::ET, kDefaultN, 0x1234567, p)); return d; }
+    case InputClass::PT: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::PT, kDefaultN, 0x1234567, p)); return d; }
     default:             return dataset_N();
     }
 }
@@ -258,8 +282,9 @@ const BinaryDataset& dataset(InputClass cls) {
 // add: decomposed by alignment band (SQ same-qExp / NQ near-no-round / OQ
 // overlap+round / FQ far-swamped) instead of the blended class-N throughput,
 // which is skewed toward the far/unaligned path. (_lat below stays near-unit =
-// aligned fast path.) Operand widths are uniform digit-length 1..34 ≈ P-gen;
-// the P-fin (64-bit) profile sweep is a follow-up. See www/BenchmarkMatrix.md.
+// aligned fast path.) Operand widths follow the active SWEPT_PROFILE (default
+// P-gen ≈ digit-length 1..34); P-fin uses the MIX band and P-max pins 33..34.
+// See www/BenchmarkMatrix.md §2.1.
 BENCH_THR_CLASS(add_SQ, InputClass::SQ, __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
 BENCH_THR_CLASS(add_NQ, InputClass::NQ, __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
 BENCH_THR_CLASS(add_OQ, InputClass::OQ, __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
@@ -271,6 +296,12 @@ BENCH_THR_CLASS(sub_SQ, InputClass::SQ, __bid128_sub, d128_subtract_ctx, decQuad
 BENCH_THR_CLASS(sub_NQ, InputClass::NQ, __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
 BENCH_THR_CLASS(sub_OQ, InputClass::OQ, __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
 BENCH_THR_CLASS(sub_FQ, InputClass::FQ, __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
+
+// P-fin add/sub: the single realistic financial MIX band (InputClass::FM) replaces
+// SQ/NQ/OQ/FQ under the 64-bit money profile. Always generated under P-fin; the
+// per-profile filter in main() selects it only for the P-fin run.
+BENCH_THR_CLASS(add_MIX, InputClass::FM, __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
+BENCH_THR_CLASS(sub_MIX, InputClass::FM, __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
 
 BENCH_BINARY(add, __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd); // class-N blend + lat
 BENCH_BINARY(mul, __bid128_mul, d128_multiply_ctx, decQuadMultiply, mpd_qmul);
@@ -303,6 +334,8 @@ BENCH_RUNGS_C(sub_SQ, dataset(InputClass::SQ), d128_subtract_tte, d128_subtract_
 BENCH_RUNGS_C(sub_NQ, dataset(InputClass::NQ), d128_subtract_tte, d128_subtract_rnd);
 BENCH_RUNGS_C(sub_OQ, dataset(InputClass::OQ), d128_subtract_tte, d128_subtract_rnd);
 BENCH_RUNGS_C(sub_FQ, dataset(InputClass::FQ), d128_subtract_tte, d128_subtract_rnd);
+BENCH_RUNGS_C(add_MIX, dataset(InputClass::FM), d128_add_tte, d128_add_rnd);
+BENCH_RUNGS_C(sub_MIX, dataset(InputClass::FM), d128_subtract_tte, d128_subtract_rnd);
 BENCH_RUNGS_C(mul,    dataset_N(),             d128_multiply_tte, d128_multiply_rnd);
 BENCH_RUNGS_C(div,    dataset_N(),             d128_divide_tte, d128_divide_rnd);
 
@@ -314,8 +347,38 @@ BENCH_RUNGS_C(div,    dataset_N(),             d128_divide_tte, d128_divide_rnd)
 // Custom main: run the correctness gate FIRST; refuse to benchmark on mismatch
 // (skip with BENCH_SKIP_GATE=1 for harness debugging only).
 int main(int argc, char** argv) {
-    benchmark::Initialize(&argc, argv);
-    if (benchmark::ReportUnrecognizedArguments(argc, argv)) return 1;
+    // Restrict the run to the active profile's feasible bands (BenchmarkMatrix.md
+    // §2.1) unless the user already passed a --benchmark_filter. Positive alternations
+    // only (this Google Benchmark build uses POSIX ERE — no negative lookahead):
+    //   P-gen: today's full band set + the class-N blend/latency/rungs, minus the
+    //          P-fin-only MIX arm.
+    //   P-fin: MIX (add/sub) + CP/WP (mul) + CD/WD/ET/PT (div).
+    //   P-max: SQ/OQ/FQ (add/sub) + XP (mul) + XD (div).
+    std::vector<char*> args(argv, argv + argc);
+    bool hasFilter = false;
+    for (int i = 1; i < argc; ++i) {
+        if (std::strncmp(argv[i], "--benchmark_filter", 18) == 0) { hasFilter = true; break; }
+    }
+    std::string filterArg;
+    if (!hasFilter) {
+        switch (swept_profile()) {
+        case Profile::P_gen:
+            filterArg = "--benchmark_filter=_(SQ|NQ|OQ|FQ|CP|WP|XP|CD|WD|XD|ET|PT)|_(add|mul|div)_(thr|lat|tte|rnd)";
+            break;
+        case Profile::P_fin:
+            filterArg = "--benchmark_filter=_(MIX|CP|WP|CD|WD|ET|PT)";
+            break;
+        case Profile::P_max:
+            filterArg = "--benchmark_filter=_(SQ|OQ|FQ|XP|XD)";
+            break;
+        }
+        args.push_back(const_cast<char*>(filterArg.c_str()));
+    }
+    int nargc = static_cast<int>(args.size());
+    char** nargv = args.data();
+
+    benchmark::Initialize(&nargc, nargv);
+    if (benchmark::ReportUnrecognizedArguments(nargc, nargv)) return 1;
 
     const char* skip = std::getenv("BENCH_SKIP_GATE");
     if (!(skip && std::strcmp(skip, "0") != 0)) {

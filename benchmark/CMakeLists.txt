@@ -79,3 +79,20 @@ target_include_directories(bench_libbid_vs_d128 PRIVATE "${MPDECIMAL_DIR}")
 target_link_libraries(bench_libbid_vs_d128 PRIVATE core benchmark::benchmark "${LIBBID_A}" decquad "${MPDEC_A}")
 # `core` brings its PUBLIC include dirs (D128.h etc.) and the primitive lib + m.
 
+# --- swept-corpus dump tool (cross-port sweep, step 1) -----------------------
+# Standalone: re-uses the band generators (bid_inputs.cpp) + libbid's
+# __bid128_to_string only — no decQuad/mpd/core. Emits the canonical-string
+# corpus every port parses. Run: ./dump_corpus <outdir>
+add_executable(dump_corpus dump_corpus.cpp bid_inputs.cpp)
+target_compile_features(dump_corpus PRIVATE cxx_std_20)
+target_compile_options(dump_corpus PRIVATE -fwrapv)
+target_link_libraries(dump_corpus PRIVATE "${LIBBID_A}")
+
+# --- corpus round-trip verifier (losslessness gate) --------------------------
+# Proves the emitted strings re-parse to the identical BID via the REAL C engine
+# parser (d128_parse), certifying the ship-strings architecture. Links `core`.
+add_executable(verify_corpus verify_corpus.cpp bid_inputs.cpp)
+target_compile_features(verify_corpus PRIVATE cxx_std_20)
+target_compile_options(verify_corpus PRIVATE -fwrapv)
+target_link_libraries(verify_corpus PRIVATE core "${LIBBID_A}")
+

@@ -31,6 +31,9 @@ enum class InputClass {
     NQ,  // near qExp, NO rounding (trim=0): result still fits 34 digits
     OQ,  // overlapping qExp: align + round (trim≥1, smaller operand overlaps); was NE
     FQ,  // far qExp: smaller operand fully swamped; was FE
+    FM,  // P-fin financial add/sub MIX: currency quantum {0,-2,-4,-6}, 75% same
+         // qExp / 25% independent — one realistic stream spanning SQ, NQ-pack
+         // (gap ≤4) and the qAlignDelta>4 path. P-fin only (see generate_profiled).
     // Multiply bands by product digitLen (BenchmarkMatrix.md §3.2):
     CP,  // Compact Product  (≤34 digits): no scaling
     WP,  // Wide Product     (35–38): 128-bit recipMulPow10
@@ -78,9 +81,26 @@ using BinaryPair = std::pair<Bid128, Bid128>;
 // Default sample size per class (override per registration as needed).
 inline constexpr std::size_t kDefaultN = 4096;
 
-// Generate `n` operand pairs for a binary op of the given class.
-// IMPLEMENTED: N, SQ, NQ, OQ, FQ, CX, DQ, DL, SV (representative). STUBBED: RT.
-std::vector<BinaryPair> generate_binary(InputClass cls, std::size_t n = kDefaultN, uint64_t seed = 0x1234567);
+// Operand MAGNITUDE profile (BenchmarkMatrix.md §2.1) — a cross-cutting axis
+// orthogonal to the band. The band fixes the RELATION between the two operands
+// (exponent gap / product width / divisor width); the profile fixes each
+// operand's coefficient WIDTH (significant digits). Width gates the fast path, so
+// a band number is meaningless without its profile.
+enum class Profile {
+    P_gen,  // significant digits log-/range-uniform 1..34 (the default; spans >64-bit)
+    P_fin,  // financial: coefficients < 2^64 (≤19 sig digits) — the compact reality
+    P_max   // full-width stress: coefficients pinned 33..34 digits (wide-path diagnostic)
+};
+
+// Generate `n` operand pairs for a binary op of the given class, under the given
+// magnitude profile. profile=P_gen reproduces the historical output byte-for-byte
+// (untouched code path). P_fin/P_max clamp operand widths to the profile band; some
+// (class, profile) pairs are infeasible (e.g. XP/XD under P_fin need >19-digit
+// operands; NQ/compact bands under P_max) — callers pick the feasible set (see
+// dump_corpus.cpp). IMPLEMENTED: N, SQ, NQ, OQ, FQ, CX, DQ, DL, SV. STUBBED: RT.
+std::vector<BinaryPair> generate_binary(InputClass cls, std::size_t n = kDefaultN,
+                                        uint64_t seed = 0x1234567,
+                                        Profile profile = Profile::P_gen);
 
 // Generate `n` operands for a unary op (sqrt, exp, predicates, ...).
 std::vector<Bid128> generate_unary(InputClass cls, std::size_t n = kDefaultN, uint64_t seed = 0x1234567);
