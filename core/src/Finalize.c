@@ -366,7 +366,11 @@ static D128 finalizeFullWidth_256_ctxnull(bool sign, int qExpIn, U256 u256In, Re
     // Step 5: normalize to <= precision. All 129+ bit values have >= 39 digits,
     // so at least 5 digits of truncation are needed.
     verify("", precisionTruncationNeeded >= 5);
-    Quot256Residue qr = div_256_pow10_q256res(u256In, precisionTruncationNeeded);
+    // The quotient is always exactly 34 digits (verified below), so it fits 128
+    // bits: use the single-shot recipmul256 q128res kernel, not the 3-chunk Barrett
+    // q256res loop whose high half is discarded. (Mirrors Zig's Rzg2 finalize fix;
+    // the wide-multiply / fma hot path, ~2x on mul XP.)
+    Quot128Residue qr = div_256_pow10_q128res(u256In, precisionTruncationNeeded);
     Residue totalResidue = residueMerge(qr.residue, residueIn);
     int qExp = qExpIn + precisionTruncationNeeded;
     verify("", digitLen_int_128(qr.quotDw0, qr.quotDw1) == 34);
