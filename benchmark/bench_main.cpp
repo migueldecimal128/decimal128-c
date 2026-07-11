@@ -83,17 +83,28 @@ const BinaryDataset& dataset(InputClass cls) {
     }
 }
 
-// FMA (self + lhs*rhs) dataset — 3-operand, d128-only (no decimal FMA peer). Built
-// once per regime from generate_fma: FN (near ⇒ Barrett), FF (far ⇒ fits-128).
-struct FmaDataset { std::vector<D128> s, l, r; };
+// FMA (self + lhs*rhs) dataset — 3-operand. d128 arrays (s,l,r) plus parallel
+// peer-operand arrays: every conformant reference exposes a TRUE fused multiply-add
+// (__bid128_fma, decQuadFMA, mpd_qfma — all one-rounding), so FMA is NOT d128-only.
+// Built once per regime from generate_fma: FN (near ⇒ Barrett), FF (far ⇒ fits-128).
+struct FmaDataset {
+    std::vector<D128> s, l, r;                     // decimal128-c operands (self, lhs, rhs)
+    std::vector<BID_UINT128> bs, bl, br;           // libbid operands (BID)
+    std::vector<decQuad> qs, ql, qr;               // decNumber operands (DPD)
+    std::vector<mpd_t*> ms, ml, mr;                // mpdecimal operands (arbitrary precision)
+};
 FmaDataset make_fma_dataset(bool far) {
     std::vector<FmaTriple> t = generate_fma(far, kDefaultN, 0x1234567);
     FmaDataset d;
-    d.s.reserve(t.size()); d.l.reserve(t.size()); d.r.reserve(t.size());
+    d.s.reserve(t.size());  d.l.reserve(t.size());  d.r.reserve(t.size());
+    d.bs.reserve(t.size()); d.bl.reserve(t.size()); d.br.reserve(t.size());
+    d.qs.reserve(t.size()); d.ql.reserve(t.size()); d.qr.reserve(t.size());
+    d.ms.reserve(t.size()); d.ml.reserve(t.size()); d.mr.reserve(t.size());
     for (const auto& x : t) {
-        d.s.push_back(to_d128(x.fself));
-        d.l.push_back(to_d128(x.lhs));
-        d.r.push_back(to_d128(x.rhs));
+        d.s.push_back(to_d128(x.fself));      d.l.push_back(to_d128(x.lhs));      d.r.push_back(to_d128(x.rhs));
+        d.bs.push_back(to_libbid(x.fself));   d.bl.push_back(to_libbid(x.lhs));   d.br.push_back(to_libbid(x.rhs));
+        d.qs.push_back(to_decquad(x.fself));  d.ql.push_back(to_decquad(x.lhs));  d.qr.push_back(to_decquad(x.rhs));
+        d.ms.push_back(to_mpd(x.fself));      d.ml.push_back(to_mpd(x.lhs));      d.mr.push_back(to_mpd(x.rhs));
     }
     return d;
 }
@@ -363,29 +374,65 @@ BENCH_RUNGS_C(sub_MIX, dataset(InputClass::FM), d128_subtract_tte, d128_subtract
 BENCH_RUNGS_C(mul,    dataset_N(),             d128_multiply_tte, d128_multiply_rnd);
 BENCH_RUNGS_C(div,    dataset_N(),             d128_divide_tte, d128_divide_rnd);
 
-// FMA (self + lhs*rhs) — d128-only flag-free _tte rung, swept over the 3-operand
-// FN (Barrett) / FF (fits-128) regimes. d128_fma_tte(x,y,a) = x*y + a, so pass
-// (lhs, rhs, self). No decimal-FMA peer, so no libbid/decQuad/mpd arm.
-static void BM_d128_fma_FN_tte(benchmark::State& st) {
-    const auto& d = fma_dataset(false);
-    for (auto _ : st)
-        for (std::size_t i = 0; i < d.s.size(); ++i) {
-            D128 rr = d128_fma_tte(d.l[i], d.r[i], d.s[i]);
-            benchmark::DoNotOptimize(rr);
-        }
-    st.SetItemsProcessed((int64_t)st.iterations() * d.s.size());
-}
-static void BM_d128_fma_FF_tte(benchmark::State& st) {
-    const auto& d = fma_dataset(true);
-    for (auto _ : st)
-        for (std::size_t i = 0; i < d.s.size(); ++i) {
-            D128 rr = d128_fma_tte(d.l[i], d.r[i], d.s[i]);
-            benchmark::DoNotOptimize(rr);
-        }
-    st.SetItemsProcessed((int64_t)st.iterations() * d.s.size());
-}
-BENCHMARK(BM_d128_fma_FN_tte);
-BENCHMARK(BM_d128_fma_FF_tte);
+// FMA (self + lhs*rhs) — swept over the 3-operand FN (near ⇒ Barrett) / FF (far ⇒
+// fits-128) regimes. d128_fma_tte(x,y,a) = x*y + a, so pass (lhs, rhs, self). Every
+// conformant reference has a native fused multiply-add (one rounding), so each
+// regime carries a d128 (flag-free _tte rung) + libbid + decQuad + mpd arm.
+//
+// FAR ∈ {false,true} expands to the FN / FF benchmark pair for each impl.
+#define BENCH_FMA(FAR, TAG)                                                     \
+    static void BM_d128_fma_##TAG##_tte(benchmark::State& st) {                 \
+        const auto& d = fma_dataset(FAR);                                      \
+        for (auto _ : st)                                                       \
+            for (std::size_t i = 0; i < d.s.size(); ++i) {                      \
+                D128 rr = d128_fma_tte(d.l[i], d.r[i], d.s[i]);                 \
+                benchmark::DoNotOptimize(rr);                                   \
+            }                                                                   \
+        st.SetItemsProcessed((int64_t)st.iterations() * d.s.size());           \
+    }                                                                           \
+    static void BM_libbid_fma_##TAG(benchmark::State& st) {                    \
+        const auto& d = fma_dataset(FAR);                                      \
+        _IDEC_flags fl = 0;                                                     \
+        for (auto _ : st)                                                       \
+            for (std::size_t i = 0; i < d.s.size(); ++i) {                      \
+                BID_UINT128 r = __bid128_fma(d.bl[i], d.br[i], d.bs[i],         \
+                                             LIBBID_RND_NEAREST_EVEN, &fl);     \
+                benchmark::DoNotOptimize(r);                                    \
+            }                                                                   \
+        st.SetItemsProcessed((int64_t)st.iterations() * d.s.size());           \
+        benchmark::DoNotOptimize(fl);                                           \
+    }                                                                           \
+    static void BM_decq_fma_##TAG(benchmark::State& st) {                      \
+        const auto& d = fma_dataset(FAR);                                      \
+        decContext* qc = bench::decquad_ctx();                                  \
+        for (auto _ : st)                                                       \
+            for (std::size_t i = 0; i < d.s.size(); ++i) {                      \
+                decQuad r; decQuadFMA(&r, &d.ql[i], &d.qr[i], &d.qs[i], qc);    \
+                benchmark::DoNotOptimize(r);                                    \
+            }                                                                   \
+        st.SetItemsProcessed((int64_t)st.iterations() * d.s.size());           \
+    }                                                                           \
+    static void BM_mpd_fma_##TAG(benchmark::State& st) {                       \
+        const auto& d = fma_dataset(FAR);                                      \
+        const mpd_context_t* mc = bench::mpd_ctx();                             \
+        uint32_t status = 0;                                                    \
+        mpd_t* r = mpd_qnew();                                                  \
+        for (auto _ : st)                                                       \
+            for (std::size_t i = 0; i < d.s.size(); ++i) {                      \
+                mpd_qfma(r, d.ml[i], d.mr[i], d.ms[i], mc, &status);           \
+                benchmark::DoNotOptimize(r->data);                             \
+            }                                                                   \
+        st.SetItemsProcessed((int64_t)st.iterations() * d.s.size());           \
+        benchmark::DoNotOptimize(status);                                       \
+        mpd_del(r);                                                             \
+    }                                                                           \
+    BENCHMARK(BM_d128_fma_##TAG##_tte);                                         \
+    BENCHMARK(BM_libbid_fma_##TAG);                                             \
+    BENCHMARK(BM_decq_fma_##TAG);                                               \
+    BENCHMARK(BM_mpd_fma_##TAG);
+
+BENCH_FMA(false, FN)
+BENCH_FMA(true,  FF)
 
 // TODO: sqrt/exp (unary template), fma (ternary), compare (returns int/bool),
 // Tier-2/Tier-3 rows, parametrize over input classes (SQ/NQ/OQ/FQ/...), add the
