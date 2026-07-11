@@ -40,10 +40,12 @@
 // MODIFIER-AS-RECEIVER EQUIVALENCE (HLL wrappers)
 //   The Swift/Kotlin/Java/Rust wrappers host the rounding/context forms of
 //   arithmetic ON the Rounding / DecimalContext types as the receiver, e.g.
-//   `ctx.add(a, b)` or `Rounding.towardZero.divide(a, b)`. decimal128-c has no
-//   wrapper class: those are the trailing-modifier free functions here, which
-//   ARE the canonical flattened form (operands first, modifier last) that every
-//   HLL `ctx.add(a, b)` compiles down to. The mapping (WrapperLayer.md Section 11.5):
+//   `ctx.add(a, b)` or `Rounding.towardZero.divide(a, b)`. decimal128-c does not
+//   yet host a wrapper class — a C wrapper layer is PLANNED but not yet
+//   implemented. Until it lands, those forms are the trailing-modifier free
+//   functions here, which ARE the canonical flattened form (operands first,
+//   modifier last) that every HLL `ctx.add(a, b)` compiles down to, and that the
+//   planned C wrapper will build on. The mapping (WrapperLayer.md Section 11.5):
 //
 //     ctx.add(a, b)            ==  d128_add_ctx(a, b, &ctx)        // Context *ctx
 //     rnd.divide(a, b)         ==  d128_divide_rnd(a, b, rnd)      // Round  rnd
@@ -51,8 +53,9 @@
 //     ctx.convertToInteger(x)  ==  d128_toInt64<Dir>(x, &ctx)      // Dir in the name,
 //                                                                   // ctx is the flags sink
 //
-//   C is exempt: it is already the flattened form and takes no wrapper changes;
-//   this note only records the equivalence.
+//   These free functions were already the flattened form and needed no changes
+//   for the modifier-as-receiver redesign; the planned C wrapper will build on
+//   them, not replace them. This note records the equivalence.
 //
 // Codes are plain ints (C `enum` == `int`); their values are load-bearing and
 // mirror the other ports' rawValues (CrossPlatformArchitecture.md Section 6.4).
