@@ -108,6 +108,9 @@ typedef enum {
     OP_d128_toRawString,
     OP_d128_sameQuantum,
     OP_d128_to_uint64_int,
+    OP_d128_fitsInt64,
+    OP_d128_fitsUInt64,
+    OP_d128_square_ctx,
     OP_COUNT
 } CanonicalOp;
 

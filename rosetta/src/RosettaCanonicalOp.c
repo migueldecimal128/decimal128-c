@@ -103,6 +103,9 @@ static const char *const OP_NAMES[OP_COUNT] = {
     "d128_toRawString",
     "d128_sameQuantum",
     "d128_to_uint64_int",
+    "d128_fitsInt64",
+    "d128_fitsUInt64",
+    "d128_square_ctx",
 };
 
 const char *op_name(int op) {

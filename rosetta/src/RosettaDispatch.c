@@ -504,6 +504,14 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
     case OP_d128_to_uint64_int:
         return uintResult(tc, d128_toUInt64TowardZero_ctxnull(op0(tc, ctx), ctx));
 
+    // Range predicates (quiet Bool) + square (unary ctx). Native-corpus only.
+    case OP_d128_fitsInt64:
+        return predicate(d128_fitsInt64(op0(tc, ctx)), tc->resultStr);
+    case OP_d128_fitsUInt64:
+        return predicate(d128_fitsUInt64(op0(tc, ctx)), tc->resultStr);
+    case OP_d128_square_ctx:
+        return decUnary(tc, d128_square_ctx(op0(tc, ctx), ctx));
+
     default: {
         DispatchResult dr;
         dr.supported = false;
