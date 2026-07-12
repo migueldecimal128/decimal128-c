@@ -31,6 +31,8 @@
 #include "D128Pown.h"
 #include "D128Print.h"
 #include "D128Rootn.h"
+#include "D128SerdeBid.h"
+#include "D128SerdeDpd.h"
 #include "D128Sqrt.h"
 #include "D128StripTrailingZeros.h"
 #include "D128ToIntegral.h"
@@ -161,6 +163,13 @@ static DispatchResult decUnary(const RosettaCase *tc, D128 observed) {
 }
 
 // Decode operand i as a plain integer (scaleB's shift argument).
+// Parse a decimal64 operand written as a 16-hex word (optionally bracketed,
+// "[XXXXXXXXXXXXXXXX]") to its raw uint64 bits; strtoull stops at the ']'.
+static uint64_t decode64Hex(const char *s) {
+    if (s[0] == '[') { s += 1; }
+    return (uint64_t)strtoull(s, NULL, 16);
+}
+
 static int opInt(const RosettaCase *tc, int i) {
     return (int)strtoll(tc->operands[i], NULL, 10);
 }
@@ -511,6 +520,14 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
         return predicate(d128_fitsUInt64(op0(tc, ctx)), tc->resultStr);
     case OP_d128_square_ctx:
         return decUnary(tc, d128_square_ctx(op0(tc, ctx), ctx));
+
+    // decimal64 -> decimal128 widening decode (exact). The operand is a 16-hex
+    // bid64/dpd64 word in brackets, parsed op-specifically (not the generic
+    // decimal decode); strtoull stops at the closing ']'.
+    case OP_d128_from_bid64:
+        return decUnary(tc, d128_from_bid64((int64_t)decode64Hex(tc->operands[0])));
+    case OP_d128_from_dpd64:
+        return decUnary(tc, d128_from_dpd64((int64_t)decode64Hex(tc->operands[0])));
 
     default: {
         DispatchResult dr;

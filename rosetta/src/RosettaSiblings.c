@@ -19,6 +19,15 @@
 // bit-compares each to the _ctx observed result.
 
 int rsib_check(const RosettaCase *tc, D128 observed, char *detail, size_t detailSize) {
+    // Decode-only ops (from_bid64/from_dpd64) have no _rnd/_tte sibling AND carry
+    // a 16-hex decimal64 operand the generic decoder would misparse -- skip them
+    // before decoding.
+    if (tc->canonicalOp == OP_d128_from_bid64 || tc->canonicalOp == OP_d128_from_dpd64) {
+        (void)observed;
+        (void)detail;
+        (void)detailSize;
+        return 0;
+    }
     // Re-decode operands on a throwaway context (no flag leak; r is the
     // operation rounding, decode is value-deterministic so the sink is unused).
     Flags fl = flags_make();

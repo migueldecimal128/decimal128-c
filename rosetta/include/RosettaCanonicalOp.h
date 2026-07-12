@@ -111,6 +111,8 @@ typedef enum {
     OP_d128_fitsInt64,
     OP_d128_fitsUInt64,
     OP_d128_square_ctx,
+    OP_d128_from_bid64,
+    OP_d128_from_dpd64,
     OP_COUNT
 } CanonicalOp;
 
