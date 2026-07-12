@@ -177,6 +177,23 @@ static DispatchResult intResult(const RosettaCase *tc, int64_t observed) {
     return dr;
 }
 
+// A UInt64-returning arm. Expected values can exceed INT64_MAX (e.g. Intel's
+// 2^63 invalid sentinel), so parse with strtoull and carry the bit pattern in
+// the RV_INT payload; equality is bit-exact. On an out-of-range/invalid input
+// our core returns 0 while Intel returns 2^63 -- the sentinel is
+// implementation-defined, so the compare's invalid allowance treats the value
+// as don't-care once the 'i' flag is set.
+static DispatchResult uintResult(const RosettaCase *tc, uint64_t observed) {
+    DispatchResult dr;
+    dr.supported = true;
+    dr.observed = rv_int((int64_t)observed);
+    char *end = NULL;
+    unsigned long long v = strtoull(tc->resultStr, &end, 10);
+    dr.expected = rv_int((end != NULL && *end == '\0' && end != tc->resultStr) ? (int64_t)v
+                                                                              : INT64_MIN);
+    return dr;
+}
+
 DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
     switch (tc->canonicalOp) {
     // Unary predicates -> Bool (quiet, no ctx). These are the arms Phase B Core
@@ -481,6 +498,11 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
         return intResult(tc, d128_toInt64TowardNegativeSignalInexact_ctxnull(op0(tc, ctx), ctx));
     case OP_d128_to_int64_xint:
         return intResult(tc, d128_toInt64TowardZeroSignalInexact_ctxnull(op0(tc, ctx), ctx));
+
+    // decimal -> unsigned int64, toward zero (the only directed unsigned form
+    // the core provides; see the map/exclude note in RosettaIntelMaps.c).
+    case OP_d128_to_uint64_int:
+        return uintResult(tc, d128_toUInt64TowardZero_ctxnull(op0(tc, ctx), ctx));
 
     default: {
         DispatchResult dr;

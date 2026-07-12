@@ -79,6 +79,11 @@ int intel_includeOp(const char *op) {
     if (strcmp(op, "bid128_to_int64_xint") == 0) { return OP_d128_to_int64_xint; }
     if (strcmp(op, "bid128_to_int64_xrnint") == 0) { return OP_d128_to_int64_xrnint; }
     if (strcmp(op, "bid128_to_int64_xrninta") == 0) { return OP_d128_to_int64_xrninta; }
+    // Unsigned convert-to-integer: only the toward-zero direction has a core
+    // function (d128_toUInt64TowardZero); the other Intel directions
+    // (ceil/floor/rnint/rninta + x-forms) stay excluded pending a directed
+    // unsigned family in the core (see www/Punchlist.md).
+    if (strcmp(op, "bid128_to_uint64_int") == 0) { return OP_d128_to_uint64_int; }
     if (strcmp(op, "bid128_totalOrder") == 0) { return OP_d128_totalOrder; }
     if (strcmp(op, "bid128_totalOrderMag") == 0) { return OP_d128_totalOrderMag; }
     return -1;
@@ -198,7 +203,7 @@ static const char *const kExclude[] = {
     "bid128_to_uint32_xrninta",
     "bid128_to_uint64_ceil",
     "bid128_to_uint64_floor",
-    "bid128_to_uint64_int",
+    // "bid128_to_uint64_int" is now wired (toward-zero) -> not excluded.
     "bid128_to_uint64_rnint",
     "bid128_to_uint64_rninta",
     "bid128_to_uint64_xceil",

@@ -42,10 +42,14 @@ static bool dectestValueOnly(int op) {
 // Int32.min where this library returns Int64.min -- accept either when invalid.
 static bool valueMatches(const ResultValue *observed, const ResultValue *expected, bool invalid) {
     if (invalid && observed->kind == RV_INT && expected->kind == RV_INT) {
+        // On an invalid convert-to-integer the returned value is an
+        // implementation-defined sentinel: signed ops use Int32.min (Intel) or
+        // Int64.min (this library); unsigned toUInt64 uses 0 (this library) or
+        // 2^63 = Int64.min bit-pattern (Intel). Accept any of those pairings.
         int64_t i32min = (int64_t)INT32_MIN;
         int64_t i64min = INT64_MIN;
-        bool oSent = observed->i == i32min || observed->i == i64min;
-        bool eSent = expected->i == i32min || expected->i == i64min;
+        bool oSent = observed->i == i32min || observed->i == i64min || observed->i == 0;
+        bool eSent = expected->i == i32min || expected->i == i64min || expected->i == 0;
         if (oSent && eSent) { return true; }
     }
     return rv_equalsByKind(observed, expected);
