@@ -264,6 +264,13 @@ uint64_t d128_toUInt64TowardZero_ctxnull(D128 x, Context *ctxnull) {
     // with qExp >= 0, and it is < 2^64, so the product stays in the low dword.
     U128 cu = d128_u128(t);
     int qExp = d128_qExp(t);
+    // A zero coefficient is zero at any exponent, and a zero can carry a large
+    // qExp (e.g. 0E+100) that fitsUInt64 still accepts -- short-circuit before
+    // scaling, since pow10_128_dw0 is only defined over the coefficient's digit
+    // range. A NONZERO value that fitsUInt64 has qExp <= 19, always in range.
+    if (cu.dw0 == 0 && cu.dw1 == 0) {
+        return 0;
+    }
     uint64_t mag = (qExp == 0) ? cu.dw0 : (cu.dw0 * pow10_128_dw0(qExp));
     return mag;
 }
