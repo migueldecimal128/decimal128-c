@@ -5,8 +5,8 @@
 #include <stdint.h> // INT32_MIN, INT32_MAX
 
 #include "D128ArithCompare.h"       // cmpMagFnzFnz
-#include "D128Exp.h"                // exp10FromD38
-#include "D128Log.h"                // logMagnitudeD38
+#include "D128Exp.h"                // d128_exp10_from_d38
+#include "D128Log.h"                // d38_logMagnitude
 #include "D128Pown.h"               // d128_pown_rnd_ctxnull
 #include "D128StripTrailingZeros.h" // d128_stripTrailingZeros
 #include "D128ToIntegral.h"         // d128_toInt64TowardZero_ctxnull
@@ -109,9 +109,9 @@ static D128 powFnzFnz(D128 x, D128 y, Round rounding, Context *ctxnull) {
     D38 yd = d38_fromSignQExp_64x64(d128_signFlag(y), d128_qExp(y), y.ubdLo64, d128_hi49(y));
 
     // x^y = exp10(y * log10(x)), full 38-digit precision through the product.
-    D38 log10X = logMagnitudeD38(xd, true);
+    D38 log10X = d38_logMagnitude(xd, true);
     D38 yLog10X = d38_multiply(yd, log10X);
-    D128 result = exp10FromD38(yLog10X, rounding, ctxnull);
+    D128 result = d128_exp10_from_d38(yLog10X, rounding, ctxnull);
 
     // GDAS preferred exponent floor(y * Q(x)) (only for a finite-nonzero result).
     if (d128_isFNZ(result)) {

@@ -33,7 +33,7 @@
 //   Internal: the D38 intermediate type, the division engines (DivBarrett /
 //             U256DivMG / DivPow10 / U256Div), Finalize, the *Constants tables,
 //             IntegerParsePrint, and the helper functions that ride along in
-//             the headers below (e.g. cmpMagFnzFnz, bid128Encode, padeEval,
+//             the headers below (e.g. cmpMagFnzFnz, bid128Encode, d38_padeEval,
 //             *Impl bodies). These are not part of the stable API; do not rely
 //             on them even though some are visible through the includes.
 //

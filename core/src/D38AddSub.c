@@ -2,8 +2,8 @@
 #include "D38AddSub.h"
 
 #include "CalcBitLenDigitLen.h" // digitLen_int_128
-#include "D38Compare.h"         // cmpMagD38
-#include "D38Finalize.h"        // finalize38_128/256
+#include "D38Compare.h"         // d38_cmpMag
+#include "D38Finalize.h"        // d38_finalize_128/256
 #include "MulPow10.h"           // mulPow10_128_128, mulPow10_256_128
 #include "PrimitiveTables.h"    // pow10_128_dw0/Dw1
 #include "Residue.h"            // residueFromDecadeWithDigitLen_128, residueSubtractionInverse
@@ -14,15 +14,15 @@
 
 static int imin(int a, int b) { return (a < b) ? a : b; }
 
-static D38 addAlignedLikeSign(D38 x, D38 y) {
+static D38 d38_addAlignedLikeSign(D38 x, D38 y) {
     U128 sum = add_128_128x128(x.coeffLo64, x.coeffHi64, y.coeffLo64, y.coeffHi64);
     if (cmp_int_128x128_pow10(sum.dw0, sum.dw1, 38) < 0) {
         return d38_fromQExpAndSignBit_64x64(x.qExpAndSignBit, sum.dw0, sum.dw1);
     }
-    return finalize38_128(d38_signFlag(x), d38_qExp(x), sum, RESIDUE_EXACT);
+    return d38_finalize_128(d38_signFlag(x), d38_qExp(x), sum, RESIDUE_EXACT);
 }
 
-static D38 addAlignedUnlikeSign(D38 x, D38 y) {
+static D38 d38_addAlignedUnlikeSign(D38 x, D38 y) {
     verify("", d38_qExp(x) == d38_qExp(y));
     verify("", d38_signFlag(x) != d38_signFlag(y));
     Diff128Swap ds = subAbs_d128swap_128x128(x.coeffLo64, x.coeffHi64, y.coeffLo64, y.coeffHi64);
@@ -33,7 +33,7 @@ static D38 addAlignedUnlikeSign(D38 x, D38 y) {
     return d38_fromQExpAndSignBit_64x64(x.qExpAndSignBit ^ ((ds.swap) ? 1 : 0), ds.diffDw0, ds.diffDw1);
 }
 
-static D38 addUnalignedLikeSign(D38 x, D38 y) {
+static D38 d38_addUnalignedLikeSign(D38 x, D38 y) {
     verify("", d38_digitLen(x) <= 38 && d38_digitLen(y) <= 38);
     verify("", d38_qExp(x) != d38_qExp(y));
     verify("", d38_signFlag(x) == d38_signFlag(y));
@@ -73,12 +73,12 @@ static D38 addUnalignedLikeSign(D38 x, D38 y) {
         residue = qr.residue;
         zU128 = add_128_128x128(zU128.dw0, zU128.dw1, q.dw0, q.dw1);
     }
-    return finalize38_128(d38_signFlag(m), qAlign, zU128, residue);
+    return d38_finalize_128(d38_signFlag(m), qAlign, zU128, residue);
 }
 
-static D38 subMagUnalignedFnzFnz(bool zSign, D38 m, D38 s) {
+static D38 d38_subMagUnalignedFnzFnz(bool zSign, D38 m, D38 s) {
     verify("", d38_qExp(m) != d38_qExp(s));
-    verify("", cmpMagD38(m, s) > 0);
+    verify("", d38_cmpMag(m, s) > 0);
     int mQ = d38_qExp(m);
     U128 mU128 = d38_u128(m);
     int mDigitLen = digitLen_int_128(mU128.dw0, mU128.dw1);
@@ -132,17 +132,17 @@ static D38 subMagUnalignedFnzFnz(bool zSign, D38 m, D38 s) {
             zCoeff = sub_256_256x256(zCoeff.dw0, zCoeff.dw1, zCoeff.dw2, zCoeff.dw3, 1, 0, 0, 0);
         }
     }
-    return finalize38_256(zSign, qAlign, zCoeff, residue);
+    return d38_finalize_256(zSign, qAlign, zCoeff, residue);
 }
 
-static D38 addUnalignedUnlikeSign(D38 x, D38 y) {
+static D38 d38_addUnalignedUnlikeSign(D38 x, D38 y) {
     verify("", d38_qExp(x) != d38_qExp(y));
     verify("", d38_signFlag(x) != d38_signFlag(y));
-    int cmp = cmpMagD38(x, y);
+    int cmp = d38_cmpMag(x, y);
     if (cmp > 0) {
-        return subMagUnalignedFnzFnz(d38_signFlag(x), x, y);
+        return d38_subMagUnalignedFnzFnz(d38_signFlag(x), x, y);
     } else if (cmp < 0) {
-        return subMagUnalignedFnzFnz(d38_signFlag(y), y, x);
+        return d38_subMagUnalignedFnzFnz(d38_signFlag(y), y, x);
     }
     return D38_ZERO;
 }
@@ -152,15 +152,15 @@ D38 d38_add(D38 x, D38 y) {
     if (d38_isZero(y)) { return x; }
     if (d38_isZero(x)) { return y; }
     if (x.qExpAndSignBit == y.qExpAndSignBit) {
-        return addAlignedLikeSign(x, y);
+        return d38_addAlignedLikeSign(x, y);
     }
     if (d38_qExp(x) == d38_qExp(y)) {
-        return addAlignedUnlikeSign(x, y);
+        return d38_addAlignedUnlikeSign(x, y);
     }
     if (d38_signFlag(x) == d38_signFlag(y)) {
-        return addUnalignedLikeSign(x, y);
+        return d38_addUnalignedLikeSign(x, y);
     }
-    return addUnalignedUnlikeSign(x, y);
+    return d38_addUnalignedUnlikeSign(x, y);
 }
 
 D38 d38_subtract(D38 x, D38 y) {

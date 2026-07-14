@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "D38.h"
 
-#include "D38Finalize.h" // finalize38_256
+#include "D38Finalize.h" // d38_finalize_256
 #include "U256Mul.h"     // mul_256_128x128
 
 const D38 D38_ZERO = {.coeffLo64 = 0, .coeffHi64 = 0, .qExpAndSignBit = 0};
@@ -10,13 +10,13 @@ D38 d38_multiply(D38 x, D38 y) {
     bool zSign = d38_signFlag(x) != d38_signFlag(y);
     int zExp = d38_qExp(x) + d38_qExp(y);
     U256 u256 = mul_256_128x128(x.coeffLo64, x.coeffHi64, y.coeffLo64, y.coeffHi64);
-    return finalize38_256(zSign, zExp, u256, RESIDUE_EXACT);
+    return d38_finalize_256(zSign, zExp, u256, RESIDUE_EXACT);
 }
 
 D38 d38_square(D38 x) {
     int zExp = d38_qExp(x) + d38_qExp(x);
     U256 u256 = mul_256_128x128(x.coeffLo64, x.coeffHi64, x.coeffLo64, x.coeffHi64);
-    return finalize38_256(false, zExp, u256, RESIDUE_EXACT);
+    return d38_finalize_256(false, zExp, u256, RESIDUE_EXACT);
 }
 
 D38 d38_fromInt32(int64_t n) {

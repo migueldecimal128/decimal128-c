@@ -5,6 +5,6 @@
 #include "D38.h"
 
 // Magnitude compare of two D38 values: -1 / 0 / 1.
-int cmpMagD38(D38 x, D38 y);
+int d38_cmpMag(D38 x, D38 y);
 
 #endif

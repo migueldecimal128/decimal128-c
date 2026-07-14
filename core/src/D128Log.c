@@ -6,7 +6,7 @@
 #include "CalcBitLenDigitLen.h"  // d128_digitLen
 #include "D128LogConstants.h"
 #include "D38AddSub.h"           // d38_add, d38_subtract
-#include "D38Compare.h"          // cmpMagD38
+#include "D38Compare.h"          // d38_cmpMag
 #include "D38Div.h"              // d38_divide
 #include "D38Fma.h"              // d38_fma
 #include "D38Sqrt.h"             // d38_sqrt
@@ -15,7 +15,7 @@
 #include "PrimitiveTables.h"     // cmp_int_128x128_pow10
 #include "Verify.h"
 
-D38 padeEval(D38 zArg, const D38 *P, int pCount, const D38 *Q, int qCount) {
+D38 d38_padeEval(D38 zArg, const D38 *P, int pCount, const D38 *Q, int qCount) {
     D38 pAcc = P[pCount - 1];
     int i = pCount - 2;
     while (i >= 0) {
@@ -55,7 +55,7 @@ static bool isExactPowerOf10(D128 x) {
 // The 38-digit ln / log10 of a positive finite-nonzero value (sign-stripped
 // `xd`), as a D38 before lowering to D128. `logImplFNZ` finalizes this; `pow`
 // consumes it directly so y*log10(x) keeps full precision (a single final round).
-D38 logMagnitudeD38(D38 xd, bool isLog10) {
+D38 d38_logMagnitude(D38 xd, bool isLog10) {
     // Argument reduction: x = k*10^e; c' = x / (k*10^e) in [~0.75, 1.5).
     int eExp = d38_sciExp(xd);
     int k = extractKMostSigDigitRounded(xd);
@@ -67,14 +67,14 @@ D38 logMagnitudeD38(D38 xd, bool isLog10) {
     // Variable square-root reduction until z = c'-1 is small enough for the Pade.
     D38 zArg = d38_subtract(cPrime, D38_ONE);
     int sqrtCount = 0;
-    while (cmpMagD38(zArg, Z_THRESHOLD) >= 0) {
+    while (d38_cmpMag(zArg, Z_THRESHOLD) >= 0) {
         cPrime = d38_sqrt(cPrime);
         zArg = d38_subtract(cPrime, D38_ONE);
         sqrtCount += 1;
     }
 
     const D38 *pWeights = (isLog10) ? padeLog10PWeights : padeLnPWeights;
-    D38 r = padeEval(zArg, pWeights, PADE_LN_P_COUNT, padeLogQWeights, PADE_LOG_Q_COUNT);
+    D38 r = d38_padeEval(zArg, pWeights, PADE_LN_P_COUNT, padeLogQWeights, PADE_LOG_Q_COUNT);
     r = d38_multiply(r, zArg); // log(c'^(1/2^N)) ~ z*P(z)/Q(z)
     D38 twoPowN = d38_fromInt32((int64_t)1 << sqrtCount);
     D38 eVal = d38_fromInt32(eExp);
@@ -93,7 +93,7 @@ D38 logMagnitudeD38(D38 xd, bool isLog10) {
 
 static D128 logImplFNZ(D128 x, bool isLog10, Round rounding, Context *ctxnull) {
     D38 xd = d38_fromSignQExp_64x64(false, d128_qExp(x), x.ubdLo64, d128_hi49(x));
-    D38 r = logMagnitudeD38(xd, isLog10);
+    D38 r = d38_logMagnitude(xd, isLog10);
 
     U128 rCoeff = {.dw0 = r.coeffLo64, .dw1 = r.coeffHi64};
     D128 result = finalize_128_ctxnull(d38_signFlag(r), d38_qExp(r), rCoeff, RESIDUE_EXACT, rounding,

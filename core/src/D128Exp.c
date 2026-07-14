@@ -4,11 +4,11 @@
 #include <stddef.h> // NULL
 
 #include "D128ExpConstants.h"
-#include "D128Log.h"          // padeEval
+#include "D128Log.h"          // d38_padeEval
 #include "D128LogConstants.h" // LN10
 #include "D38AddSub.h"        // d38_subtract
 #include "D38Div.h"           // d38_divide
-#include "D38Fma.h"           // addWide38
+#include "D38Fma.h"           // d38_addWide
 #include "D38RoundToIntegral.h" // d38_roundToIntegralTiesToAway, d38_toLongOrMin
 #include "Finalize.h"         // finalize_128/256_ctx, finalizeOverflow/UnderflowFullySwamped
 #include "U256Mul.h"          // mul_256_256x256
@@ -48,12 +48,12 @@ static D128 expImplFNZ(D128 x, Round rounding, Context *ctxnull) {
         U256 nLn10 = mul_256_256x256(LN10_50_COEFF.dw0, LN10_50_COEFF.dw1, LN10_50_COEFF.dw2,
                                      LN10_50_COEFF.dw3, nMag, 0, 0, 0);
         U256 xdCoeff = {.dw0 = xd.coeffLo64, .dw1 = xd.coeffHi64, .dw2 = 0, .dw3 = 0};
-        r = addWide38(d38_signFlag(xd), d38_qExp(xd), xdCoeff, n > 0, LN10_50_QEXP, nLn10);
+        r = d38_addWide(d38_signFlag(xd), d38_qExp(xd), xdCoeff, n > 0, LN10_50_QEXP, nLn10);
     }
 
     // exp(r) = exp(r/8)^8 -- three squarings.
     D38 rPrime = d38_divide(r, D38_EIGHT);
-    D38 e = padeEval(rPrime, padeExpPWeights, PADE_EXP_COUNT, padeExpQWeights, PADE_EXP_COUNT);
+    D38 e = d38_padeEval(rPrime, padeExpPWeights, PADE_EXP_COUNT, padeExpQWeights, PADE_EXP_COUNT);
     e = d38_square(e);
     e = d38_square(e);
     e = d38_square(e);
@@ -67,7 +67,7 @@ static D128 expImplFNZ(D128 x, Round rounding, Context *ctxnull) {
 // 10^xd for a 38-digit argument, lowered to D128 with the caller's rounding.
 // exp10ImplFNZ lifts a D128 into this; pow feeds the full-precision y*log10(x)
 // product directly, so the result is rounded exactly once.
-D128 exp10FromD38(D38 xd, Round rounding, Context *ctxnull) {
+D128 d128_exp10_from_d38(D38 xd, Round rounding, Context *ctxnull) {
     // Exact fast path: 10^(integer) is exact.
     int64_t l = d38_toLongOrMin(xd);
     if (l != INT64_MIN) {
@@ -91,7 +91,7 @@ D128 exp10FromD38(D38 xd, Round rounding, Context *ctxnull) {
 
     // 10^r = 10^(r/8)^8 -- three squarings.
     D38 rPrime = d38_divide(r, D38_EIGHT);
-    D38 z = padeEval(rPrime, padeExp10PWeights, PADE_EXP_COUNT, padeExp10QWeights, PADE_EXP_COUNT);
+    D38 z = d38_padeEval(rPrime, padeExp10PWeights, PADE_EXP_COUNT, padeExp10QWeights, PADE_EXP_COUNT);
     z = d38_square(z);
     z = d38_square(z);
     z = d38_square(z);
@@ -103,7 +103,7 @@ D128 exp10FromD38(D38 xd, Round rounding, Context *ctxnull) {
 
 static D128 exp10ImplFNZ(D128 x, Round rounding, Context *ctxnull) {
     D38 xd = d38_fromSignQExp_64x64(d128_signFlag(x), d128_qExp(x), x.ubdLo64, d128_hi49(x));
-    return exp10FromD38(xd, rounding, ctxnull);
+    return d128_exp10_from_d38(xd, rounding, ctxnull);
 }
 
 static D128 expDispatch(D128 x, bool isExp10, Round rounding, Context *ctxnull) {

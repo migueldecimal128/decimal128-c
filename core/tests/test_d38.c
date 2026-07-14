@@ -33,7 +33,7 @@ static bool eqv(D38 a, const char *s) {
     D38 b = P(s);
     bool az = d38_isZero(a), bz = d38_isZero(b);
     if (az || bz) { return az && bz; }
-    return d38_signFlag(a) == d38_signFlag(b) && cmpMagD38(a, b) == 0;
+    return d38_signFlag(a) == d38_signFlag(b) && d38_cmpMag(a, b) == 0;
 }
 
 int main(void) {
@@ -73,9 +73,9 @@ int main(void) {
     CHECK(eqv(d38_fma(P("1.5"), P("2"), P("-3")), "0"), "1.5*2-3 = 0");
 
     // --- compare. ---
-    CHECK(cmpMagD38(P("3"), P("5")) < 0, "|3| < |5|");
-    CHECK(cmpMagD38(P("5"), P("3")) > 0, "|5| > |3|");
-    CHECK(cmpMagD38(P("1.0"), P("1")) == 0, "|1.0| == |1|");
+    CHECK(d38_cmpMag(P("3"), P("5")) < 0, "|3| < |5|");
+    CHECK(d38_cmpMag(P("5"), P("3")) > 0, "|5| > |3|");
+    CHECK(d38_cmpMag(P("1.0"), P("1")) == 0, "|1.0| == |1|");
 
     // --- roundToIntegralTiesToAway. ---
     CHECK(eqv(d38_roundToIntegralTiesToAway(P("2.5")), "3"), "round-away 2.5 -> 3");

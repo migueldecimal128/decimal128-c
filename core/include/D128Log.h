@@ -21,10 +21,10 @@ D128 d128_log10_rnd(D128 x, Round rnd);
 D128 d128_log10_ctx(D128 x, Context *ctx);
 
 // [9,9] Pade: P(z)/Q(z) via Horner with fused multiply-adds. Shared with exp.
-D38 padeEval(D38 zArg, const D38 *P, int pCount, const D38 *Q, int qCount);
+D38 d38_padeEval(D38 zArg, const D38 *P, int pCount, const D38 *Q, int qCount);
 
 // 38-digit ln / log10 of a positive finite-nonzero value (sign-stripped xd),
 // before lowering to D128. logImplFNZ finalizes this; pow consumes it directly.
-D38 logMagnitudeD38(D38 xd, bool isLog10);
+D38 d38_logMagnitude(D38 xd, bool isLog10);
 
 #endif

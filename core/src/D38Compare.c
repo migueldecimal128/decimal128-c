@@ -5,7 +5,7 @@
 #include "U128Arith.h" // cmp_int_128x128
 #include "U256.h"      // cmp_int_256x256
 
-int cmpMagD38(D38 x, D38 y) {
+int d38_cmpMag(D38 x, D38 y) {
     int qDelta = d38_qExp(x) - d38_qExp(y);
     if (qDelta == 0) {
         return cmp_int_128x128(x.coeffLo64, x.coeffHi64, y.coeffLo64, y.coeffHi64);

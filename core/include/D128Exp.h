@@ -22,6 +22,6 @@ D128 d128_exp10_ctx(D128 x, Context *ctx);
 
 // 10^xd for a 38-digit argument, lowered to D128. exp10ImplFNZ lifts a D128 into
 // this; pow feeds the full-precision y*log10(x) product directly.
-D128 exp10FromD38(D38 xd, Round rounding, Context *ctxnull);
+D128 d128_exp10_from_d38(D38 xd, Round rounding, Context *ctxnull);
 
 #endif
