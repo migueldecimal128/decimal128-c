@@ -2,7 +2,7 @@
 #include "D128MinMax.h"
 
 #include "D128ArithCompare.h" // cmpMagFnzFnz
-#include "D128TotalOrder.h"   // compareTotalOrder
+#include "D128TotalOrder.h"   // d128_compareTotal
 #include "Flags.h"
 #include "Verify.h"
 
@@ -86,7 +86,7 @@ static D128 minMaxNonNaN(D128 x, D128 y, int op) {
         cmp = compareNumericSigned(x, y);
     }
     if (cmp == 0) {
-        cmp = compareTotalOrder(x, y);
+        cmp = d128_compareTotal(x, y);
     }
     // cmp >= 0 means x >= y. For max pick x; for min pick y.
     bool pickX = (cmp >= 0) == ((op & MM_MAX) != 0);

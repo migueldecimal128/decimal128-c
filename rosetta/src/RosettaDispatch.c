@@ -415,12 +415,12 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
     case OP_d128_compareTotal: {
         D128 x = op(tc, ctx, 0);
         D128 y = op(tc, ctx, 1);
-        return intResult(tc, compareTotalOrder(x, y));
+        return intResult(tc, d128_compareTotal(x, y));
     }
     case OP_d128_compareTotalMag: {
         D128 x = op(tc, ctx, 0);
         D128 y = op(tc, ctx, 1);
-        return intResult(tc, compareTotalOrderMag(x, y));
+        return intResult(tc, d128_compareTotalMag(x, y));
     }
 
     // min/max -> D128 (ctx). Phase F.

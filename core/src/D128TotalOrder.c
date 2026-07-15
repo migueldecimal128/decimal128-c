@@ -12,7 +12,7 @@ static int cmpInt(int a, int b) { return (a < b) ? -1 : ((a > b) ? 1 : 0); }
 // (cmp ^ signMask) - signMask: cmp when signMask == 0, -cmp when signMask == -1.
 static int negateForSign(int cmp, int signMask) { return signMask == (0) ? cmp : -cmp; }
 
-static int compareTotalOrderMagFnzFnz(D128 x, D128 y) {
+static int compareTotalMagFnzFnz(D128 x, D128 y) {
     int cmpMag = cmpMagFnzFnz(x, y);
     int cmpExp = cmpInt(d128_qExp(x), d128_qExp(y));
     // Equal magnitudes (same cohort) tie-break on exponent. Mask = -1 iff
@@ -21,7 +21,7 @@ static int compareTotalOrderMagFnzFnz(D128 x, D128 y) {
     return (int)((int64_t)cmpMag | ((int64_t)cmpExp & mask));
 }
 
-static int compareTotalOrderMagNaN(D128 x, D128 y, bool xNaN, bool yNaN) {
+static int compareTotalMagNaN(D128 x, D128 y, bool xNaN, bool yNaN) {
     verify("", xNaN || yNaN);
     if (!xNaN) { return -1; } // non-NaN < NaN in magnitude
     if (!yNaN) { return 1; }
@@ -37,9 +37,9 @@ static int compareTotalOrderMagNaN(D128 x, D128 y, bool xNaN, bool yNaN) {
     return cmp_int_128x128(xPayload.dw0, xPayload.dw1, yPayload.dw0, yPayload.dw1);
 }
 
-static int totalOrderCompareMagNonNaN(D128 x, D128 y) {
+static int compareTotalMagNonNaN(D128 x, D128 y) {
     if (d128_isFNZ(x) && d128_isFNZ(y)) {
-        return compareTotalOrderMagFnzFnz(x, y);
+        return compareTotalMagFnzFnz(x, y);
     }
     if (d128_isINF(x)) {
         return (d128_isINF(y)) ? 0 : 1;
@@ -54,25 +54,25 @@ static int totalOrderCompareMagNonNaN(D128 x, D128 y) {
     return cmpInt(d128_qExp(x), d128_qExp(y));
 }
 
-int compareTotalOrderMag(D128 x, D128 y) {
+int d128_compareTotalMag(D128 x, D128 y) {
     bool xNaN = d128_isNAN(x);
     bool yNaN = d128_isNAN(y);
     if (!xNaN && !yNaN) {
-        return totalOrderCompareMagNonNaN(x, y);
+        return compareTotalMagNonNaN(x, y);
     }
-    return compareTotalOrderMagNaN(x, y, xNaN, yNaN);
+    return compareTotalMagNaN(x, y, xNaN, yNaN);
 }
 
-int compareTotalOrder(D128 x, D128 y) {
+int d128_compareTotal(D128 x, D128 y) {
     int xSignMask = d128_signMask(x); // 0 or -1
     int ySignMask = d128_signMask(y);
     if (xSignMask != ySignMask) {
         // x negative (mask -1) -> x first (-1); x non-negative (0) -> y first (+1).
         return (xSignMask == 0) ? 1 : -1;
     }
-    int cmpMag = compareTotalOrderMag(x, y);
+    int cmpMag = d128_compareTotalMag(x, y);
     return negateForSign(cmpMag, xSignMask);
 }
 
-bool d128_isTotallyOrdered(D128 x, D128 other) { return compareTotalOrder(x, other) <= 0; }
-bool d128_isTotallyOrderedMag(D128 x, D128 other) { return compareTotalOrderMag(x, other) <= 0; }
+bool d128_isTotallyOrdered(D128 x, D128 other) { return d128_compareTotal(x, other) <= 0; }
+bool d128_isTotallyOrderedMag(D128 x, D128 other) { return d128_compareTotalMag(x, other) <= 0; }
