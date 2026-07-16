@@ -81,7 +81,8 @@
 // --- Arithmetic --------------------------------------------------------------
 // Each op comes in four rungs: bare _tte (ties-to-even, quiet), _rnd (explicit
 // rounding), _ctx (rounding + flags via Context), and the _rnd_ctxnull body.
-#include "D128ArithAddSub.h" // add / subtract
+#include "D128ArithAdd.h"    // add
+#include "D128ArithSub.h"    // subtract
 #include "D128ArithMul.h"    // multiply / square
 #include "D128ArithDiv.h"    // divide / divideInteger / remainderTrunc / remainderNear
 #include "D128ArithFma.h"    // fused multiply-add

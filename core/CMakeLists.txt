@@ -15,7 +15,8 @@ add_library(core
     src/D128Parse.c
     src/BExpMinMax.c
     src/D128ArithCompare.c
-    src/D128ArithAddSub.c
+    src/D128ArithAdd.c
+    src/D128ArithSub.c
     src/D128ArithMul.c
     src/D128ArithDiv.c
     src/D128ArithFma.c

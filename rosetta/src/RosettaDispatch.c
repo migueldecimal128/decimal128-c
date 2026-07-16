@@ -15,7 +15,8 @@
 #else
 #include "Comparison754.h"
 #include "D128.h"
-#include "D128ArithAddSub.h"
+#include "D128ArithAdd.h"
+#include "D128ArithSub.h"
 #include "D128ArithCompare.h"
 #include "D128ArithDiv.h"
 #include "D128ArithFma.h"

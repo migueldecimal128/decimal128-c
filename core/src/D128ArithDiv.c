@@ -3,7 +3,8 @@
 
 #include <stddef.h> // NULL
 
-#include "D128ArithAddSub.h"      // d128_add_ctx, d128_subtract_ctx
+#include "D128ArithAdd.h"      // d128_add_ctx
+#include "D128ArithSub.h"      // d128_subtract_ctx
 #include "D128ArithCompare.h"     // cmpMagFnzFnz
 #include "D128ArithFma.h"         // d128_fma_tte
 #include "D128NonComputational.h" // d128_negate

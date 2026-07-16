@@ -3,7 +3,7 @@
 
 #include <stddef.h> // NULL
 
-#include "D128ArithAddSub.h" // d128_add_rnd_ctxnull
+#include "D128ArithAdd.h" // d128_add_rnd_ctxnull
 #include "D128Pown.h"        // d128_pown_rnd_ctxnull
 #include "InvalidCause.h"
 #include "Verify.h"

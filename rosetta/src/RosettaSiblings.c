@@ -4,7 +4,8 @@
 #include <stdio.h>
 
 #include "Context.h"
-#include "D128ArithAddSub.h"
+#include "D128ArithAdd.h"
+#include "D128ArithSub.h"
 #include "D128ArithDiv.h"
 #include "D128ArithFma.h"
 #include "D128ArithMul.h"

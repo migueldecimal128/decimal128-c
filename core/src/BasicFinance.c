@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "BasicFinance.h"
 
-#include "D128ArithAddSub.h"      // d128_add_tte, d128_subtract_tte
+#include "D128ArithAdd.h"      // d128_add_tte
+#include "D128ArithSub.h"      // d128_subtract_tte
 #include "D128ArithCompare.h"     // d128_isLess, d128_isGreater
 #include "D128ArithDiv.h"         // d128_divide_tte
 #include "D128ArithMul.h"         // d128_multiply_tte

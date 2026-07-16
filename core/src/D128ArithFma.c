@@ -4,7 +4,7 @@
 #include <stddef.h> // NULL
 
 #include "CalcBitLenDigitLen.h" // digitLen_int_256
-#include "D128ArithAddSub.h"    // d128_add_rnd_ctxnull, preferMinimumQExp_exact
+#include "D128ArithAdd.h"    // d128_add_rnd_ctxnull, preferMinimumQExp_exact
 #include "DivPow10.h"           // div_256_pow10_checked_q256res
 #include "Finalize.h"           // finalize_256_ctxnull
 #include "MulPow10.h"           // mulPow10_256_256
