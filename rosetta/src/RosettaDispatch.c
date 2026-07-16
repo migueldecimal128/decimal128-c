@@ -27,6 +27,7 @@
 #include "D128MinMax.h"
 #include "D128NextUpDown.h"
 #include "D128NonComputational.h"
+#include "D128Parse.h"
 #include "D128Pow.h"
 #include "D128Pown.h"
 #include "D128Print.h"
@@ -528,6 +529,20 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
         return decUnary(tc, d128_from_bid64((int64_t)decode64Hex(tc->operands[0])));
     case OP_d128_from_dpd64:
         return decUnary(tc, d128_from_dpd64((int64_t)decode64Hex(tc->operands[0])));
+
+    // decimal character sequence -> decimal128 (strict parse). Native-only. The
+    // operand is the RAW string, taken verbatim (NOT through the dialect decoder
+    // -- a failure case is deliberately un-decodable). A `FAIL` result asserts
+    // d128_parse rejects it: observed "did it parse" must be false (boolResult's
+    // expected is `resultStr == "1"`, i.e. false for "FAIL"). Otherwise the
+    // parsed value is compared bitwise against the decoded expected; on an
+    // impossible failure, poison with sNaN0 (matches the Swift `?? D128_SNAN0`).
+    case OP_d128_parse: {
+        D128 parsed;
+        bool ok = d128_parse(tc->operands[0], &parsed);
+        if (strcmp(tc->resultStr, "FAIL") == 0) { return boolResult(tc, ok); }
+        return decUnary(tc, ok ? parsed : D128_SNAN0);
+    }
 
     default: {
         DispatchResult dr;

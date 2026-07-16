@@ -69,7 +69,7 @@ foreach(f nonfinite.txt isless.txt isequal.txt compare.txt
           sqrt.txt minmax.txt totalorder.txt
           printauto.txt printnan.txt printinfinity.txt nanpayload.txt formatstyle.txt
           logexp.txt pown.txt pow.txt rootn.txt compound.txt
-          fits.txt square.txt from_bid64.txt from_dpd64.txt)
+          fits.txt square.txt from_bid64.txt from_dpd64.txt parse.txt)
     add_test(NAME run_native_${f} COMMAND run_native ${f})
 endforeach()
 
@@ -174,3 +174,13 @@ foreach(f Decimal-Basic-Types-Inputs.fptest
           Decimal-Underflow.fptest)
     add_test(NAME run_fptest_pub_${f} COMMAND run_fptest_pub ${f})
 endforeach()
+
+# Public-API native runner. The native corpus is core-only, but d128_parse is a
+# public entry point re-exported by the umbrella header (its strict FAIL channel
+# is the same bool path as the granular build), so parse.txt is replayed through
+# rosetta_pub to prove the public surface parses (and rejects) identically.
+add_executable(run_native_pub tests/run_native.c)
+target_link_libraries(run_native_pub PRIVATE rosetta_pub)
+target_compile_definitions(run_native_pub PRIVATE VERIFY_ENABLED=1
+    NATIVE_DIR="${CMAKE_SOURCE_DIR}/resources/rosetta/native")
+add_test(NAME run_native_pub_parse.txt COMMAND run_native_pub parse.txt)

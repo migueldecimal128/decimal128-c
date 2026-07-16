@@ -21,8 +21,10 @@
 int rsib_check(const RosettaCase *tc, D128 observed, char *detail, size_t detailSize) {
     // Decode-only ops (from_bid64/from_dpd64) have no _rnd/_tte sibling AND carry
     // a 16-hex decimal64 operand the generic decoder would misparse -- skip them
-    // before decoding.
-    if (tc->canonicalOp == OP_d128_from_bid64 || tc->canonicalOp == OP_d128_from_dpd64) {
+    // before decoding. d128_parse likewise has no sibling and its raw operand may
+    // be a deliberately un-decodable string, so guard it here too.
+    if (tc->canonicalOp == OP_d128_from_bid64 || tc->canonicalOp == OP_d128_from_dpd64
+        || tc->canonicalOp == OP_d128_parse) {
         (void)observed;
         (void)detail;
         (void)detailSize;
