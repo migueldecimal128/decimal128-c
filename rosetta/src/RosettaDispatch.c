@@ -509,10 +509,27 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
     case OP_d128_to_int64_xint:
         return intResult(tc, d128_toInt64TowardZeroSignalInexact_ctxnull(op0(tc, ctx), ctx));
 
-    // decimal -> unsigned int64, toward zero (the only directed unsigned form
-    // the core provides; see the map/exclude note in RosettaIntelMaps.c).
+    // decimal -> unsigned int64: full directed family, mirroring int64.
+    case OP_d128_to_uint64_rnint:
+        return uintResult(tc, d128_toUInt64TiesToEven_ctxnull(op0(tc, ctx), ctx));
+    case OP_d128_to_uint64_rninta:
+        return uintResult(tc, d128_toUInt64TiesToAway_ctxnull(op0(tc, ctx), ctx));
+    case OP_d128_to_uint64_ceil:
+        return uintResult(tc, d128_toUInt64TowardPositive_ctxnull(op0(tc, ctx), ctx));
+    case OP_d128_to_uint64_floor:
+        return uintResult(tc, d128_toUInt64TowardNegative_ctxnull(op0(tc, ctx), ctx));
     case OP_d128_to_uint64_int:
         return uintResult(tc, d128_toUInt64TowardZero_ctxnull(op0(tc, ctx), ctx));
+    case OP_d128_to_uint64_xrnint:
+        return uintResult(tc, d128_toUInt64TiesToEvenSignalInexact_ctxnull(op0(tc, ctx), ctx));
+    case OP_d128_to_uint64_xrninta:
+        return uintResult(tc, d128_toUInt64TiesToAwaySignalInexact_ctxnull(op0(tc, ctx), ctx));
+    case OP_d128_to_uint64_xceil:
+        return uintResult(tc, d128_toUInt64TowardPositiveSignalInexact_ctxnull(op0(tc, ctx), ctx));
+    case OP_d128_to_uint64_xfloor:
+        return uintResult(tc, d128_toUInt64TowardNegativeSignalInexact_ctxnull(op0(tc, ctx), ctx));
+    case OP_d128_to_uint64_xint:
+        return uintResult(tc, d128_toUInt64TowardZeroSignalInexact_ctxnull(op0(tc, ctx), ctx));
 
     // Range predicates (quiet Bool) + square (unary ctx). Native-corpus only.
     case OP_d128_fitsInt64:

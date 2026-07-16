@@ -58,12 +58,26 @@ int64_t d128_toInt64TowardZeroSignalInexact_ctxnull(D128 x, Context *ctxnull);
 int64_t d128_toInt64TowardPositiveSignalInexact_ctxnull(D128 x, Context *ctxnull);
 int64_t d128_toInt64TowardNegativeSignalInexact_ctxnull(D128 x, Context *ctxnull);
 
-// MARK: - Convert to UInt64 (toward zero)
+// MARK: - convertToInteger unsigned (UInt64)
 
-// Unsigned toward-zero convertToInteger. Truncates x toward zero to a UInt64;
-// returns 0 and raises invalidOperation when x is NaN, infinite, negative
-// (magnitude >= 1), or >= 2^64. A value in (-1, 0] (including -0) yields 0.
+// The unsigned mirror of the signed convertToInteger family: a directed form per
+// rounding direction plus a SignalInexact ("Exact") twin. Rounds x to integral
+// in the given direction and requires the result in [0, UINT64_MAX]; otherwise
+// returns 0 and raises invalidOperation (NaN, infinity, a negative value whose
+// rounded magnitude is >= 1, or a magnitude >= 2^64). A value in (-1, 0]
+// (including -0) yields 0.
+uint64_t d128ConvertToUInt64_ctxnull(D128 x, Round rounding, bool suppressInexact, Context *ctxnull);
+
+uint64_t d128_toUInt64TiesToEven_ctxnull(D128 x, Context *ctxnull);
+uint64_t d128_toUInt64TiesToAway_ctxnull(D128 x, Context *ctxnull);
 uint64_t d128_toUInt64TowardZero_ctxnull(D128 x, Context *ctxnull);
+uint64_t d128_toUInt64TowardPositive_ctxnull(D128 x, Context *ctxnull);
+uint64_t d128_toUInt64TowardNegative_ctxnull(D128 x, Context *ctxnull);
+uint64_t d128_toUInt64TiesToEvenSignalInexact_ctxnull(D128 x, Context *ctxnull);
+uint64_t d128_toUInt64TiesToAwaySignalInexact_ctxnull(D128 x, Context *ctxnull);
+uint64_t d128_toUInt64TowardZeroSignalInexact_ctxnull(D128 x, Context *ctxnull);
+uint64_t d128_toUInt64TowardPositiveSignalInexact_ctxnull(D128 x, Context *ctxnull);
+uint64_t d128_toUInt64TowardNegativeSignalInexact_ctxnull(D128 x, Context *ctxnull);
 
 // MARK: - Range predicates
 

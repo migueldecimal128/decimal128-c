@@ -17,7 +17,7 @@
 #define INTEL_DIR "."
 #endif
 
-#define MAX_CASES 16384
+#define MAX_CASES 32768
 
 static int loadFile(const char *path, RosettaCase *cases, int cap) {
     FILE *f = fopen(path, "r");
