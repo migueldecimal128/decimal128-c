@@ -10,6 +10,11 @@
 
 // MARK: - Subtract
 
+static D128 d128_subtract_slow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
+
+// Fast entry: the same-exponent hot path (unlike-sign magnitude add, or
+// like-sign magnitude subtract with a nonzero difference) inlines here;
+// everything else tail-calls the cold d128_subtract_slow_rnd_ctxnull.
 D128 d128_subtract_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
     int64_t xHi49 = d128_hi49(x);
     int64_t yHi49 = d128_hi49(y);
@@ -26,6 +31,12 @@ D128 d128_subtract_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull)
                                             fromLoHi_128_64x64(ds.diffDw0, ds.diffDw1));
         }
     }
+    return d128_subtract_slow_rnd_ctxnull(x, y, rounding, ctxnull);
+}
+
+// Cold path: NaN, non-finite, zero, and general (unaligned / equal-magnitude)
+// cases. Delegates to add via subtract(x, y) = add(x, negate(y)).
+static D128 d128_subtract_slow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
     if (d128_isNAN(x) || d128_isNAN(y)) {
         return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
