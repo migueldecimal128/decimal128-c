@@ -2,17 +2,45 @@
 #ifndef DECIMAL128C_CORE_D128ARITHADD_H
 #define DECIMAL128C_CORE_D128ARITHADD_H
 
+#include <stddef.h> // NULL
+
+#include "Compiler.h" // PRIM_ALWAYS_INLINE
 #include "Context.h"
 #include "D128.h"
 #include "Round.h"
 
-// IEEE 754 decimal128 add. d128_add_rnd_ctxnull is the general body; the _tte
-// (bare tiesToEven), _rnd, and _ctx forms are thin specializations.
+// IEEE 754 decimal128 add. The same-sign, same-exponent hot path lives inline
+// in d128_add_rnd_ctxnull (below) so it collapses into the caller; every other
+// case tail-calls the out-of-line cold body d128_add_slow_rnd_ctxnull. The _tte
+// (bare tiesToEven), _rnd, and _ctx forms are thin inline specializations.
 
-D128 d128_add_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
-D128 d128_add_tte(D128 x, D128 y);
-D128 d128_add_rnd(D128 x, D128 y, Round rnd);
-D128 d128_add_ctx(D128 x, D128 y, Context *ctx);
+// Cold path: non-finite, zero, and general (aligned/unaligned Fnz+Fnz) cases.
+D128 d128_add_slow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
+
+// Fast entry: same sign and exponent, coefficient sum fits in 112 bits -> no
+// rounding, no flags. Otherwise tail-call the cold body.
+PRIM_ALWAYS_INLINE D128 d128_add_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
+    int64_t xHi49 = d128_hi49(x);
+    int64_t yHi49 = d128_hi49(y);
+    int64_t hi49Sum = xHi49 + yHi49;
+    if (ushr_64_64(hi49Sum, 48) == 0 && d128_qExpAndSignBit(x) == d128_qExpAndSignBit(y)) {
+        U128 coeffSum = add_128_128x128(x.ubdLo64, xHi49, y.ubdLo64, yHi49);
+        return d128_fromPackedQExpCoeff(d128_qExpAndSignBit(x), coeffSum);
+    }
+    return d128_add_slow_rnd_ctxnull(x, y, rounding, ctxnull);
+}
+
+PRIM_ALWAYS_INLINE D128 d128_add_tte(D128 x, D128 y) {
+    return d128_add_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
+}
+
+PRIM_ALWAYS_INLINE D128 d128_add_rnd(D128 x, D128 y, Round rnd) {
+    return d128_add_rnd_ctxnull(x, y, rnd, NULL);
+}
+
+PRIM_ALWAYS_INLINE D128 d128_add_ctx(D128 x, D128 y, Context *ctx) {
+    return d128_add_rnd_ctxnull(x, y, ctx->round, ctx);
+}
 
 // Shared aligned Fnz+Fnz add core. Subtract delegates here via
 // subtract(x, y) = add(x, negate(y)) for the aligned magnitude-add subcase, so

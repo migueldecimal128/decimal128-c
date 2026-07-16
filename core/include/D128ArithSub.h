@@ -2,16 +2,55 @@
 #ifndef DECIMAL128C_CORE_D128ARITHSUB_H
 #define DECIMAL128C_CORE_D128ARITHSUB_H
 
+#include <stddef.h> // NULL
+
+#include "Compiler.h" // PRIM_ALWAYS_INLINE
 #include "Context.h"
 #include "D128.h"
 #include "Round.h"
 
-// IEEE 754 decimal128 subtract. d128_subtract_rnd_ctxnull is the general body;
-// the _tte (bare tiesToEven), _rnd, and _ctx forms are thin specializations.
+// IEEE 754 decimal128 subtract. The same-exponent hot path lives inline in
+// d128_subtract_rnd_ctxnull (below) so it collapses into the caller; every
+// other case tail-calls the out-of-line cold body d128_subtract_slow_rnd_ctxnull.
+// The _tte (bare tiesToEven), _rnd, and _ctx forms are thin inline
+// specializations.
 
-D128 d128_subtract_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
-D128 d128_subtract_tte(D128 x, D128 y);
-D128 d128_subtract_rnd(D128 x, D128 y, Round rnd);
-D128 d128_subtract_ctx(D128 x, D128 y, Context *ctx);
+// Cold path: NaN, non-finite, zero, and general (unaligned / equal-magnitude)
+// cases.
+D128 d128_subtract_slow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
+
+// Fast entry: same exponent, coefficient sum/difference fits in 112 bits.
+// Unlike-sign -> magnitude add; like-sign -> magnitude subtract (nonzero
+// difference). Otherwise tail-call the cold body.
+PRIM_ALWAYS_INLINE D128 d128_subtract_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
+    int64_t xHi49 = d128_hi49(x);
+    int64_t yHi49 = d128_hi49(y);
+    int64_t hi49Sum = xHi49 + yHi49;
+    if (ushr_64_64(hi49Sum, 48) == 0 && d128_qExp(x) == d128_qExp(y)) {
+        if (d128_qExpAndSignBit(x) != d128_qExpAndSignBit(y)) {
+            U128 coeffSum = add_128_128x128(x.ubdLo64, xHi49, y.ubdLo64, yHi49);
+            return d128_fromPackedQExpCoeff(d128_qExpAndSignBit(x), coeffSum);
+        }
+        Diff128Swap ds = subAbs_d128swap_128x128(x.ubdLo64, xHi49, y.ubdLo64, yHi49);
+        if (!isZero_bool_128(ds.diffDw0, ds.diffDw1)) {
+            int64_t resultQExpAndSignBit = d128_qExpAndSignBit(x) ^ ((ds.swap) ? 1 : 0);
+            return d128_fromPackedQExpCoeff(resultQExpAndSignBit,
+                                            fromLoHi_128_64x64(ds.diffDw0, ds.diffDw1));
+        }
+    }
+    return d128_subtract_slow_rnd_ctxnull(x, y, rounding, ctxnull);
+}
+
+PRIM_ALWAYS_INLINE D128 d128_subtract_tte(D128 x, D128 y) {
+    return d128_subtract_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
+}
+
+PRIM_ALWAYS_INLINE D128 d128_subtract_rnd(D128 x, D128 y, Round rnd) {
+    return d128_subtract_rnd_ctxnull(x, y, rnd, NULL);
+}
+
+PRIM_ALWAYS_INLINE D128 d128_subtract_ctx(D128 x, D128 y, Context *ctx) {
+    return d128_subtract_rnd_ctxnull(x, y, ctx->round, ctx);
+}
 
 #endif

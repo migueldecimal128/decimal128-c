@@ -1,17 +1,13 @@
 // SPDX-License-Identifier: MIT
 #include "D128ArithAdd.h"
 
-#include <stddef.h> // NULL
-
 #include "CalcBitLenDigitLen.h"
 #include "D128ArithCompare.h" // cmpMagFnzFnz
-#include "D128NonComputational.h"
 #include "DivPow10.h"          // div_128_pow10_checked_q128res
 #include "Finalize.h"          // finalize_128_ctxnull, isCanonical34_128
 #include "MulPow10.h"
 #include "PrimitiveTables.h"   // pow10 surface, fromLoHi, isLt_pow10_34
 #include "Residue.h"           // residueSubtractionInverse
-#include "Tier0.h"             // ushr_64_64
 #include "U128Arith.h"         // add/sub/isZero/subAbs/Diff128Swap
 #include "Verify.h"
 
@@ -19,7 +15,6 @@ static int imin(int a, int b) { return (a < b) ? a : b; }
 static int imax(int a, int b) { return (a > b) ? a : b; }
 
 // Forward declarations of the file-private helpers.
-static D128 d128_add_slow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
 static D128 addFnzFnzUnalignedLikeSign_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
 static D128 addFnzFnzUnalignedUnlikeSign_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
 static D128 addNonFinite_rnd_ctxnull(D128 x, D128 y, Context *ctxnull);
@@ -28,23 +23,10 @@ static D128 subMagUnalignedFnzFnz_rnd_ctxnull(bool zSign, D128 m, D128 s, Round 
 
 // MARK: - Add
 
-// Fast entry: the same-sign, same-exponent hot path inlines here; everything
-// else tail-calls the cold d128_add_slow_rnd_ctxnull.
-D128 d128_add_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
-    int64_t xHi49 = d128_hi49(x);
-    int64_t yHi49 = d128_hi49(y);
-    int64_t hi49Sum = xHi49 + yHi49;
-    if (ushr_64_64(hi49Sum, 48) == 0 && d128_qExpAndSignBit(x) == d128_qExpAndSignBit(y)) {
-        // Fast path: same sign and exponent, sum fits in 112 bits. No rounding,
-        // no flags.
-        U128 coeffSum = add_128_128x128(x.ubdLo64, xHi49, y.ubdLo64, yHi49);
-        return d128_fromPackedQExpCoeff(d128_qExpAndSignBit(x), coeffSum);
-    }
-    return d128_add_slow_rnd_ctxnull(x, y, rounding, ctxnull);
-}
-
-// Cold path: non-finite, zero, and general (aligned/unaligned Fnz+Fnz) cases.
-static D128 d128_add_slow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
+// Cold path (declared in D128ArithAdd.h; the fast entry + _tte/_rnd/_ctx
+// wrappers are PRIM_ALWAYS_INLINE there). Non-finite, zero, and general
+// (aligned/unaligned Fnz+Fnz) cases.
+PRIM_NOINLINE D128 d128_add_slow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
     if (d128_isNonFinite(x) || d128_isNonFinite(y)) {
         return addNonFinite_rnd_ctxnull(x, y, ctxnull);
     }
@@ -61,18 +43,6 @@ static D128 d128_add_slow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *c
         return preferMinimumQExp_exact(x, d128_qExp(y));
     }
     return addFnzFnz_rnd_ctxnull(x, y, rounding, ctxnull);
-}
-
-D128 d128_add_tte(D128 x, D128 y) {
-    return d128_add_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
-}
-
-D128 d128_add_rnd(D128 x, D128 y, Round rnd) {
-    return d128_add_rnd_ctxnull(x, y, rnd, NULL);
-}
-
-D128 d128_add_ctx(D128 x, D128 y, Context *ctx) {
-    return d128_add_rnd_ctxnull(x, y, ctx->round, ctx);
 }
 
 D128 addFnzFnz_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
