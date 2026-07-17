@@ -28,8 +28,15 @@ PRIM_ALWAYS_INLINE D128 d128_subtract_rnd_ctxnull(D128 x, D128 y, Round rounding
     int64_t hi49Sum = xHi49 + yHi49;
     if (ushr_64_64(hi49Sum, 48) == 0 && d128_qExp(x) == d128_qExp(y)) {
         if (d128_qExpAndSignBit(x) != d128_qExpAndSignBit(y)) {
-            U128 coeffSum = add_128_128x128(x.ubdLo64, xHi49, y.ubdLo64, yHi49);
-            return d128_fromPackedQExpCoeff(d128_qExpAndSignBit(x), coeffSum);
+            // Opposite signs, same qExp: this is magnitude addition. Add y's
+            // coefficient straight onto x's full UBD word. Because qExp(x) ==
+            // qExp(y) and the summed coefficient never carries into the exponent
+            // field (hi49Sum < 2^48), x's exponent/sign ride along in the high
+            // word untouched -- the result sign is x's sign -- so the raw
+            // two-word result needs no qExpAndSignBit re-extract and no
+            // packed-ctor rebuild.
+            U128 sum = add_128_128x128(x.ubdLo64, x.ubdHi64, y.ubdLo64, yHi49);
+            return d128_make(sum.dw0, sum.dw1);
         }
         Diff128Swap ds = subAbs_d128swap_128x128(x.ubdLo64, xHi49, y.ubdLo64, yHi49);
         if (!isZero_bool_128(ds.diffDw0, ds.diffDw1)) {
