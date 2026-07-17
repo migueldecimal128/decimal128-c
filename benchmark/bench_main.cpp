@@ -475,6 +475,22 @@ int main(int argc, char** argv) {
         }
         args.push_back(const_cast<char*>(filterArg.c_str()));
     }
+
+    // Default to a 15-repetition run reporting only the MEDIAN aggregate — the
+    // cross-port estimator (robust to the one-sided right tail; a true single order
+    // statistic at odd count), matching the other ports' 15-rep median. emit_c.py
+    // reads the *_median rows. Honour an explicit --benchmark_repetitions /
+    // --benchmark_report_aggregates_only if the caller already set one.
+    bool hasReps = false, hasAggOnly = false;
+    for (int i = 1; i < argc; ++i) {
+        if (std::strncmp(argv[i], "--benchmark_repetitions", 23) == 0) hasReps = true;
+        if (std::strncmp(argv[i], "--benchmark_report_aggregates_only", 34) == 0) hasAggOnly = true;
+    }
+    std::string repsArg = "--benchmark_repetitions=15";
+    std::string aggArg  = "--benchmark_report_aggregates_only=true";
+    if (!hasReps)    args.push_back(const_cast<char*>(repsArg.c_str()));
+    if (!hasAggOnly) args.push_back(const_cast<char*>(aggArg.c_str()));
+
     int nargc = static_cast<int>(args.size());
     char** nargv = args.data();
 
