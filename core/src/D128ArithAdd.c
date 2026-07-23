@@ -112,6 +112,17 @@ static D128 addFnzFnzUnalignedLikeSign_rnd_ctxnull(D128 x, D128 y, Round roundin
     U128 zCoeff = shiftLeft == (0) ? d128_u128(m) : mulPow10_128_128(m.ubdLo64, d128_hi49(m), shiftLeft);
     int qAlign = mQ - shiftLeft;
     int shiftRight = qAlign - nQ;
+    // MQ FAST TAIL: gap fully absorbed into m's headroom (shiftRight == 0), so n
+    // already sits at the result scale and, being the same sign, its coefficient
+    // simply adds. The sum is EXACT: skip the div-by-zero and residue finalize.
+    if (shiftRight == 0) {
+        U128 nCoeff = d128_u128(n);
+        U128 sum = add_128_128x128(zCoeff.dw0, zCoeff.dw1, nCoeff.dw0, nCoeff.dw1);
+        if (isLt_pow10_34_bool_128(sum.dw0, sum.dw1)) {
+            return d128_fromSignQExpCoeff(d128_signFlag(m), qAlign, sum);
+        }
+        return finalize_128_ctxnull(d128_signFlag(m), qAlign, sum, RESIDUE_EXACT, rounding, ctxnull);
+    }
     // Fully Swamped fast path: n lies strictly below the result's least-
     // significant digit (shiftRight > digitLen(n)), so its whole value is a
     // strictly-less-than-half sticky residue and adds nothing to the coefficient.
@@ -201,6 +212,21 @@ static D128 subMagUnalignedFnzFnz_rnd_ctxnull(bool zSign, D128 m, D128 s, Round 
     }
     verify("", mDigitLen <= 34);
 
+    int headroom = 34 - mDigitLen;
+    // MQ FAST TAIL (magnitude subtraction): gap fully absorbed into m's headroom
+    // (gap <= headroom), so s already sits at the result scale and m*10^gap - s is
+    // EXACT -- no guard digit, no divide, no residue. diff < 10^34 because |m| > |s|
+    // and m*10^gap has <= 34 digits; result exponent sQ is the preferred (minimum)
+    // exponent for an exact subtraction.
+    if (gap <= headroom) {
+        U128 mScaled = mulPow10_128_128(mCoeff.dw0, mCoeff.dw1, gap);
+        U128 diff = sub_128_128x128(mScaled.dw0, mScaled.dw1, sCoeff.dw0, sCoeff.dw1);
+        if (isLt_pow10_34_bool_128(diff.dw0, diff.dw1)) {
+            return d128_fromSignQExpCoeff(zSign, sQ, diff);
+        }
+        return finalize_128_ctxnull(zSign, sQ, diff, RESIDUE_EXACT, rounding, ctxnull);
+    }
+
     // Fully + Borderline Swamped fast path, at 34-digit (headroom) scale. s lies at
     // or below the result's least-significant digit, contributing only a sub-ULP
     // residue (quot = 0): the result is m filled to 34 digits, minus a borrow for
@@ -211,7 +237,6 @@ static D128 subMagUnalignedFnzFnz_rnd_ctxnull(bool zSign, D128 m, D128 s, Round 
     // digit and the exact result needs a finer exponent the 34-digit alignment
     // cannot represent (e.g. 1 - 77e-36 -> 34 nines one decade finer). That case
     // alone routes to the guard path below.
-    int headroom = 34 - mDigitLen;
     int shiftM34 = imin(gap, headroom);
     int qAlign34 = mQ - shiftM34;
     int shiftS34 = qAlign34 - sQ;
