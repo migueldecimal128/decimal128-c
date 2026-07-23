@@ -8,8 +8,6 @@
 #include "U256Mul.h"   // mul_256_128x128
 #include "Verify.h"
 
-static D128 mulFnzFnz_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
-
 // Cold path (declared in D128ArithMul.h; the fast entry + _tte/_rnd/_ctx
 // wrappers and the square fast entry are PRIM_ALWAYS_INLINE there). Wide
 // 128x128->256 product with a fits-in-112 early-out before finalize, plus the
@@ -29,7 +27,8 @@ PRIM_NOINLINE D128 d128_multiply_slow_rnd_ctxnull(D128 x, D128 y, Round rounding
         return d128_fromSignQExpCoeff(prodSignFlag, prodQExp, lo);
     }
     if (bothFinite(x, y)) {
-        return mulFnzFnz_rnd_ctxnull(x, y, rounding, ctxnull);
+        // Reuse the product computed above (no recompute) and round.
+        return finalize_256_ctxnull(prodSignFlag, prodQExp, prod, RESIDUE_EXACT, rounding, ctxnull);
     }
     if (d128_isNAN(x) || d128_isNAN(y)) {
         return ctxNanOperand2_ctxnull(ctxnull, x, y);
@@ -39,11 +38,4 @@ PRIM_NOINLINE D128 d128_multiply_slow_rnd_ctxnull(D128 x, D128 y, Round rounding
         return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_MUL_ZERO_BY_INFINITY);
     }
     return d128_infinity(prodSignFlag);
-}
-
-static D128 mulFnzFnz_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
-    U256 prod = mul_256_128x128(x.ubdLo64, d128_hi49(x), y.ubdLo64, d128_hi49(y));
-    bool prodSign = d128_signFlag(x) != d128_signFlag(y);
-    int prodQExp = d128_qExp(x) + d128_qExp(y);
-    return finalize_256_ctxnull(prodSign, prodQExp, prod, RESIDUE_EXACT, rounding, ctxnull);
 }
