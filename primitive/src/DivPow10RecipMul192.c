@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: MIT
+#include "DivPow10RecipMul192.h"
+
+#include <stdbool.h>
+
+#include "DivPow10RecipMul192Tables.h"  // RMP10_192_M/S192 (flat int64)
+#include "Native128.h"                  // DECIMAL128_NATIVE_UINT128 + umulFull / addCarry64
+#include "Residue.h"                    // Residue, RESIDUE_*
+#include "U256.h"                       // U256, cmp_int_256x256
+#include "U256Shift.h"                  // shr_256_256, shr1_256_256
+#include "Verify.h"                     // impossible
+
+// The 192-bit-dividend (3x3) recipmul divPow10 kernel, transliterated from the
+// swift reference. It is the 256 kernel one tier DOWN: strip k-1 low bits of the
+// dividend (the 2^(k-1) factor of 10^k), multiply by the 5^k reciprocal
+// M (< 2^192, three dwords m2:m1:m0) into a 384-bit product, shift right by
+// S192 = s192 + 192, classify the residue. M = ceil(2^S192 / 5^k).
+//
+// Only the multiply narrows (9 macs vs 16); the strip / shift / residue tail is
+// the 256 kernel's, expressed over the shared U256 shift & compare primitives so
+// it is correct on both the native (__int128) and synth (MSVC) backends.
+
+// Low n bits (0 <= n < 256) of the U256 (dw0..dw3) nonzero.
+static inline bool lowBitsNonzero256(int64_t dw0, int64_t dw1, int64_t dw2, int64_t dw3, int n) {
+    if (n <= 0) {
+        return false;
+    }
+    uint64_t w[4] = {(uint64_t)dw0, (uint64_t)dw1, (uint64_t)dw2, (uint64_t)dw3};
+    int full = n >> 6;  // whole dwords fully below the boundary
+    int rem = n & 63;
+    for (int i = 0; i < full && i < 4; i++) {
+        if (w[i] != 0) {
+            return true;
+        }
+    }
+    if (rem != 0 && full < 4) {
+        if ((w[full] & ((((uint64_t)1) << rem) - 1)) != 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// 192x192 -> 384 product as six 64-bit limbs (r[0] least significant). Comba
+// accumulator wide enough that each column's up-to-three 64x64 products never
+// lose carry. Mirrors the swift mul384_192x192; the two backends match mul512.
+static inline void mul384_192x192(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t m0, uint64_t m1,
+                                  uint64_t m2, uint64_t r[6]) {
+#if DECIMAL128_NATIVE_UINT128
+    unsigned __int128 accLo = 0;
+    uint64_t accHi = 0;
+
+#define MAC(a, b)                                                       \
+    do {                                                                \
+        unsigned __int128 prod = (unsigned __int128)(a) * (uint64_t)(b); \
+        unsigned __int128 s = accLo + prod;                             \
+        if (s < accLo) {                                                \
+            accHi++;                                                    \
+        }                                                               \
+        accLo = s;                                                      \
+    } while (0)
+#define EMIT(idx)                                                  \
+    do {                                                           \
+        r[idx] = (uint64_t)accLo;                                  \
+        accLo = (accLo >> 64) | ((unsigned __int128)accHi << 64);  \
+        accHi = 0;                                                 \
+    } while (0)
+
+    MAC(a0, m0);                          EMIT(0);
+    MAC(a1, m0); MAC(a0, m1);             EMIT(1);
+    MAC(a2, m0); MAC(a1, m1); MAC(a0, m2); EMIT(2);
+    MAC(a2, m1); MAC(a1, m2);             EMIT(3);
+    MAC(a2, m2);                          EMIT(4);
+    r[5] = (uint64_t)accLo;
+
+#undef MAC
+#undef EMIT
+#else
+    // (accHi : accLo1 : accLo0) is a 192-bit column accumulator.
+    uint64_t accLo0 = 0, accLo1 = 0, accHi = 0;
+
+#define MAC(a, b)                                          \
+    do {                                                   \
+        uint64_t ph;                                       \
+        uint64_t pl = umulFull_64_64x64((a), (b), &ph);    \
+        uint64_t c1 = addCarry64(0, accLo0, pl, &accLo0);  \
+        uint64_t c2 = addCarry64(c1, accLo1, ph, &accLo1); \
+        accHi += c2;                                       \
+    } while (0)
+#define EMIT(idx)        \
+    do {                 \
+        r[idx] = accLo0; \
+        accLo0 = accLo1; \
+        accLo1 = accHi;  \
+        accHi = 0;       \
+    } while (0)
+
+    MAC(a0, m0);                          EMIT(0);
+    MAC(a1, m0); MAC(a0, m1);             EMIT(1);
+    MAC(a2, m0); MAC(a1, m1); MAC(a0, m2); EMIT(2);
+    MAC(a2, m1); MAC(a1, m2);             EMIT(3);
+    MAC(a2, m2);                          EMIT(4);
+    r[5] = accLo0;
+
+#undef MAC
+#undef EMIT
+#endif
+}
+
+Quot128Residue divPow10_q128res_192_recipmul(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3,
+                                             int pow10) {
+    if (pow10 > 0 && pow10 <= 77) {
+        int k = pow10;
+        int64_t m0 = RMP10_192_M[k * 3];
+        int64_t m1 = RMP10_192_M[k * 3 + 1];
+        int64_t m2 = RMP10_192_M[k * 3 + 2];
+        int s192 = RMP10_192_S192[k];  // = S192 - 192, in 1..173
+
+        // Strip k-1 low bits (the 2^(k-1) factor of 10^k); track as sticky.
+        // k-1 in 0..76 (< 128); shr_256_256 handles n == 0.
+        int sh = k - 1;
+        U256 a = shr_256_256(xDw0, xDw1, xDw2, xDw3, sh);
+        bool stickyAlfa = lowBitsNonzero256(xDw0, xDw1, xDw2, xDw3, sh);
+
+        // P = A * M  (384-bit), A = a2:a1:a0 (a.dw3 == 0), M = m2:m1:m0.
+        uint64_t r[6];
+        mul384_192x192((uint64_t)a.dw0, (uint64_t)a.dw1, (uint64_t)a.dw2, (uint64_t)m0, (uint64_t)m1,
+                       (uint64_t)m2, r);
+        // pHi = r[3..5], pLo = r[0..2], each with a zero top limb (P < 2^383).
+
+        // quotPlusRound = P >> S192 = pHi >> s192  (= 2q + roundBit).
+        U256 qpr = shr_256_256((int64_t)r[3], (int64_t)r[4], (int64_t)r[5], 0, s192);
+        // q = quotPlusRound >> 1, low 128 bits (the q128res contract).
+        U256 qShift = shr1_256_256(qpr.dw0, qpr.dw1, qpr.dw2, qpr.dw3);
+        bool roundBit = ((uint64_t)qpr.dw0 & 1) != 0;
+
+        // stickyBeta = (P mod 2^S192) >= M: low s192 bits of pHi nonzero
+        // (fraction >= 2^192 > M), else compare the low 192 bits (pLo) against M.
+        bool highFrac = lowBitsNonzero256((int64_t)r[3], (int64_t)r[4], (int64_t)r[5], 0, s192);
+        bool pLoGeM = cmp_int_256x256((int64_t)r[0], (int64_t)r[1], (int64_t)r[2], 0, m0, m1, m2, 0) >= 0;
+        bool sticky = stickyAlfa || highFrac || pLoGeM;
+
+        Residue residue;
+        if (roundBit && sticky) {
+            residue = RESIDUE_GT_HALF;
+        } else if (roundBit) {
+            residue = RESIDUE_HALF;
+        } else if (sticky) {
+            residue = RESIDUE_LT_HALF;
+        } else {
+            residue = RESIDUE_EXACT;
+        }
+
+        Quot128Residue result = {.quotDw0 = qShift.dw0, .quotDw1 = qShift.dw1, .residue = residue};
+        return result;
+    }
+    impossible("divPow10_q128res_192_recipmul: pow10 out of range");
+}
