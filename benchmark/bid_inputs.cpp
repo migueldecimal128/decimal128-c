@@ -37,6 +37,11 @@ struct Rng {
     u128 next128() { return ((u128)next() << 64) | next(); }
     int range(int lo, int hi) { return lo + (int)(next() % (uint64_t)(hi - lo + 1)); }
     bool sign() { return (next() & 1) != 0; }
+    // Biased sign: negative 1-in-oneIn (true == negative). Consumes exactly one
+    // next() call, identical to sign(), so swapping sign()->signBias() leaves the
+    // RNG stream position unchanged (only the sign bit changes; magnitudes/quanta
+    // stay byte-identical, and other bands are untouched).
+    bool signBias(int oneIn) { return (next() % (uint64_t)oneIn) == 0; }
 };
 
 // A coefficient with exactly k decimal digits: value in [10^(k-1), 10^k - 1].
@@ -101,18 +106,19 @@ std::vector<BinaryPair> generate_profiled(InputClass cls, std::size_t n,
     if (p == Profile::P_fin) {
         for (std::size_t i = 0; i < n; ++i) {
             switch (cls) {
-            case InputClass::FM: { // realistic add/sub MIX: 75% same qExp, 25% independent
+            case InputClass::FM: { // realistic add/sub MIX: 75% same qExp, 25% independent;
+                                   // signs 15/16 positive (financial reality: amounts skew +)
                 int ka = r.range(1, 19), kb = r.range(1, 19);          // log-uniform, ≤19 digits
                 bool independent = (r.range(1, 4) == 4);               // 25% independent quanta
                 if (independent) {
                     // each operand its own quantum ⇒ gap ∈ {0,2,4,6}; gap>4 leaves the pack path
-                    out.push_back({make_bid_c(r.sign(), -pickFrac(r, ka - 1), coeff_kdigits(r, ka)),
-                                   make_bid_c(r.sign(), -pickFrac(r, kb - 1), coeff_kdigits(r, kb))});
+                    out.push_back({make_bid_c(r.signBias(16), -pickFrac(r, ka - 1), coeff_kdigits(r, ka)),
+                                   make_bid_c(r.signBias(16), -pickFrac(r, kb - 1), coeff_kdigits(r, kb))});
                 } else {
                     // 75%: both operands SAME qExp (same-quantum add/sub ⇒ SQ path)
                     int frac = pickFrac(r, std::min(ka, kb) - 1);      // shared; both ≥1 int digit
-                    out.push_back({make_bid_c(r.sign(), -frac, coeff_kdigits(r, ka)),
-                                   make_bid_c(r.sign(), -frac, coeff_kdigits(r, kb))});
+                    out.push_back({make_bid_c(r.signBias(16), -frac, coeff_kdigits(r, ka)),
+                                   make_bid_c(r.signBias(16), -frac, coeff_kdigits(r, kb))});
                 }
                 break;
             }
