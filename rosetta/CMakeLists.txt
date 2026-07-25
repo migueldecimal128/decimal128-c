@@ -100,7 +100,7 @@ target_compile_definitions(test_fptest_coverage PRIVATE VERIFY_ENABLED=1
 add_test(NAME test_fptest_coverage COMMAND test_fptest_coverage)
 
 # Intel corpus runner: readtest.in -> included bid128_ cases. 43 per-line skips
-# are expected; failures are not. (Target: 14283 passed / 43 skipped.)
+# are expected; failures are not. (Target: 20007 passed / 43 skipped of 20050.)
 add_executable(run_intel tests/run_intel.c)
 target_link_libraries(run_intel PRIVATE rosetta)
 target_compile_definitions(run_intel PRIVATE VERIFY_ENABLED=1
