@@ -24,13 +24,15 @@ D128 d128_multiply_slow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctx
 // 64x64 product fits in 112 bits (canonical significand) -> return directly, no
 // rounding, no flags. Otherwise tail-call the cold body.
 PRIM_ALWAYS_INLINE D128 d128_multiply_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
-    U128 x128 = d128_u128(x);
-    U128 y128 = d128_u128(y);
-    int64_t allHiBits = x128.dw1 | y128.dw1;
+    // ubdHi64 is [ qExp:14 | sign:1 | coeffHi:49 ]; a 15-bit left shift drops
+    // sign+qExp, so the OR is zero iff both coeffHi49 fields are zero (both
+    // coefficients fit in 64 bits) -- no per-operand mask needed. Shift as
+    // unsigned: a signed left shift into the sign bit is UB.
+    uint64_t allHiBits = ((uint64_t)x.ubdHi64 | (uint64_t)y.ubdHi64) << 15;
     int prodQExp = d128_qExp(x) + d128_qExp(y);
     if (allHiBits == 0 && prodQExp >= -6176 && prodQExp <= 6111) {
         bool prodSignFlag = d128_signFlag(x) != d128_signFlag(y);
-        U128 prod = mul_128_64x64(x128.dw0, y128.dw0);
+        U128 prod = mul_128_64x64(x.ubdLo64, y.ubdLo64);
         if (ushr_64_64(prod.dw1, 48) == 0) {
             return d128_fromSignQExpCoeff(prodSignFlag, prodQExp, prod);
         }
@@ -54,11 +56,13 @@ PRIM_ALWAYS_INLINE D128 d128_multiply_ctx(D128 x, D128 y, Context *ctx) {
 // operand check, sign always non-negative) and tail-calls the shared multiply
 // cold body for everything else.
 PRIM_ALWAYS_INLINE D128 d128_square_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
-    U128 x128 = d128_u128(x);
+    // See d128_multiply_rnd_ctxnull: the 15-bit left shift drops sign+qExp, so
+    // this is zero iff x's coeffHi49 is zero (x fits in 64 bits).
+    uint64_t allHiBits = (uint64_t)x.ubdHi64 << 15;
     int xQ = d128_qExp(x);
     int prodQExp = xQ + xQ;
-    if (x128.dw1 == 0 && prodQExp >= -6176 && prodQExp <= 6111) {
-        U128 prod = mul_128_64x64(x128.dw0, x128.dw0);
+    if (allHiBits == 0 && prodQExp >= -6176 && prodQExp <= 6111) {
+        U128 prod = mul_128_64x64(x.ubdLo64, x.ubdLo64);
         if (ushr_64_64(prod.dw1, 48) == 0) {
             return d128_fromSignQExpCoeff(false, prodQExp, prod); // a square is always non-negative
         }
