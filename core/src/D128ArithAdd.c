@@ -27,6 +27,27 @@ static D128 subMagUnalignedFnzFnz_rnd_ctxnull(bool zSign, D128 m, D128 s, Round 
 // wrappers are PRIM_ALWAYS_INLINE there). Non-finite, zero, and general
 // (aligned/unaligned Fnz+Fnz) cases.
 PRIM_NOINLINE D128 d128_add_slow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
+    // Aligned unlike-sign magnitude subtraction, hoisted ahead of the cold
+    // ladder. hi49Sum fitting in 48 bits proves BOTH operands finite (nonfinite
+    // coefficients are >= 10^34, whose bit 48 is set), and the sole caller is
+    // the inline fast path, which consumed every aligned like-sign pair with
+    // this property -- so the signs differ here. Both coefficients are canonical
+    // and unscaled, so the difference is < 10^34 and packs raw; swapped means
+    // |x| < |y|, and the result takes the larger magnitude's sign. Mirror of
+    // the subtract fast path's subAbs arm.
+    int64_t xHi49 = d128_hi49(x);
+    int64_t yHi49 = d128_hi49(y);
+    int64_t hi49Sum = xHi49 + yHi49;
+    if (ushr_64_64(hi49Sum, 48) == 0 && d128_qExp(x) == d128_qExp(y)) {
+        verify("", d128_signFlag(x) != d128_signFlag(y));
+        Diff128Swap ds = subAbs_d128swap_128x128(x.ubdLo64, xHi49, y.ubdLo64, yHi49);
+        if (isZero_bool_128(ds.diffDw0, ds.diffDw1)) {
+            return d128_zero(rounding == ROUND_TOWARD_NEGATIVE, d128_qExp(x));
+        }
+        int64_t resultQExpAndSignBit = d128_qExpAndSignBit(x) ^ ((ds.swap) ? 1 : 0);
+        return d128_fromPackedQExpCoeff(resultQExpAndSignBit,
+                                        fromLoHi_128_64x64(ds.diffDw0, ds.diffDw1));
+    }
     if (d128_isNonFinite(x) || d128_isNonFinite(y)) {
         return addNonFinite_rnd_ctxnull(x, y, ctxnull);
     }
