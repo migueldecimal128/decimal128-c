@@ -93,32 +93,15 @@ enum class Profile {
     P_max   // full-width stress: coefficients pinned 33..34 digits (wide-path diagnostic)
 };
 
-// Generate `n` operand pairs for a binary op of the given class, under the given
-// magnitude profile. profile=P_gen reproduces the historical output byte-for-byte
-// (untouched code path). P_fin/P_max clamp operand widths to the profile band; some
-// (class, profile) pairs are infeasible (e.g. XP/XD under P_fin need >19-digit
-// operands; NQ/compact bands under P_max) — callers pick the feasible set (see
-// dump_corpus.cpp). IMPLEMENTED: N, SQ, NQ, OQ, FQ, CX, DQ, DL, SV. STUBBED: RT.
+// Generate `n` operand pairs for a binary op of the given class — GATE-FUZZ
+// INPUTS ONLY (P_gen shapes; other profiles abort). The swept CORPUS is not
+// generated in this repo any more: the authority is the Swift reference port's
+// CorpusGen tool (CorpusGenSwiftPortWorkOrder), and the bench consumes the
+// shipped decimal128-resources/swept files via corpus_load.hpp like every other
+// port. IMPLEMENTED: N, SQ, NQ, OQ, FQ, CX, DQ, DL, SV. STUBBED: RT.
 std::vector<BinaryPair> generate_binary(InputClass cls, std::size_t n = kDefaultN,
                                         uint64_t seed = 0x1234567,
                                         Profile profile = Profile::P_gen);
-
-// Sign-split datasets for the add/sub alignment bands (AddSubSignSplitWorkOrder):
-// the effective operation is op × sign(x) × sign(y), so a 50/50-signed stream
-// makes every add/sub cell a blend of the like-sign add path and the unlike-sign
-// magnitude-subtract path. The split makes the sign RELATION an explicit corpus
-// axis: Same (`_ss`) pairs both operands on one 50/50 draw; Opposite (`_os`)
-// negates y relative to x. Post-assignment over generate_binary's output — the
-// pair sign is x's drawn sign, y's draw is discarded — so magnitudes are
-// byte-identical to the unsplit stream (and between the two variants).
-enum class SignSplit {
-    Same,     // sign(y) := sign(x)  — add measures the add path, sub the subtract path
-    Opposite  // sign(y) := !sign(x) — the same kernels through the other op's entry
-};
-std::vector<BinaryPair> generate_binary_split(InputClass cls, SignSplit split,
-                                              std::size_t n = kDefaultN,
-                                              uint64_t seed = 0x1234567,
-                                              Profile profile = Profile::P_gen);
 
 // FMA (self + lhs*rhs) operand triple. lhs/rhs are wide (33–34 digit) ⇒ the
 // product is genuinely wide (~68 significant digits). `self`'s exponent selects
@@ -127,7 +110,6 @@ std::vector<BinaryPair> generate_binary_split(InputClass cls, SignSplit split,
 // result ⇒ 256-bit Barrett finalize (slow); far=true → FF (far): self far above
 // the product MSD ⇒ product rounds off ⇒ result fits 128 ⇒ fits-128 fast path.
 struct FmaTriple { Bid128 fself, lhs, rhs; };
-std::vector<FmaTriple> generate_fma(bool far, std::size_t n = kDefaultN, uint64_t seed = 0x1234567);
 
 // Generate `n` operands for a unary op (sqrt, exp, predicates, ...).
 std::vector<Bid128> generate_unary(InputClass cls, std::size_t n = kDefaultN, uint64_t seed = 0x1234567);

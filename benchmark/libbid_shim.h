@@ -58,6 +58,11 @@ BID_UINT128 __bid128_fma (BID_UINT128 x, BID_UINT128 y, BID_UINT128 z,
 // outside the timed loop. Format e.g. "+1234567890E-5".
 void __bid128_to_string(char *str, BID_UINT128 x, _IDEC_flags *);
 
+// Parse a decimal string to BID (exact on the canonical corpus strings). Used
+// only at dataset-build time to load the shared swept corpus files
+// (corpus_load.hpp) — outside the timed loop.
+BID_UINT128 __bid128_from_string(char *str, _IDEC_round, _IDEC_flags *);
+
 // TODO(pairing-table): declare the remaining benchmarked ops in their
 // config-correct shapes, e.g.:
 //   int         __bid128_quiet_less (BID_UINT128, BID_UINT128, _IDEC_flags *);

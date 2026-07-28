@@ -2,6 +2,8 @@
 #include "bid_inputs.hpp"
 
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
 
 // Deterministic generators producing CANONICAL decimal128 values (coefficient
 // strictly < 10^34), which is what makes the correctness gate meaningful: two
@@ -71,152 +73,18 @@ const Bid128 kSpecials[6] = {
     bid_inf(true),   bid_qnan(false), bid_snan(false)
 };
 
-// Coefficient-width band for a magnitude profile (BenchmarkMatrix.md §2.1).
-// P_fin: < 2^64 ⇒ ≤19 significant digits. P_max: full-width 33..34.
-void profWidth(Profile p, int& lo, int& hi) {
-    if (p == Profile::P_fin) { lo = 1;  hi = 19; }
-    else                     { lo = 33; hi = 34; } // P_max
-}
-
-// P_fin currency quantum: fractional digits ∈ {0,2,4,6} (qExp ∈ {0,-2,-4,-6}). A
-// k-digit coefficient admits up to k-1 fractional places (so the value keeps ≥1
-// integer digit, i.e. ≥ 1). pickFrac returns an allowed fractional count ≤ cap.
-const int kFrac[4] = {0, 2, 4, 6};
-int fracCount(int cap) { int m = 0; for (int i = 0; i < 4; ++i) if (kFrac[i] <= cap) ++m; return m; }
-int pickFrac(Rng& r, int cap) { return kFrac[r.range(0, fracCount(cap) - 1)]; }
-
-int digits10(u128 v) { int d = 0; do { ++d; v /= 10; } while (v); return d; }
-
-// P_fin / P_max operand pairs (BenchmarkMatrix.md §2.1). Same band RELATION as
-// P_gen, but operand MAGNITUDES follow the profile. P_fin: ≤19-digit log-uniform
-// coefficients, currency quantum {0,-2,-4,-6}, every operand ≥1 integer digit —
-// the ≤19-digit cap bounds the aligned span < 34, so add/sub is only SQ (same
-// qExp, the ~75% same-quantum reality) and NQ (differing qExp, gap 2/4/6, aligns
-// with NO rounding); OQ/FQ cannot occur and are not emitted. P_max: full-width
-// 33..34 wide-path stress. Callers emit only the feasible (cls, profile) pairs
-// (dump_corpus.cpp); coefficients stay canonical (< 10^34).
-std::vector<BinaryPair> generate_profiled(InputClass cls, std::size_t n,
-                                          uint64_t seed, Profile p) {
-    Rng r(seed);
-    std::vector<BinaryPair> out;
-    out.reserve(n);
-    int wlo, whi;
-    profWidth(p, wlo, whi);
-
-    if (p == Profile::P_fin) {
-        for (std::size_t i = 0; i < n; ++i) {
-            switch (cls) {
-            case InputClass::FM: { // realistic add/sub MIX: 75% same qExp, 25% independent;
-                                   // signs 15/16 positive (financial reality: amounts skew +)
-                int ka = r.range(1, 19), kb = r.range(1, 19);          // log-uniform, ≤19 digits
-                bool independent = (r.range(1, 4) == 4);               // 25% independent quanta
-                if (independent) {
-                    // each operand its own quantum ⇒ gap ∈ {0,2,4,6}; gap>4 leaves the pack path
-                    out.push_back({make_bid_c(r.signBias(16), -pickFrac(r, ka - 1), coeff_kdigits(r, ka)),
-                                   make_bid_c(r.signBias(16), -pickFrac(r, kb - 1), coeff_kdigits(r, kb))});
-                } else {
-                    // 75%: both operands SAME qExp (same-quantum add/sub ⇒ SQ path)
-                    int frac = pickFrac(r, std::min(ka, kb) - 1);      // shared; both ≥1 int digit
-                    out.push_back({make_bid_c(r.signBias(16), -frac, coeff_kdigits(r, ka)),
-                                   make_bid_c(r.signBias(16), -frac, coeff_kdigits(r, kb))});
-                }
-                break;
-            }
-            case InputClass::CP: { // compact product ≤34 from ≤19-digit operands
-                int s = r.range(2, 34);
-                int ka = r.range(std::max(1, s - 19), std::min(19, s - 1)), kb = s - ka;
-                out.push_back({make_bid_c(r.sign(), -pickFrac(r, ka - 1), coeff_kdigits(r, ka)),
-                               make_bid_c(r.sign(), -pickFrac(r, kb - 1), coeff_kdigits(r, kb))});
-                break;
-            }
-            case InputClass::WP: { // wide product 35–38 (e.g. 19×19)
-                int s = r.range(36, 38);
-                int ka = r.range(std::max(1, s - 19), std::min(19, s - 1)), kb = s - ka;
-                out.push_back({make_bid_c(r.sign(), -pickFrac(r, ka - 1), coeff_kdigits(r, ka)),
-                               make_bid_c(r.sign(), -pickFrac(r, kb - 1), coeff_kdigits(r, kb))});
-                break;
-            }
-            case InputClass::CD: { // compact divisor 1–4, ≤19-digit dividend
-                int ka = r.range(1, 19), kd = r.range(1, 4);
-                out.push_back({make_bid_c(r.sign(), -pickFrac(r, ka - 1), coeff_kdigits(r, ka)),
-                               make_bid_c(r.sign(), -pickFrac(r, kd - 1), coeff_kdigits(r, kd))});
-                break;
-            }
-            case InputClass::WD: { // wide divisor 5–19, ≤19-digit dividend
-                int ka = r.range(1, 19), kd = r.range(5, 19);
-                out.push_back({make_bid_c(r.sign(), -pickFrac(r, ka - 1), coeff_kdigits(r, ka)),
-                               make_bid_c(r.sign(), -pickFrac(r, kd - 1), coeff_kdigits(r, kd))});
-                break;
-            }
-            case InputClass::ET: { // exact x = y·q, CD-width divisor, x ≤19 digits
-                int ky = r.range(1, 4);
-                u128 y = coeff_kdigits(r, ky);
-                u128 q = coeff_kdigits(r, r.range(1, std::max(1, 19 - ky)));
-                u128 x = y * q;
-                out.push_back({make_bid_c(r.sign(), -pickFrac(r, digits10(x) - 1), x),
-                               make_bid_c(r.sign(), -pickFrac(r, ky - 1), y)});
-                break;
-            }
-            case InputClass::PT: { // power-of-ten divisor 10^k, ≤19-digit dividend
-                int ka = r.range(1, 19);
-                out.push_back({make_bid_c(r.sign(), -pickFrac(r, ka - 1), coeff_kdigits(r, ka)),
-                               make_bid_c(r.sign(), r.range(0, 15), (u128)1)});
-                break;
-            }
-            default: // infeasible under P_fin (OQ/FQ/XP/XD) — not emitted
-                out.push_back({make_bid_c(r.sign(), 0, coeff_kdigits(r, r.range(1, 19))),
-                               make_bid_c(r.sign(), 0, coeff_kdigits(r, r.range(1, 19)))});
-                break;
-            }
-        }
-        return out;
-    }
-
-    // P_max: full-width 33–34 wide-path stress (exponents span the range).
-    auto w = [&](int lo, int hi) { return coeff_kdigits(r, r.range(lo, hi)); };
-    for (std::size_t i = 0; i < n; ++i) {
-        switch (cls) {
-        case InputClass::SQ: {
-            int e = r.range(-40, 40);
-            out.push_back({make_bid_c(r.sign(), e, w(wlo, whi)),
-                           make_bid_c(r.sign(), e, w(wlo, whi))});
-            break;
-        }
-        case InputClass::OQ: {
-            int e = r.range(-40, 40), d = r.range(2, 12);
-            out.push_back({make_bid_c(r.sign(), e,     w(wlo, whi)),
-                           make_bid_c(r.sign(), e + d, w(wlo, whi))});
-            break;
-        }
-        case InputClass::FQ: {
-            out.push_back({make_bid_c(r.sign(), r.range(20, 40),   w(wlo, whi)),
-                           make_bid_c(r.sign(), r.range(-40, -20), w(wlo, whi))});
-            break;
-        }
-        case InputClass::XP: {
-            out.push_back({make_bid_c(r.sign(), r.range(-10, 10), w(wlo, whi)),
-                           make_bid_c(r.sign(), r.range(-10, 10), w(wlo, whi))});
-            break;
-        }
-        case InputClass::XD: {
-            out.push_back({make_bid_c(r.sign(), r.range(-10, 10), w(wlo, whi)),
-                           make_bid_c(r.sign(), r.range(-10, 10), w(std::max(20, wlo), whi))});
-            break;
-        }
-        default:
-            out.push_back({make_bid_c(r.sign(), r.range(-40, 40), w(wlo, whi)),
-                           make_bid_c(r.sign(), r.range(-40, 40), w(wlo, whi))});
-            break;
-        }
-    }
-    return out;
-}
-
 } // namespace
 
 std::vector<BinaryPair> generate_binary(InputClass cls, std::size_t n, uint64_t seed,
                                         Profile profile) {
-    if (profile != Profile::P_gen) return generate_profiled(cls, n, seed, profile);
+    // Gate-fuzz only (P_gen shapes). The swept CORPUS is no longer generated
+    // here — the authority is the Swift reference port's CorpusGen tool
+    // (CorpusGenSwiftPortWorkOrder); the bench loads the shipped files
+    // (corpus_load.hpp).
+    if (profile != Profile::P_gen) {
+        std::fprintf(stderr, "generate_binary: profiled corpus generation retired (use CorpusGen)\n");
+        std::abort();
+    }
 
     Rng r(seed);
     std::vector<BinaryPair> out;
@@ -370,41 +238,6 @@ std::vector<BinaryPair> generate_binary(InputClass cls, std::size_t n, uint64_t 
     return out;
 }
 
-// Sign-split post-assignment (see bid_inputs.hpp). The BID sign is bit 63 of the
-// high limb; the generated draw sequence is untouched, so magnitudes stay
-// byte-identical to the unsplit stream and between the two variants.
-std::vector<BinaryPair> generate_binary_split(InputClass cls, SignSplit split,
-                                              std::size_t n, uint64_t seed,
-                                              Profile profile) {
-    std::vector<BinaryPair> out = generate_binary(cls, n, seed, profile);
-    constexpr uint64_t kSignBit = 1ull << 63;
-    for (BinaryPair& p : out) {
-        uint64_t s = p.first.hi & kSignBit;                     // pair sign = x's draw
-        uint64_t ys = (split == SignSplit::Same) ? s : (s ^ kSignBit);
-        p.second.hi = (p.second.hi & ~kSignBit) | ys;           // y's draw discarded
-    }
-    return out;
-}
-
-// FMA (self + lhs*rhs) triples. lhs/rhs are 33–34-digit coefficients at a fixed
-// small exponent ⇒ the product is genuinely wide (~66–68 sig digits, value ~1e9
-// spanning exp ~9..-58). `self` is a 1–3-digit coefficient whose exponent picks
-// the finalize path: FN (near) drops it INSIDE the product's span (exp -4..4) so
-// the full wide product survives ⇒ 256-bit Barrett finalize; FF (far) puts it far
-// ABOVE the product MSD (exp 18..24) so the product rounds off ⇒ result fits 128.
-std::vector<FmaTriple> generate_fma(bool far, std::size_t n, uint64_t seed) {
-    Rng r(seed);
-    std::vector<FmaTriple> out;
-    out.reserve(n);
-    for (std::size_t i = 0; i < n; ++i) {
-        Bid128 lhs = make_bid_c(r.sign(), -29, coeff_kdigits(r, r.range(33, 34)));
-        Bid128 rhs = make_bid_c(r.sign(), -29, coeff_kdigits(r, r.range(33, 34)));
-        int se = far ? r.range(18, 24) : r.range(-4, 4);
-        Bid128 fself = make_bid_c(r.sign(), se, coeff_kdigits(r, r.range(1, 3)));
-        out.push_back({fself, lhs, rhs});
-    }
-    return out;
-}
 
 std::vector<Bid128> generate_unary(InputClass cls, std::size_t n, uint64_t seed) {
     Rng r(seed);

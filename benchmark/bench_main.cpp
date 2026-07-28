@@ -21,6 +21,7 @@
 #include <benchmark/benchmark.h>
 
 #include "bridge.hpp"
+#include "corpus_load.hpp"
 #include "correctness_gate.hpp"
 
 using namespace bench;
@@ -57,31 +58,38 @@ Profile swept_profile() {
     return p;
 }
 
+// The active profile's corpus directory name.
+const char* swept_profile_name() {
+    switch (swept_profile()) {
+    case Profile::P_fin: return "P-fin";
+    case Profile::P_max: return "P-max";
+    default:             return "P-gen";
+    }
+}
+
 // Per-input-class throughput dataset, built once per class. Used to measure an
 // op across the alignment bands (SQ same-qExp / NQ near-no-round / OQ overlap
 // +round / FQ far-swamped). See www/BenchmarkMatrix.md §3.1. Operand widths follow
 // the active magnitude profile; FM (the financial add/sub MIX) is intrinsically a
 // P-fin band, so it is always generated under P-fin regardless of the profile.
 const BinaryDataset& dataset(InputClass cls) {
-    const Profile p = swept_profile();
     switch (cls) {
-    case InputClass::SQ: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::SQ, kDefaultN, 0x1234567, p)); return d; }
-    case InputClass::NQ: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::NQ, kDefaultN, 0x1234567, p)); return d; }
-    case InputClass::MQ: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::MQ, kDefaultN, 0x1234567, p)); return d; }
-    case InputClass::OQ: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::OQ, kDefaultN, 0x1234567, p)); return d; }
-    case InputClass::FQ: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::FQ, kDefaultN, 0x1234567, p)); return d; }
-    case InputClass::FM: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::FM, kDefaultN, 0x1234567, Profile::P_fin)); return d; }
-    case InputClass::CP: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::CP, kDefaultN, 0x1234567, p)); return d; }
-    case InputClass::WP: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::WP, kDefaultN, 0x1234567, p)); return d; }
-    case InputClass::XP: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::XP, kDefaultN, 0x1234567, p)); return d; }
-    case InputClass::CD: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::CD, kDefaultN, 0x1234567, p)); return d; }
-    case InputClass::WD: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::WD, kDefaultN, 0x1234567, p)); return d; }
-    case InputClass::XD: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::XD, kDefaultN, 0x1234567, p)); return d; }
-    case InputClass::ET: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::ET, kDefaultN, 0x1234567, p)); return d; }
-    case InputClass::PT: { static const BinaryDataset d = make_binary_dataset(generate_binary(InputClass::PT, kDefaultN, 0x1234567, p)); return d; }
+    case InputClass::FM: { static const BinaryDataset d = make_binary_dataset(load_band_pairs("P-fin", "MIX")); return d; }
+    case InputClass::CP: { static const BinaryDataset d = make_binary_dataset(load_band_pairs(swept_profile_name(), "CP")); return d; }
+    case InputClass::WP: { static const BinaryDataset d = make_binary_dataset(load_band_pairs(swept_profile_name(), "WP")); return d; }
+    case InputClass::XP: { static const BinaryDataset d = make_binary_dataset(load_band_pairs(swept_profile_name(), "XP")); return d; }
+    case InputClass::CD: { static const BinaryDataset d = make_binary_dataset(load_band_pairs(swept_profile_name(), "CD")); return d; }
+    case InputClass::WD: { static const BinaryDataset d = make_binary_dataset(load_band_pairs(swept_profile_name(), "WD")); return d; }
+    case InputClass::XD: { static const BinaryDataset d = make_binary_dataset(load_band_pairs(swept_profile_name(), "XD")); return d; }
+    case InputClass::ET: { static const BinaryDataset d = make_binary_dataset(load_band_pairs(swept_profile_name(), "ET")); return d; }
+    case InputClass::PT: { static const BinaryDataset d = make_binary_dataset(load_band_pairs(swept_profile_name(), "PT")); return d; }
     default:             return dataset_N();
     }
 }
+
+// The sign relation of an add/sub dataset variant (AddSubSignSplitWorkOrder):
+// Same -> the <band>_ss corpus file, Opposite -> <band>_os.
+enum class SignSplit { Same, Opposite };
 
 // Sign-split datasets for the add/sub alignment bands (AddSubSignSplitWorkOrder):
 // per band, a same-sign (`_ss`) and an opposite-sign (`_os`) variant with
@@ -91,14 +99,13 @@ const BinaryDataset& dataset(InputClass cls) {
 // subtract path, so every cell is single-path and the sign-dispatch branch is
 // statically predicted. Memoized per (class, split) like dataset().
 const BinaryDataset& dataset_split(InputClass cls, SignSplit sp) {
-    const Profile p = swept_profile();
     const bool same = (sp == SignSplit::Same);
 #define SPLIT_CASE(CLS)                                                          \
     case InputClass::CLS: {                                                      \
         if (same) { static const BinaryDataset d = make_binary_dataset(          \
-            generate_binary_split(InputClass::CLS, SignSplit::Same, kDefaultN, 0x1234567, p)); return d; } \
+            load_band_pairs(swept_profile_name(), #CLS "_ss")); return d; }      \
         else      { static const BinaryDataset d = make_binary_dataset(          \
-            generate_binary_split(InputClass::CLS, SignSplit::Opposite, kDefaultN, 0x1234567, p)); return d; } \
+            load_band_pairs(swept_profile_name(), #CLS "_os")); return d; }      \
     }
     switch (cls) {
     SPLIT_CASE(SQ)
@@ -114,7 +121,7 @@ const BinaryDataset& dataset_split(InputClass cls, SignSplit sp) {
 // FMA (self + lhs*rhs) dataset — 3-operand. d128 arrays (s,l,r) plus parallel
 // peer-operand arrays: every conformant reference exposes a TRUE fused multiply-add
 // (__bid128_fma, decQuadFMA, mpd_qfma — all one-rounding), so FMA is NOT d128-only.
-// Built once per regime from generate_fma: FN (near ⇒ Barrett), FF (far ⇒ fits-128).
+// Built once per regime from the FMA corpus files: FN (near ⇒ Barrett), FF (far ⇒ fits-128).
 struct FmaDataset {
     std::vector<D128> s, l, r;                     // decimal128-c operands (self, lhs, rhs)
     std::vector<BID_UINT128> bs, bl, br;           // libbid operands (BID)
@@ -122,7 +129,7 @@ struct FmaDataset {
     std::vector<mpd_t*> ms, ml, mr;                // mpdecimal operands (arbitrary precision)
 };
 FmaDataset make_fma_dataset(bool far) {
-    std::vector<FmaTriple> t = generate_fma(far, kDefaultN, 0x1234567);
+    std::vector<FmaTriple> t = load_band_triples(far ? "FF" : "FN");
     FmaDataset d;
     d.s.reserve(t.size());  d.l.reserve(t.size());  d.r.reserve(t.size());
     d.bs.reserve(t.size()); d.bl.reserve(t.size()); d.br.reserve(t.size());
