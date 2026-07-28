@@ -83,6 +83,34 @@ const BinaryDataset& dataset(InputClass cls) {
     }
 }
 
+// Sign-split datasets for the add/sub alignment bands (AddSubSignSplitWorkOrder):
+// per band, a same-sign (`_ss`) and an opposite-sign (`_os`) variant with
+// magnitudes identical to each other (post-assignment over the same draw
+// sequence; see generate_binary_split). Each variant runs on BOTH add and sub —
+// add x ss / sub x os measure the add path, add x os / sub x ss the magnitude-
+// subtract path, so every cell is single-path and the sign-dispatch branch is
+// statically predicted. Memoized per (class, split) like dataset().
+const BinaryDataset& dataset_split(InputClass cls, SignSplit sp) {
+    const Profile p = swept_profile();
+    const bool same = (sp == SignSplit::Same);
+#define SPLIT_CASE(CLS)                                                          \
+    case InputClass::CLS: {                                                      \
+        if (same) { static const BinaryDataset d = make_binary_dataset(          \
+            generate_binary_split(InputClass::CLS, SignSplit::Same, kDefaultN, 0x1234567, p)); return d; } \
+        else      { static const BinaryDataset d = make_binary_dataset(          \
+            generate_binary_split(InputClass::CLS, SignSplit::Opposite, kDefaultN, 0x1234567, p)); return d; } \
+    }
+    switch (cls) {
+    SPLIT_CASE(SQ)
+    SPLIT_CASE(NQ)
+    SPLIT_CASE(MQ)
+    SPLIT_CASE(OQ)
+    SPLIT_CASE(FQ)
+    default: return dataset_N();
+    }
+#undef SPLIT_CASE
+}
+
 // FMA (self + lhs*rhs) dataset — 3-operand. d128 arrays (s,l,r) plus parallel
 // peer-operand arrays: every conformant reference exposes a TRUE fused multiply-add
 // (__bid128_fma, decQuadFMA, mpd_qfma — all one-rounding), so FMA is NOT d128-only.
@@ -224,9 +252,9 @@ const FmaDataset& fma_dataset(bool far) {
 // measure add across the alignment bands (one add body; the class selects how
 // much alignment work it does — SQ/NQ ride the in-body pack-direct fast path,
 // OQ aligns+rounds, FQ crosses into the unaligned/swamped helpers).
-#define BENCH_THR_CLASS(TAG, CLS, LIBBID_FN, D128_FN, DECQ_FN, MPD_FN)          \
+#define BENCH_THR_CLASS(TAG, DS, LIBBID_FN, D128_FN, DECQ_FN, MPD_FN)           \
     static void BM_libbid_##TAG(benchmark::State& st) {                         \
-        const auto& d = dataset(CLS);                                          \
+        const auto& d = (DS);                                                  \
         _IDEC_flags fl = 0;                                                     \
         for (auto _ : st)                                                       \
             for (std::size_t i = 0; i < d.size(); ++i) {                        \
@@ -238,7 +266,7 @@ const FmaDataset& fma_dataset(bool far) {
         benchmark::DoNotOptimize(fl);                                           \
     }                                                                           \
     static void BM_d128_##TAG(benchmark::State& st) {                           \
-        const auto& d = dataset(CLS);                                          \
+        const auto& d = (DS);                                                  \
         Flags fl = flags_make();                                               \
         Context ctx = make_ctx(&fl);                                            \
         for (auto _ : st)                                                       \
@@ -250,7 +278,7 @@ const FmaDataset& fma_dataset(bool far) {
         benchmark::DoNotOptimize(fl);                                           \
     }                                                                           \
     static void BM_decq_##TAG(benchmark::State& st) {                           \
-        const auto& d = dataset(CLS);                                          \
+        const auto& d = (DS);                                                  \
         decContext* qc = bench::decquad_ctx();                                  \
         for (auto _ : st)                                                       \
             for (std::size_t i = 0; i < d.size(); ++i) {                        \
@@ -260,7 +288,7 @@ const FmaDataset& fma_dataset(bool far) {
         st.SetItemsProcessed((int64_t)st.iterations() * d.size());            \
     }                                                                           \
     static void BM_mpd_##TAG(benchmark::State& st) {                            \
-        const auto& d = dataset(CLS);                                          \
+        const auto& d = (DS);                                                  \
         const mpd_context_t* mc = bench::mpd_ctx();                             \
         uint32_t status = 0;                                                    \
         mpd_t* r = mpd_qnew();                                                  \
@@ -315,26 +343,38 @@ const FmaDataset& fma_dataset(bool far) {
 // which is skewed toward the far/unaligned path. (_lat below stays near-unit =
 // aligned fast path.) Operand widths follow the active SWEPT_PROFILE (default
 // P-gen ≈ digit-length 1..34); P-fin uses the MIX band and P-max pins 33..34.
-// See www/BenchmarkMatrix.md §2.1.
-BENCH_THR_CLASS(add_SQ, InputClass::SQ, __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
-BENCH_THR_CLASS(add_NQ, InputClass::NQ, __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
-BENCH_THR_CLASS(add_MQ, InputClass::MQ, __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
-BENCH_THR_CLASS(add_OQ, InputClass::OQ, __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
-BENCH_THR_CLASS(add_FQ, InputClass::FQ, __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
+// Every add/sub band is sign-split into _ss (same-sign) / _os (opposite-sign)
+// dataset variants so each cell measures ONE path (AddSubSignSplitWorkOrder);
+// see dataset_split() above. See www/BenchmarkMatrix.md §2.1/§3.1.
+BENCH_THR_CLASS(add_SQ_ss, dataset_split(InputClass::SQ, SignSplit::Same), __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
+BENCH_THR_CLASS(add_SQ_os, dataset_split(InputClass::SQ, SignSplit::Opposite), __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
+BENCH_THR_CLASS(add_NQ_ss, dataset_split(InputClass::NQ, SignSplit::Same), __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
+BENCH_THR_CLASS(add_NQ_os, dataset_split(InputClass::NQ, SignSplit::Opposite), __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
+BENCH_THR_CLASS(add_MQ_ss, dataset_split(InputClass::MQ, SignSplit::Same), __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
+BENCH_THR_CLASS(add_MQ_os, dataset_split(InputClass::MQ, SignSplit::Opposite), __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
+BENCH_THR_CLASS(add_OQ_ss, dataset_split(InputClass::OQ, SignSplit::Same), __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
+BENCH_THR_CLASS(add_OQ_os, dataset_split(InputClass::OQ, SignSplit::Opposite), __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
+BENCH_THR_CLASS(add_FQ_ss, dataset_split(InputClass::FQ, SignSplit::Same), __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
+BENCH_THR_CLASS(add_FQ_os, dataset_split(InputClass::FQ, SignSplit::Opposite), __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
 
-// sub: same alignment split. d128 subtract is x + (-y), so SQ/NQ/OQ/FQ hit the
-// same fast/unaligned paths as add but with the opposite like/unlike-sign branch.
-BENCH_THR_CLASS(sub_SQ, InputClass::SQ, __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
-BENCH_THR_CLASS(sub_NQ, InputClass::NQ, __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
-BENCH_THR_CLASS(sub_MQ, InputClass::MQ, __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
-BENCH_THR_CLASS(sub_OQ, InputClass::OQ, __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
-BENCH_THR_CLASS(sub_FQ, InputClass::FQ, __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
+// sub: same alignment split. d128 subtract is x + (-y), so sub x ss lands on the
+// magnitude-subtract path and sub x os on the add path — the mirror of add's cells.
+BENCH_THR_CLASS(sub_SQ_ss, dataset_split(InputClass::SQ, SignSplit::Same), __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
+BENCH_THR_CLASS(sub_SQ_os, dataset_split(InputClass::SQ, SignSplit::Opposite), __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
+BENCH_THR_CLASS(sub_NQ_ss, dataset_split(InputClass::NQ, SignSplit::Same), __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
+BENCH_THR_CLASS(sub_NQ_os, dataset_split(InputClass::NQ, SignSplit::Opposite), __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
+BENCH_THR_CLASS(sub_MQ_ss, dataset_split(InputClass::MQ, SignSplit::Same), __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
+BENCH_THR_CLASS(sub_MQ_os, dataset_split(InputClass::MQ, SignSplit::Opposite), __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
+BENCH_THR_CLASS(sub_OQ_ss, dataset_split(InputClass::OQ, SignSplit::Same), __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
+BENCH_THR_CLASS(sub_OQ_os, dataset_split(InputClass::OQ, SignSplit::Opposite), __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
+BENCH_THR_CLASS(sub_FQ_ss, dataset_split(InputClass::FQ, SignSplit::Same), __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
+BENCH_THR_CLASS(sub_FQ_os, dataset_split(InputClass::FQ, SignSplit::Opposite), __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
 
 // P-fin add/sub: the single realistic financial MIX band (InputClass::FM) replaces
 // SQ/NQ/OQ/FQ under the 64-bit money profile. Always generated under P-fin; the
 // per-profile filter in main() selects it only for the P-fin run.
-BENCH_THR_CLASS(add_MIX, InputClass::FM, __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
-BENCH_THR_CLASS(sub_MIX, InputClass::FM, __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
+BENCH_THR_CLASS(add_MIX, dataset(InputClass::FM), __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd);
+BENCH_THR_CLASS(sub_MIX, dataset(InputClass::FM), __bid128_sub, d128_subtract_ctx, decQuadSubtract, mpd_qsub);
 
 BENCH_BINARY(add, __bid128_add, d128_add_ctx, decQuadAdd, mpd_qadd); // class-N blend + lat
 BENCH_BINARY(mul, __bid128_mul, d128_multiply_ctx, decQuadMultiply, mpd_qmul);
@@ -342,33 +382,43 @@ BENCH_BINARY(div, __bid128_div, d128_divide_ctx, decQuadDivide, mpd_qdiv);
 
 // mul: split by product digitLen (CP ≤34 no-scale / WP 35-38 128-bit rmp10 /
 // XP >38 256-bit rmp10). See www/BenchmarkMatrix.md §3.2.
-BENCH_THR_CLASS(mul_CP, InputClass::CP, __bid128_mul, d128_multiply_ctx, decQuadMultiply, mpd_qmul);
-BENCH_THR_CLASS(mul_WP, InputClass::WP, __bid128_mul, d128_multiply_ctx, decQuadMultiply, mpd_qmul);
-BENCH_THR_CLASS(mul_XP, InputClass::XP, __bid128_mul, d128_multiply_ctx, decQuadMultiply, mpd_qmul);
+BENCH_THR_CLASS(mul_CP, dataset(InputClass::CP), __bid128_mul, d128_multiply_ctx, decQuadMultiply, mpd_qmul);
+BENCH_THR_CLASS(mul_WP, dataset(InputClass::WP), __bid128_mul, d128_multiply_ctx, decQuadMultiply, mpd_qmul);
+BENCH_THR_CLASS(mul_XP, dataset(InputClass::XP), __bid128_mul, d128_multiply_ctx, decQuadMultiply, mpd_qmul);
 
 // div: split by divisor digitLen (CD 1-4 128÷64 / WD 5-19 256÷64 / XD 20-34
 // 256÷128 Möller–Granlund). Scaled dividend = 34 + digitLen(y). §3.3.
-BENCH_THR_CLASS(div_CD, InputClass::CD, __bid128_div, d128_divide_ctx, decQuadDivide, mpd_qdiv);
-BENCH_THR_CLASS(div_WD, InputClass::WD, __bid128_div, d128_divide_ctx, decQuadDivide, mpd_qdiv);
-BENCH_THR_CLASS(div_XD, InputClass::XD, __bid128_div, d128_divide_ctx, decQuadDivide, mpd_qdiv);
+BENCH_THR_CLASS(div_CD, dataset(InputClass::CD), __bid128_div, d128_divide_ctx, decQuadDivide, mpd_qdiv);
+BENCH_THR_CLASS(div_WD, dataset(InputClass::WD), __bid128_div, d128_divide_ctx, decQuadDivide, mpd_qdiv);
+BENCH_THR_CLASS(div_XD, dataset(InputClass::XD), __bid128_div, d128_divide_ctx, decQuadDivide, mpd_qdiv);
 // Value-driven divide paths (residue EXACT): ET = exact/terminating (CD-width divisor,
 // isolates the trailing-zero strip vs CD); PT = power-of-ten divisor (CD kernel). §3.3.
-BENCH_THR_CLASS(div_ET, InputClass::ET, __bid128_div, d128_divide_ctx, decQuadDivide, mpd_qdiv);
-BENCH_THR_CLASS(div_PT, InputClass::PT, __bid128_div, d128_divide_ctx, decQuadDivide, mpd_qdiv);
+BENCH_THR_CLASS(div_ET, dataset(InputClass::ET), __bid128_div, d128_divide_ctx, decQuadDivide, mpd_qdiv);
+BENCH_THR_CLASS(div_PT, dataset(InputClass::PT), __bid128_div, d128_divide_ctx, decQuadDivide, mpd_qdiv);
 
 // Lower rungs (tte/rnd) beside the ctx rows above: C-native, same datasets. The
 // flag-sink-cost comparison the discussion is about — each rung's row sits next
 // to its _ctx sibling.
-BENCH_RUNGS_C(add_SQ, dataset(InputClass::SQ), d128_add_tte, d128_add_rnd);
-BENCH_RUNGS_C(add_NQ, dataset(InputClass::NQ), d128_add_tte, d128_add_rnd);
-BENCH_RUNGS_C(add_MQ, dataset(InputClass::MQ), d128_add_tte, d128_add_rnd);
-BENCH_RUNGS_C(add_OQ, dataset(InputClass::OQ), d128_add_tte, d128_add_rnd);
-BENCH_RUNGS_C(add_FQ, dataset(InputClass::FQ), d128_add_tte, d128_add_rnd);
-BENCH_RUNGS_C(sub_SQ, dataset(InputClass::SQ), d128_subtract_tte, d128_subtract_rnd);
-BENCH_RUNGS_C(sub_NQ, dataset(InputClass::NQ), d128_subtract_tte, d128_subtract_rnd);
-BENCH_RUNGS_C(sub_MQ, dataset(InputClass::MQ), d128_subtract_tte, d128_subtract_rnd);
-BENCH_RUNGS_C(sub_OQ, dataset(InputClass::OQ), d128_subtract_tte, d128_subtract_rnd);
-BENCH_RUNGS_C(sub_FQ, dataset(InputClass::FQ), d128_subtract_tte, d128_subtract_rnd);
+BENCH_RUNGS_C(add_SQ_ss, dataset_split(InputClass::SQ, SignSplit::Same), d128_add_tte, d128_add_rnd);
+BENCH_RUNGS_C(add_SQ_os, dataset_split(InputClass::SQ, SignSplit::Opposite), d128_add_tte, d128_add_rnd);
+BENCH_RUNGS_C(add_NQ_ss, dataset_split(InputClass::NQ, SignSplit::Same), d128_add_tte, d128_add_rnd);
+BENCH_RUNGS_C(add_NQ_os, dataset_split(InputClass::NQ, SignSplit::Opposite), d128_add_tte, d128_add_rnd);
+BENCH_RUNGS_C(add_MQ_ss, dataset_split(InputClass::MQ, SignSplit::Same), d128_add_tte, d128_add_rnd);
+BENCH_RUNGS_C(add_MQ_os, dataset_split(InputClass::MQ, SignSplit::Opposite), d128_add_tte, d128_add_rnd);
+BENCH_RUNGS_C(add_OQ_ss, dataset_split(InputClass::OQ, SignSplit::Same), d128_add_tte, d128_add_rnd);
+BENCH_RUNGS_C(add_OQ_os, dataset_split(InputClass::OQ, SignSplit::Opposite), d128_add_tte, d128_add_rnd);
+BENCH_RUNGS_C(add_FQ_ss, dataset_split(InputClass::FQ, SignSplit::Same), d128_add_tte, d128_add_rnd);
+BENCH_RUNGS_C(add_FQ_os, dataset_split(InputClass::FQ, SignSplit::Opposite), d128_add_tte, d128_add_rnd);
+BENCH_RUNGS_C(sub_SQ_ss, dataset_split(InputClass::SQ, SignSplit::Same), d128_subtract_tte, d128_subtract_rnd);
+BENCH_RUNGS_C(sub_SQ_os, dataset_split(InputClass::SQ, SignSplit::Opposite), d128_subtract_tte, d128_subtract_rnd);
+BENCH_RUNGS_C(sub_NQ_ss, dataset_split(InputClass::NQ, SignSplit::Same), d128_subtract_tte, d128_subtract_rnd);
+BENCH_RUNGS_C(sub_NQ_os, dataset_split(InputClass::NQ, SignSplit::Opposite), d128_subtract_tte, d128_subtract_rnd);
+BENCH_RUNGS_C(sub_MQ_ss, dataset_split(InputClass::MQ, SignSplit::Same), d128_subtract_tte, d128_subtract_rnd);
+BENCH_RUNGS_C(sub_MQ_os, dataset_split(InputClass::MQ, SignSplit::Opposite), d128_subtract_tte, d128_subtract_rnd);
+BENCH_RUNGS_C(sub_OQ_ss, dataset_split(InputClass::OQ, SignSplit::Same), d128_subtract_tte, d128_subtract_rnd);
+BENCH_RUNGS_C(sub_OQ_os, dataset_split(InputClass::OQ, SignSplit::Opposite), d128_subtract_tte, d128_subtract_rnd);
+BENCH_RUNGS_C(sub_FQ_ss, dataset_split(InputClass::FQ, SignSplit::Same), d128_subtract_tte, d128_subtract_rnd);
+BENCH_RUNGS_C(sub_FQ_os, dataset_split(InputClass::FQ, SignSplit::Opposite), d128_subtract_tte, d128_subtract_rnd);
 BENCH_RUNGS_C(add_MIX, dataset(InputClass::FM), d128_add_tte, d128_add_rnd);
 BENCH_RUNGS_C(sub_MIX, dataset(InputClass::FM), d128_subtract_tte, d128_subtract_rnd);
 BENCH_RUNGS_C(mul,    dataset_N(),             d128_multiply_tte, d128_multiply_rnd);

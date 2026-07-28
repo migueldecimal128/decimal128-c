@@ -370,6 +370,22 @@ std::vector<BinaryPair> generate_binary(InputClass cls, std::size_t n, uint64_t 
     return out;
 }
 
+// Sign-split post-assignment (see bid_inputs.hpp). The BID sign is bit 63 of the
+// high limb; the generated draw sequence is untouched, so magnitudes stay
+// byte-identical to the unsplit stream and between the two variants.
+std::vector<BinaryPair> generate_binary_split(InputClass cls, SignSplit split,
+                                              std::size_t n, uint64_t seed,
+                                              Profile profile) {
+    std::vector<BinaryPair> out = generate_binary(cls, n, seed, profile);
+    constexpr uint64_t kSignBit = 1ull << 63;
+    for (BinaryPair& p : out) {
+        uint64_t s = p.first.hi & kSignBit;                     // pair sign = x's draw
+        uint64_t ys = (split == SignSplit::Same) ? s : (s ^ kSignBit);
+        p.second.hi = (p.second.hi & ~kSignBit) | ys;           // y's draw discarded
+    }
+    return out;
+}
+
 // FMA (self + lhs*rhs) triples. lhs/rhs are 33–34-digit coefficients at a fixed
 // small exponent ⇒ the product is genuinely wide (~66–68 sig digits, value ~1e9
 // spanning exp ~9..-58). `self` is a 1–3-digit coefficient whose exponent picks

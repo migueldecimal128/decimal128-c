@@ -10,8 +10,11 @@
 // the operands the C bench (bench_main.cpp) already sweeps, since both draw from
 // generate_binary(cls) with the same default seed/N.
 //
-// Output: one file per band, <outdir>/<profile>/<band>.txt, each data line a
-// space-separated operand pair "<x> <y>". Header comments record band/profile/
+// Output: one file per band, <outdir>/<profile>/<band>.txt — except the add/sub
+// alignment bands, which emit a sign-split dataset PAIR <band>_ss.txt (same-sign)
+// + <band>_os.txt (opposite-sign) with identical magnitudes
+// (AddSubSignSplitWorkOrder). Each data line is a space-separated operand pair
+// "<x> <y>". Header comments record band/profile/
 // seed/count. Profiles: only P-gen (digit-length-uniform 1..34) is emitted today
 // — it is exactly what the C generators produce and what the bench measures. The
 // P-fin (64-bit) and P-max (34-digit) profiles are a follow-up (they need a
@@ -55,27 +58,29 @@ struct Band {
     InputClass cls;
     const char* name;
     const char* desc; // human expansion of the two-letter code (written into the file)
+    bool signSplit;   // add/sub alignment band -> emit _ss/_os dataset pair
+                      // (AddSubSignSplitWorkOrder) instead of one blended file
 };
 
 // The 12 binary bands the cross-port sweep headlines (BenchmarkMatrix §3.1–3.3):
 // add/sub alignment SQ/NQ/OQ/FQ, mul product-width CP/WP/XP, div divisor-width
 // CD/WD/XD plus value-driven ET/PT. add and sub share one operand distribution
-// per band, so a single file per band serves both ops.
+// per band, so a single file (or _ss/_os file pair) per band serves both ops.
 const Band kBands[] = {
-    {InputClass::SQ, "SQ", "Same QExponent (delta=0; pack-direct fast path)"},
-    {InputClass::NQ, "NQ", "Near QExponent (1<=delta<=4, no rounding; pack-direct path; compact)"},
-    {InputClass::MQ, "MQ", "Middle QExponent (delta>4, no rounding; qAlignDelta>4 path; compact)"},
-    {InputClass::OQ, "OQ", "Overlapping QExponent (align + round; heaviest add/sub path)"},
-    {InputClass::FQ, "FQ", "Far QExponent (smaller operand fully swamped)"},
-    {InputClass::CP, "CP", "Compact Product (<=34 digits; no scaling)"},
-    {InputClass::WP, "WP", "Wide Product (35-38 digits; 128-bit recipmul)"},
-    {InputClass::XP, "XP", "eXtra-wide Product (>38 digits; 256-bit recipmul)"},
-    {InputClass::CD, "CD", "Compact Divide (divisor 1-4 digits; 128/64)"},
-    {InputClass::WD, "WD", "Wide Divide (divisor 5-19 digits; 256/64)"},
-    {InputClass::XD, "XD", "eXtra Divide (divisor 20-34 digits; 256/128 Moller-Granlund)"},
-    {InputClass::ET, "ET", "Exact/Terminating divide (x = y*q exact; residue exact + trailing-zero strip)"},
-    {InputClass::PT, "PT", "Power-of-Ten divisor (y = 10^k; exponent-only exact result)"},
-    {InputClass::FM, "MIX", "Financial add/sub mix (P-fin; currency quantum {0,-2,-4,-6}, 75% same qExp / 25% independent)"},
+    {InputClass::SQ, "SQ", "Same QExponent (delta=0; pack-direct fast path)", true},
+    {InputClass::NQ, "NQ", "Near QExponent (1<=delta<=4, no rounding; pack-direct path; compact)", true},
+    {InputClass::MQ, "MQ", "Middle QExponent (delta>4, no rounding; qAlignDelta>4 path; compact)", true},
+    {InputClass::OQ, "OQ", "Overlapping QExponent (align + round; heaviest add/sub path)", true},
+    {InputClass::FQ, "FQ", "Far QExponent (smaller operand fully swamped)", true},
+    {InputClass::CP, "CP", "Compact Product (<=34 digits; no scaling)", false},
+    {InputClass::WP, "WP", "Wide Product (35-38 digits; 128-bit recipmul)", false},
+    {InputClass::XP, "XP", "eXtra-wide Product (>38 digits; 256-bit recipmul)", false},
+    {InputClass::CD, "CD", "Compact Divide (divisor 1-4 digits; 128/64)", false},
+    {InputClass::WD, "WD", "Wide Divide (divisor 5-19 digits; 256/64)", false},
+    {InputClass::XD, "XD", "eXtra Divide (divisor 20-34 digits; 256/128 Moller-Granlund)", false},
+    {InputClass::ET, "ET", "Exact/Terminating divide (x = y*q exact; residue exact + trailing-zero strip)", false},
+    {InputClass::PT, "PT", "Power-of-Ten divisor (y = 10^k; exponent-only exact result)", false},
+    {InputClass::FM, "MIX", "Financial add/sub mix (P-fin; currency quantum {0,-2,-4,-6}, 75% same qExp / 25% independent)", false},
 };
 
 // A magnitude profile (BenchmarkMatrix.md §2.1) and the bands feasible under it.
@@ -108,20 +113,19 @@ void ensure_dir(const std::string& path) {
     }
 }
 
-bool dump_band(const std::string& dir, const ProfileSpec& ps, const Band& b,
-               uint64_t seed) {
-    // seed/N match generate_binary's defaults so P-gen equals the bench's
-    // dataset(cls) operands exactly; the profile clamps operand widths.
-    std::vector<BinaryPair> pairs = generate_binary(b.cls, kDefaultN, seed, ps.prof);
-    std::string path = dir + "/" + b.name + ".txt";
+bool write_band_file(const std::string& dir, const ProfileSpec& ps,
+                     const std::string& fileName, const char* bandName,
+                     const std::string& desc, uint64_t seed,
+                     const std::vector<BinaryPair>& pairs) {
+    std::string path = dir + "/" + fileName + ".txt";
     FILE* f = std::fopen(path.c_str(), "w");
     if (!f) {
         std::fprintf(stderr, "open %s: %s\n", path.c_str(), std::strerror(errno));
         return false;
     }
     std::fprintf(f, "# swept corpus: band=%s profile=%s seed=0x%llx count=%zu\n",
-                 b.name, ps.name, (unsigned long long)seed, pairs.size());
-    std::fprintf(f, "# %s = %s\n", b.name, b.desc);
+                 fileName.c_str(), ps.name, (unsigned long long)seed, pairs.size());
+    std::fprintf(f, "# %s = %s\n", bandName, desc.c_str());
     std::fprintf(f, "# format: two space-separated canonical decimal strings per "
                     "line (operand x, operand y)\n");
     for (const auto& p : pairs) {
@@ -130,8 +134,32 @@ bool dump_band(const std::string& dir, const ProfileSpec& ps, const Band& b,
         std::fprintf(f, "%s %s\n", sx.c_str(), sy.c_str());
     }
     std::fclose(f);
-    std::fprintf(stderr, "  %s/%s.txt (%zu pairs)\n", ps.name, b.name, pairs.size());
+    std::fprintf(stderr, "  %s/%s.txt (%zu pairs)\n", ps.name, fileName.c_str(), pairs.size());
     return true;
+}
+
+bool dump_band(const std::string& dir, const ProfileSpec& ps, const Band& b,
+               uint64_t seed) {
+    // seed/N match generate_binary's defaults so P-gen equals the bench's
+    // dataset(cls) operands exactly; the profile clamps operand widths.
+    if (b.signSplit) {
+        // Add/sub alignment band: emit the _ss/_os dataset pair
+        // (AddSubSignSplitWorkOrder). Magnitudes are identical between the two
+        // files (and to the retired unsplit stream); only the sign relation differs.
+        std::vector<BinaryPair> ss =
+            generate_binary_split(b.cls, SignSplit::Same, kDefaultN, seed, ps.prof);
+        std::vector<BinaryPair> os =
+            generate_binary_split(b.cls, SignSplit::Opposite, kDefaultN, seed, ps.prof);
+        bool ok = write_band_file(dir, ps, std::string(b.name) + "_ss", b.name,
+                                  std::string(b.desc) + "; same-sign pair (pure add path on add, subtract path on sub)",
+                                  seed, ss);
+        ok &= write_band_file(dir, ps, std::string(b.name) + "_os", b.name,
+                              std::string(b.desc) + "; opposite-sign pair (subtract path on add, add path on sub)",
+                              seed, os);
+        return ok;
+    }
+    std::vector<BinaryPair> pairs = generate_binary(b.cls, kDefaultN, seed, ps.prof);
+    return write_band_file(dir, ps, b.name, b.name, b.desc, seed, pairs);
 }
 
 // FMA is regime-based (3-operand self + lhs*rhs), not a magnitude profile, so it

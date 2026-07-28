@@ -103,6 +103,23 @@ std::vector<BinaryPair> generate_binary(InputClass cls, std::size_t n = kDefault
                                         uint64_t seed = 0x1234567,
                                         Profile profile = Profile::P_gen);
 
+// Sign-split datasets for the add/sub alignment bands (AddSubSignSplitWorkOrder):
+// the effective operation is op × sign(x) × sign(y), so a 50/50-signed stream
+// makes every add/sub cell a blend of the like-sign add path and the unlike-sign
+// magnitude-subtract path. The split makes the sign RELATION an explicit corpus
+// axis: Same (`_ss`) pairs both operands on one 50/50 draw; Opposite (`_os`)
+// negates y relative to x. Post-assignment over generate_binary's output — the
+// pair sign is x's drawn sign, y's draw is discarded — so magnitudes are
+// byte-identical to the unsplit stream (and between the two variants).
+enum class SignSplit {
+    Same,     // sign(y) := sign(x)  — add measures the add path, sub the subtract path
+    Opposite  // sign(y) := !sign(x) — the same kernels through the other op's entry
+};
+std::vector<BinaryPair> generate_binary_split(InputClass cls, SignSplit split,
+                                              std::size_t n = kDefaultN,
+                                              uint64_t seed = 0x1234567,
+                                              Profile profile = Profile::P_gen);
+
 // FMA (self + lhs*rhs) operand triple. lhs/rhs are wide (33–34 digit) ⇒ the
 // product is genuinely wide (~68 significant digits). `self`'s exponent selects
 // the finalize path — the only FMA cost distinction that matters (BenchmarkMatrix

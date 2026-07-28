@@ -94,16 +94,33 @@ int main() {
         while (bs >> name) {
             const Band* b = find_band(name);
             if (!b) { std::fprintf(stderr, "  unknown band %s\n", name.c_str()); ++bad; continue; }
-            std::vector<BinaryPair> pairs = generate_binary(b->cls, bench::kDefaultN, 0x1234567, ps.prof);
-            long long band_bad = 0;
-            for (const auto& p : pairs) {
-                if (!roundtrip_ok(p.first,  b->name))  ++band_bad;
-                if (!roundtrip_ok(p.second, b->name))  ++band_bad;
-                checked += 2;
+            // Add/sub alignment bands ship as sign-split _ss/_os dataset pairs
+            // (AddSubSignSplitWorkOrder) — verify exactly what dump_corpus emits.
+            const bool signSplit =
+                (b->cls == InputClass::SQ || b->cls == InputClass::NQ ||
+                 b->cls == InputClass::MQ || b->cls == InputClass::OQ ||
+                 b->cls == InputClass::FQ);
+            struct Variant { const char* suffix; std::vector<BinaryPair> pairs; };
+            std::vector<Variant> variants;
+            if (signSplit) {
+                variants.push_back({"_ss", generate_binary_split(b->cls, SignSplit::Same,
+                                            bench::kDefaultN, 0x1234567, ps.prof)});
+                variants.push_back({"_os", generate_binary_split(b->cls, SignSplit::Opposite,
+                                            bench::kDefaultN, 0x1234567, ps.prof)});
+            } else {
+                variants.push_back({"", generate_binary(b->cls, bench::kDefaultN, 0x1234567, ps.prof)});
             }
-            std::fprintf(stderr, "  %s/%s: %zu pairs, %lld mismatches\n",
-                         ps.name, b->name, pairs.size(), band_bad);
-            bad += band_bad;
+            for (const Variant& v : variants) {
+                long long band_bad = 0;
+                for (const auto& p : v.pairs) {
+                    if (!roundtrip_ok(p.first,  b->name))  ++band_bad;
+                    if (!roundtrip_ok(p.second, b->name))  ++band_bad;
+                    checked += 2;
+                }
+                std::fprintf(stderr, "  %s/%s%s: %zu pairs, %lld mismatches\n",
+                             ps.name, b->name, v.suffix, v.pairs.size(), band_bad);
+                bad += band_bad;
+            }
         }
     }
     // FMA (regime-based, 3-operand self+lhs*rhs) — verify each operand round-trips.
