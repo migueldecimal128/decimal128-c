@@ -124,6 +124,9 @@ static FiniteParseResult parseFiniteValueText(bool sign, uint8_t chFirst, Txt *t
             if (hasDot) {
                 return finiteFailure(PARSE_STATUS_DOUBLE_DOT);
             }
+            if (chPrev == ascii_underbar) {
+                return finiteFailure(PARSE_STATUS_INVALID_UNDERSCORE_LOCATION);
+            }
             hasDot = true;
 
         } else if (ch == ascii_underbar) {
@@ -141,6 +144,9 @@ static FiniteParseResult parseFiniteValueText(bool sign, uint8_t chFirst, Txt *t
     // finished with coefficient chars, if any
     if (!hasCoefficientDigit) {
         return finiteFailure(PARSE_STATUS_NO_COEFFICIENT_DIGIT);
+    }
+    if (chPrev == ascii_underbar) {
+        return finiteFailure(PARSE_STATUS_INVALID_UNDERSCORE_LOCATION);
     }
     // we have at least one coefficient digit
     if ((ch | 0x20) == ascii_e) {
