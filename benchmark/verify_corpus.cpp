@@ -23,7 +23,7 @@
 
 extern "C" {
 #include "D128Parse.h"
-#include "D128SerdeBid.h"
+#include "D128CodecBid.h"
 #include "U128.h"
 }
 

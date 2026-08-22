@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-#ifndef DECIMAL128C_CORE_D128SERDEDPD_H
-#define DECIMAL128C_CORE_D128SERDEDPD_H
+#ifndef DECIMAL128C_CORE_D128CODECDPD_H
+#define DECIMAL128C_CORE_D128CODECDPD_H
 
 // DPD (Densely Packed Decimal) encode/decode for decimal128. The on-the-wire
 // format is 1 sign bit + 17-bit combination field G + 110-bit trailing

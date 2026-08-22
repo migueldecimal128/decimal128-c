@@ -8,7 +8,7 @@
 #include "D128.h"
 #include "D128Exp.h"
 #include "D128Log.h"
-#include "D128SerdeBid.h"
+#include "D128CodecBid.h"
 #include "Flags.h"
 #include "Round.h"
 #include "RosettaDialect.h" // rd_parseBidHex

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-#ifndef DECIMAL128C_CORE_D128SERDEBID_H
-#define DECIMAL128C_CORE_D128SERDEBID_H
+#ifndef DECIMAL128C_CORE_D128CODECBID_H
+#define DECIMAL128C_CORE_D128CODECBID_H
 
 // BID (Binary Integer Decimal) encode/decode for decimal128 (IEEE 754-2019
 // Section 3.5.2). Unlike DPD, BID stores the coefficient as a plain binary

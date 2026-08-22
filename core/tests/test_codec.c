@@ -4,10 +4,10 @@
 #include <stdio.h>
 
 #include "D128.h"
-#include "D128SerdeBid.h"
-#include "D128SerdeDpd.h"
+#include "D128CodecBid.h"
+#include "D128CodecDpd.h"
 
-// Phase B serde self-checks (no corpus oracle yet -- that arrives in R0):
+// Phase B codec self-checks (no corpus oracle yet -- that arrives in R0):
 //   * exhaustive declet codec round trip (the highest transcription risk),
 //   * BID and DPD encode->decode round trips on a spread of canonical values,
 //   * BID and DPD are wholly different code paths, so a value that round trips
@@ -169,9 +169,9 @@ int main(void) {
     checkDpd64(0x7E00000000000005ULL, d128_nan_64x64(false, true, 5, 0), "snan_payload_5");
 
     if (failures == 0) {
-        printf("serde: all checks passed\n");
+        printf("codec: all checks passed\n");
         return 0;
     }
-    fprintf(stderr, "serde: %d failure(s)\n", failures);
+    fprintf(stderr, "codec: %d failure(s)\n", failures);
     return 1;
 }

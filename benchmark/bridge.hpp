@@ -18,7 +18,7 @@
 // README) — at the cost of a cross-TU call in the timed loop.
 extern "C" {
 #include "D128.h"
-#include "D128SerdeBid.h"
+#include "D128CodecBid.h"
 #include "Context.h"
 #include "Flags.h"
 #include "Round.h"

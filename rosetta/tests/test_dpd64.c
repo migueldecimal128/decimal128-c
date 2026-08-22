@@ -16,7 +16,7 @@
 #include <stdio.h>
 
 #include "D128.h"
-#include "D128SerdeDpd.h"
+#include "D128CodecDpd.h"
 
 #ifndef TELCO_DIR
 #define TELCO_DIR "."

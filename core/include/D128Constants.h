@@ -2,7 +2,7 @@
 #ifndef DECIMAL128C_CORE_D128CONSTANTS_H
 #define DECIMAL128C_CORE_D128CONSTANTS_H
 
-// ASCII byte aliases used by the parse/print/serde text paths.
+// ASCII byte aliases used by the parse/print/codec text paths.
 //
 // The POW10_NN whole-U128 constants live in primitive/PrimitiveTables (only the
 // verify-used POW10_34 / POW10_38 survive there; every other power is read

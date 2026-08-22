@@ -7,8 +7,8 @@ add_library(core
     src/Round.c
     src/Flags.c
     src/D128.c
-    src/D128SerdeBid.c
-    src/D128SerdeDpd.c
+    src/D128CodecBid.c
+    src/D128CodecDpd.c
     src/Context.c
     src/DivPow10.c
     src/Finalize.c
@@ -59,7 +59,7 @@ target_compile_options(core PRIVATE ${DECIMAL128C_WARN_FLAGS})
 
 # --- tests ---
 # Pure-logic tests -- no GMP oracle needed.
-foreach(t test_enums test_flags test_round test_d128 test_serde test_context_signal test_finalize test_parse test_to_int64 test_quantize test_d38 test_finance test_fits_int64 test_to_uint64)
+foreach(t test_enums test_flags test_round test_d128 test_codec test_context_signal test_finalize test_parse test_to_int64 test_quantize test_d38 test_finance test_fits_int64 test_to_uint64)
     add_executable(${t} tests/${t}.c)
     target_link_libraries(${t} PRIVATE core)
     target_compile_definitions(${t} PRIVATE VERIFY_ENABLED=1)

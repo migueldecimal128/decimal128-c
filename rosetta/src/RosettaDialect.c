@@ -3,8 +3,8 @@
 
 #include <string.h>
 
-#include "D128SerdeBid.h" // d128_from_bid128
-#include "D128SerdeDpd.h" // d128_from_dpd128
+#include "D128CodecBid.h" // d128_from_bid128
+#include "D128CodecDpd.h" // d128_from_dpd128
 #include "D128Parse.h"    // d128_parse, d128_parseOrNaN
 #include "RosettaText.h"  // rt_hasPrefix
 #include "U128Arith.h"    // fromLoHi_128_64x64
