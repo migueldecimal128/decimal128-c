@@ -235,6 +235,22 @@ static D128ParseResult parseInfinityText(bool sign, uint8_t chFirst, Txt *txt) {
     return parseSuccess(d128_infinity(sign));
 }
 
+// Parse "NaN", "qNaN" or "sNaN" (case-insensitive) with an optional decimal
+// payload. The payload may be written bare (NaN123) or parenthesised
+// (NaN(123)); the two spellings produce bit-identical values.
+//
+// The parenthesised form is positional and balanced: the '(' must follow the
+// word immediately, at least one digit must appear, and the ')' must be the
+// last character of the input. So "NaN()", "NaN(1", "NaN(1]", "NaN(1)2(3)"
+// and "NaN (1)" are all rejected, and "NaN[1]" / "NaN{1}" are not this form at
+// all. The payload alphabet stays decimal digits -- this is a paren-tolerant
+// spelling of our own payload syntax, not C strtod's NAN(n-char-sequence),
+// which reads letters and underscores too. strtod also accepts "NAN()" and
+// stops early on "NAN(1"; we do neither, and it never round-trips: printf
+// emits bare "nan". The legacy base skipped brackets ANYWHERE, so it read
+// "NaN(1)2(3)" as payload 123 -- that is not this form and stays rejected.
+//
+// Rendering never emits parentheses: NaN(123) prints back as NaN123.
 static D128ParseResult parseNanText(bool sign, uint8_t chFirst, Txt *txt) {
     uint8_t ch = (uint8_t)(chFirst | 0x20);
     bool hasS = ch == ascii_s;
@@ -249,11 +265,14 @@ static D128ParseResult parseNanText(bool sign, uint8_t chFirst, Txt *txt) {
     int64_t first19accumulator = 0;
     int remainingDigitCount = 0;
     ch = txt_nextChar(txt);
+    bool hasParen = ch == ascii_lParen;
+    if (hasParen) {
+        ch = txt_nextChar(txt);
+    }
     int payloadDigitCount = 0;
-    while (ch != 0) {
-        if (ch < ascii_0 || ch > ascii_9) {
-            return parseFailure(PARSE_STATUS_FAILURE_PARSING_NAN);
-        }
+    // The loop stops ON the first non-digit rather than failing there, so the
+    // terminating character is available to the balance check below.
+    while (ch >= ascii_0 && ch <= ascii_9) {
         if (payloadDigitCount < 33) {
             int d = ch - ascii_0;
             if (payloadDigitCount < 19) {
@@ -273,6 +292,15 @@ static D128ParseResult parseNanText(bool sign, uint8_t chFirst, Txt *txt) {
         }
         payloadDigitCount += 1;
         ch = txt_nextChar(txt);
+    }
+    if (hasParen) {
+        // at least one digit, and the ')' must be the last character of the input
+        if (payloadDigitCount == 0 || ch != ascii_rParen || txt_nextChar(txt) != 0) {
+            return parseFailure(PARSE_STATUS_FAILURE_PARSING_NAN);
+        }
+    } else if (ch != 0) {
+        // unchanged: a bare payload runs to end of input
+        return parseFailure(PARSE_STATUS_FAILURE_PARSING_NAN);
     }
     U128 payload = {0};
     if (first19accumulator == 0) {
