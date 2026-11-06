@@ -20,7 +20,7 @@ static const int64_t ULP_BIAS_MAP = INT64_C(0x0E000C08);
 // (towardPositive / towardNegative) swap on a negative sign; the three
 // sign-symmetric rules are unchanged. Branchless via a packed nybble lookup
 // indexed by (sign ? 8 : 0) | code (XPlatformCoreArchitecture Section 6.4).
-static Round forMagnitude(Round rounding, bool sign) {
+Round forMagnitude(Round rounding, bool sign) {
     const int64_t magnitudeMap = INT64_C(0x0003421000043210);
     int index = ((sign) ? 8 : 0) | rounding;
     int shift = index << 2; // index * 4

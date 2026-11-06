@@ -36,7 +36,7 @@ static D128 rootnFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
     // General case: |x|^(1/n), with the sign restored for odd n.
     D128 absX = d128_abs(x);
     D128 nReciprocal = d128_divide_tte(d128_fromInt64(1), d128_fromInt64(n));
-    D128 z = d128_pow_rnd_ctxnull(absX, nReciprocal, rounding, ctxnull);
+    D128 z = d128_pow_rnd_ctxnull(absX, nReciprocal, forMagnitude(rounding, d128_signFlag(x)), ctxnull);
     return (d128_signFlag(x)) ? d128_negate(z) : z;
 }
 
