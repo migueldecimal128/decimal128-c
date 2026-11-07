@@ -69,11 +69,11 @@ static inline int64_t pow10_256_dw3(int i) { return POW10[(((POW10_QUAD_BASE + (
 #endif
 
 // Whole-value 10^p as a U128 (composed from the dword accessors). Mirrors the
-// Java/Kotlin pow10U128; used to build the POW10_34/_38 verify bounds.
+// Java/Kotlin pow10U128. C has no named whole-value POW10 constants.
 static inline U128 pow10U128(int p) { return fromLoHi_128_64x64(pow10_128_dw0(p), pow10_128_dw1(p)); }
 
 // The canonical-coefficient bound predicates over 10^34, the seam form of
-// Core's `coeff < POW10_34` / `coeff >= POW10_34` (native 128-bit operators on
+// Core's `coeff < 10^34` / `coeff >= 10^34` (native 128-bit operators on
 // Swift). Naming follows isZero_bool_128. No fixed _38 pair was added: the
 // general cmp_int_128x128_pow10 (below) serves the 10^38 and variable-power
 // compares (D40).

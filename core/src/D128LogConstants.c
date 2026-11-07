@@ -5,8 +5,8 @@
 // strings (Swift D128LogConstants). Do not edit by hand -- regenerate.
 
 const D38 D38_ONE = {.coeffLo64 = (int64_t)0x0000000000000001ULL, .coeffHi64 = (int64_t)0x0000000000000000ULL, .qExpAndSignBit = 0};      // 1
-const D38 Z_THRESHOLD = {.coeffLo64 = (int64_t)0x0000000000000002ULL, .coeffHi64 = (int64_t)0x0000000000000000ULL, .qExpAndSignBit = -4}; // 0.02
-const D38 LN10 = {.coeffLo64 = (int64_t)0x00f92d091faa68dcULL, .coeffHi64 = (int64_t)0x11529e19baaed959ULL, .qExpAndSignBit = -74};        // 2.3025850929940456840179914546843642076
+const D38 D38_Z_THRESHOLD = {.coeffLo64 = (int64_t)0x0000000000000002ULL, .coeffHi64 = (int64_t)0x0000000000000000ULL, .qExpAndSignBit = -4}; // 0.02
+const D38 D38_LN10 = {.coeffLo64 = (int64_t)0x00f92d091faa68dcULL, .coeffHi64 = (int64_t)0x11529e19baaed959ULL, .qExpAndSignBit = -74};        // 2.3025850929940456840179914546843642076
 
 const D38 padeLnPWeights[9] = {
     {(int64_t)0x0000000000000001ULL, (int64_t)0x0000000000000000ULL, 0},
@@ -42,7 +42,7 @@ const D38 padeLogQWeights[10] = {
     {(int64_t)0xefc22a5ad3aa7dbcULL, (int64_t)0x0ded11e030c53a60ULL, -80},
     {(int64_t)0xedf42f0f95d9e10aULL, (int64_t)0x0f79304e6f1407f9ULL, -84},
 };
-const D38 LN_TABLE[10] = {
+const D38 D38_LN_TABLE[10] = {
     {(int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL, 0},
     {(int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL, 0},
     {(int64_t)0x43d4c3f714899de8ULL, (int64_t)0x34258773b151f6b7ULL, -76},
@@ -54,7 +54,7 @@ const D38 LN_TABLE[10] = {
     {(int64_t)0x61263aca1fc2e292ULL, (int64_t)0x0fa4dbd5e865639dULL, -74},
     {(int64_t)0xf2cb7e00bb9520adULL, (int64_t)0x1087b35b0c5769abULL, -74},
 };
-const D38 LOG10_TABLE[10] = {
+const D38 D38_LOG10_TABLE[10] = {
     {(int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL, 0},
     {(int64_t)0x0000000000000000ULL, (int64_t)0x0000000000000000ULL, 0},
     {(int64_t)0x68f5642dab7d5095ULL, (int64_t)0x16a5a077ce18b916ULL, -76},

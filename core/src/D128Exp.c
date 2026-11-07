@@ -5,7 +5,7 @@
 
 #include "D128ExpConstants.h"
 #include "D128Log.h"          // d38_padeEval
-#include "D128LogConstants.h" // LN10
+#include "D128LogConstants.h" // D38_LN10
 #include "D38AddSub.h"        // d38_subtract
 #include "D38Div.h"           // d38_divide
 #include "D38Fma.h"           // d38_addWide
@@ -40,13 +40,13 @@ static D128 expImplFNZ(D128 x, Round rounding, Context *ctxnull) {
     D38 xd = d38_fromSignQExp_64x64(d128_signFlag(x), d128_qExp(x), x.ubdLo64, d128_hi49(x));
 
     // Range reduction: n = round(x/ln10), r = x - n*ln10.
-    D38 nDec = d38_roundToIntegralTiesToAway(d38_divide(xd, LN10));
+    D38 nDec = d38_roundToIntegralTiesToAway(d38_divide(xd, D38_LN10));
     int n = (int)d38_toLongOrMin(nDec);
     D38 r = xd;
     if (n != 0) {
         int64_t nMag = (int64_t)(uint64_t)((n < 0) ? -(int64_t)n : (int64_t)n); // |n|
-        U256 nLn10 = mul_256_256x256(LN10_50_COEFF.dw0, LN10_50_COEFF.dw1, LN10_50_COEFF.dw2,
-                                     LN10_50_COEFF.dw3, nMag, 0, 0, 0);
+        U256 nLn10 = mul_256_256x256(U256_LN10_50_COEFF.dw0, U256_LN10_50_COEFF.dw1, U256_LN10_50_COEFF.dw2,
+                                     U256_LN10_50_COEFF.dw3, nMag, 0, 0, 0);
         U256 xdCoeff = {.dw0 = xd.coeffLo64, .dw1 = xd.coeffHi64, .dw2 = 0, .dw3 = 0};
         r = d38_addWide(d38_signFlag(xd), d38_qExp(xd), xdCoeff, n > 0, LN10_50_QEXP, nLn10);
     }

@@ -4,9 +4,9 @@
 
 // ASCII byte aliases used by the parse/print/codec text paths.
 //
-// The POW10_NN whole-U128 constants live in primitive/PrimitiveTables (only the
-// verify-used POW10_34 / POW10_38 survive there; every other power is read
-// through the pow10_128_dw0/pow10_128_dw1 dword surface).
+// There are no POW10_NN whole-U128 constants: every power is read through the
+// pow10_128_dw0/pow10_128_dw1 dword surface (or pow10U128) in
+// primitive/PrimitiveTables.
 //
 // These are #defines, not an enum, so the case-sensitive A/a distinction
 // survives (an `ASCII_A` / `ASCII_a` SCREAMING_SNAKE pair would be needlessly

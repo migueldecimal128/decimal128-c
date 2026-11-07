@@ -7,8 +7,8 @@
 
 const D38 D38_EIGHT = {.coeffLo64 = (int64_t)0x0000000000000008ULL, .coeffHi64 = (int64_t)0x0000000000000000ULL, .qExpAndSignBit = 0}; // 8
 
-// ln(10) to 50 digits: LN10_50_COEFF x 10^-49 (limbs from the exact Kotlin value).
-const U256 LN10_50_COEFF = {
+// ln(10) to 50 digits: U256_LN10_50_COEFF x 10^-49 (limbs from the exact Kotlin value).
+const U256 U256_LN10_50_COEFF = {
     .dw0 = (int64_t)15733924570658476943ULL,
     .dw1 = (int64_t)10197472284333201977ULL,
     .dw2 = (int64_t)67666894227ULL,

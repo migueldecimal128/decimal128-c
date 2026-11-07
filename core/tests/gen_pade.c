@@ -93,13 +93,13 @@ int main(void) {
 
     printf("// ===== D128LogConstants.c body =====\n");
     emit1("D38_ONE", "1");
-    emit1("Z_THRESHOLD", "0.02");
-    emit1("LN10", "2.3025850929940456840179914546843642076");
+    emit1("D38_Z_THRESHOLD", "0.02");
+    emit1("D38_LN10", "2.3025850929940456840179914546843642076");
     emitArray("padeLnPWeights", lnP, 9, 0);
     emitArray("padeLog10PWeights", log10P, 9, 0);
     emitArray("padeLogQWeights", logQ, 10, 0);
-    emitArray("LN_TABLE", lnTable, 10, 0);
-    emitArray("LOG10_TABLE", log10Table, 10, 0);
+    emitArray("D38_LN_TABLE", lnTable, 10, 0);
+    emitArray("D38_LOG10_TABLE", log10Table, 10, 0);
     printf("\n// ===== D128ExpConstants.c body =====\n");
     emit1("D38_EIGHT", "8");
     emitArray("padeExpPWeights", expP, 10, 0);
