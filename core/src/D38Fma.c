@@ -15,12 +15,23 @@ static int imin(int a, int b) { return (a < b) ? a : b; }
 static int imax(int a, int b) { return (a > b) ? a : b; }
 static bool u256IsZero(U256 v) { return (v.dw0 | v.dw1 | v.dw2 | v.dw3) == 0; }
 
+// D38_EXACT_ALIGN_DIGITS bounds how far m may be scaled up so that alignment is exact.
+// Both operands are then below 10^76 (callers pass at most 76-digit coefficients),
+// so their sum is below 2*10^76 < 2^256.
+static const int D38_EXACT_ALIGN_DIGITS = 76;
+
+// |m| + |n| >= |m|, no cancellation. If scaling m by the whole exponent gap keeps it
+// within D38_EXACT_ALIGN_DIGITS, the alignment is exact and d38_finalize_256 does the
+// only divide. Otherwise m is scaled toward 38 digits and n is aligned down (its
+// truncated tail captured as residue).
 static D38 d38_addWideLikeSign(bool sign, int mQ, U256 mCoeff, int nQ, U256 nCoeff) {
     int qDelta = mQ - nQ;
     verify("", qDelta >= 0);
     int mDigitLen = digitLen_int_256(mCoeff.dw0, mCoeff.dw1, mCoeff.dw2, mCoeff.dw3);
-    int headroom = imax(0, 38 - mDigitLen);
-    int shiftLeft = imin(qDelta, headroom);
+    int shiftLeft = qDelta;
+    if (qDelta > D38_EXACT_ALIGN_DIGITS - mDigitLen) {
+        shiftLeft = imin(qDelta, imax(0, 38 - mDigitLen));
+    }
 
     U256 mAligned = (shiftLeft == 0)
                         ? mCoeff

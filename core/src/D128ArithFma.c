@@ -168,6 +168,16 @@ static D128 fmaFnzFnzZer_ctxnull(bool prodSign, int prodQ, U256 prod, D128 a, Ro
     return productD128;
 }
 
+// FMA_EXACT_ALIGN_DIGITS is how far the larger-exponent operand may be scaled up so
+// that alignment is exact. If scaling m by the whole exponent gap keeps it within
+// this many digits, m is scaled all the way, nothing is shifted off n, and
+// finalize_256 does the one and only divide. Any bound up to 76 is correct (both
+// aligned operands are then below 10^76, so their sum is below 2*10^76 < 2^256);
+// 69 covers the product's 68 digits plus one, and measured the same as 71.
+// Past it, m is scaled only toward the 34-digit result precision and n is shifted
+// right with a residue, which keeps the far-addend case on finalize's 128-bit path.
+static const int FMA_EXACT_ALIGN_DIGITS = 69;
+
 static D128 addWideAndFinalize_rnd_ctxnull(bool prodSign, int prodQ, U256 prodCoeff, bool aSign,
                                        int aQ, U256 aCoeff, bool zeroSign, Round rounding,
                                        Context *ctxnull) {
@@ -196,8 +206,10 @@ static D128 addWideAndFinalizeLikeSign_rnd_ctxnull(bool sign, int mQ, U256 mCoef
     verify("", qDelta >= 0);
 
     int mDigitLen = digitLen_int_256(mCoeff.dw0, mCoeff.dw1, mCoeff.dw2, mCoeff.dw3);
-    int headroom = imax(0, 34 - mDigitLen);
-    int shiftLeft = imin(qDelta, headroom);
+    int shiftLeft = qDelta;
+    if (qDelta > FMA_EXACT_ALIGN_DIGITS - mDigitLen) {
+        shiftLeft = imin(qDelta, imax(0, 34 - mDigitLen));
+    }
 
     U256 mAligned = (shiftLeft == 0)
                         ? mCoeff
@@ -221,11 +233,13 @@ static D128 addWideAndFinalizeUnlikeSign_rnd_ctxnull(bool mSign, int mQ, U256 mC
     verify("", qDelta >= 0);
 
     int mDigitLen = digitLen_int_256(mCoeff.dw0, mCoeff.dw1, mCoeff.dw2, mCoeff.dw3);
-    int nDigitLen = digitLen_int_256(nCoeff.dw0, nCoeff.dw1, nCoeff.dw2, nCoeff.dw3);
-    int maxCancellation = imin(mDigitLen, nDigitLen);
-    int guardDigit = 1;
-    int headroom = imax(0, 34 + maxCancellation + guardDigit - mDigitLen);
-    int shiftLeft = imin(qDelta, headroom);
+    int shiftLeft = qDelta;
+    if (qDelta > FMA_EXACT_ALIGN_DIGITS - mDigitLen) {
+        int nDigitLen = digitLen_int_256(nCoeff.dw0, nCoeff.dw1, nCoeff.dw2, nCoeff.dw3);
+        int maxCancellation = imin(mDigitLen, nDigitLen);
+        int guardDigit = 1;
+        shiftLeft = imin(qDelta, imax(0, 34 + maxCancellation + guardDigit - mDigitLen));
+    }
 
     U256 mAligned = (shiftLeft == 0)
                         ? mCoeff
