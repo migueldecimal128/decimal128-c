@@ -40,6 +40,41 @@ static inline Quot128Rem64 divRem_q128r64_128x64(int64_t xDw0, int64_t xDw1, int
 #endif
 }
 
+// Returns (x / y, x % y) for a 192-bit dividend (xDw2:xDw1:xDw0) and a 64-bit
+// divisor, when the quotient fits 128 bits (PrimitiveLayer.md D54). Precondition:
+// xDw2 <u y, which is exactly that bound and also excludes y == 0. Two quotient
+// words, high first. Native backend: one M&G reciprocal build + two DIV2BY1
+// steps (`__int128 / uint64` is a library call on arm64, measured slower). Synth
+// backend: two chained udiv128 steps (MSVC _udiv128 is one hardware divide).
+static inline Quot128Rem64 divRem_q128r64_192x64(int64_t xDw0, int64_t xDw1, int64_t xDw2,
+                                                 int64_t y) {
+    verify("quotient exceeds 128 bits", (uint64_t)xDw2 < (uint64_t)y);
+#if DECIMAL128_NATIVE_UINT128
+    uint64_t d = (uint64_t)y;
+    int shift = clz_int_64(y);
+    uint64_t dn = d << shift;
+    int64_t v = vReciprocal_64_64_mg((int64_t)dn);
+    uint64_t x0 = (uint64_t)xDw0, x1 = (uint64_t)xDw1, x2 = (uint64_t)xDw2;
+    uint64_t u2 = x2, u1 = x1, u0 = x0;
+    if (shift != 0) {
+        u2 = (x2 << shift) | (x1 >> (64 - shift));
+        u1 = (x1 << shift) | (x0 >> (64 - shift));
+        u0 = x0 << shift;
+    }
+    Quot64Rem64 s1 = divRem_q64r64_128x64x64_v_mg((int64_t)u2, (int64_t)u1, (int64_t)dn, v);
+    Quot64Rem64 s0 = divRem_q64r64_128x64x64_v_mg(s1.remDw0, (int64_t)u0, (int64_t)dn, v);
+    Quot128Rem64 result = {.quotDw0 = s0.quotDw0, .quotDw1 = s1.quotDw0,
+                           .remDw0 = (int64_t)((uint64_t)s0.remDw0 >> shift)};
+    return result;
+#else
+    uint64_t d = (uint64_t)y, r;
+    uint64_t q1 = udiv128((uint64_t)xDw2, (uint64_t)xDw1, d, &r);
+    uint64_t q0 = udiv128(r, (uint64_t)xDw0, d, &r);
+    Quot128Rem64 result = {.quotDw0 = (int64_t)q0, .quotDw1 = (int64_t)q1, .remDw0 = (int64_t)r};
+    return result;
+#endif
+}
+
 // Returns (x / y, x % y); y nonzero (D15).
 static inline Quot128Rem128 divRem_q128r128_128x128(int64_t xDw0, int64_t xDw1,
                                                     int64_t yDw0, int64_t yDw1) {
