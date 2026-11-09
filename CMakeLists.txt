@@ -65,3 +65,6 @@ add_subdirectory(benchmark)
 # Standalone telco benchmark
 add_subdirectory(benchmark/telco)
 
+# Transcendental microbenchmark (exp/ln/pow; D48CWorkOrder.md C-7)
+add_subdirectory(benchmark/transc)
+
