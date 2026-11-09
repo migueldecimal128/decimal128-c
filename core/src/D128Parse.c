@@ -5,7 +5,8 @@
 #include <stdint.h>
 
 #include "D128Constants.h" // ascii_*
-#include "D38.h"           // D38, d38_fromSignQExp (d38_parse)
+#include "D48.h"           // D48, d48_fromSignQExp_160 (d48_parse)
+#include "U320Mul.h"       // mulPow10_320 (d48_parse)
 #include "Finalize.h"      // finalize_128_ctxnull
 #include "ParseStatus.h"   // PARSE_STATUS_*
 #include "Residue.h"       // residueFromDecimalDigit, residueMerge
@@ -374,18 +375,57 @@ D128 d128_parseOrNaN(const char *s) {
     return D128_QNAN0;
 }
 
-// MARK: - D38 parse (exact <= 38-digit coefficient form)
+// MARK: - D48 parse (exact <= 48-digit coefficient form)
 
-D38 d38_parse(const char *s) {
-    Txt txt = {.p = s};
-    uint8_t ch = txt_nextChar(&txt);
-    bool sign = ch == ascii_minus;
-    if (ch == ascii_plus || ch == ascii_minus) {
-        ch = txt_nextChar(&txt);
+// An optional sign, digits with at most one '.', an optional exponent; at most
+// 48 significant digits. Traps on malformed or inexact input (Swift d48_parse).
+// A zero parses to D48_ZERO (the internal domain has no -0).
+D48 d48_parse(const char *s) {
+    const char *p = s;
+    bool sign = false;
+    if ((*p == '+') || (*p == '-')) {
+        sign = *p == '-';
+        p += 1;
     }
-    FiniteParseResult r = parseFiniteValueText(sign, ch, &txt, 38);
-    if (r.status == PARSE_STATUS_SUCCESS && r.residue == RESIDUE_EXACT) {
-        return d38_fromSignQExp_64x64(r.sign, r.qExp, r.coeff.dw0, r.coeff.dw1);
+    U320 coeff = u320_fromDw0(0);
+    int sigDigits = 0;
+    bool anyDigit = false;
+    int fracDigits = 0;
+    bool hasDot = false;
+    while (*p != '\0') {
+        char ch = *p;
+        if ((ch >= '0') && (ch <= '9')) {
+            anyDigit = true;
+            if (hasDot) { fracDigits += 1; }
+            if (!isZero_bool_320(coeff) || (ch != '0')) { sigDigits += 1; }
+            if (sigDigits > 48) { impossible("D48 parse: more than 48 significant digits"); }
+            coeff = add_320_320x64(mulPow10_320(coeff, 1), (int64_t)(ch - '0'));
+        } else if ((ch == '.') && !hasDot) {
+            hasDot = true;
+        } else {
+            break;
+        }
+        p += 1;
     }
-    impossible("D38 parse error");
+    if (!anyDigit) { impossible("D48 parse error"); }
+    int exp = 0;
+    if ((*p == 'e') || (*p == 'E')) {
+        p += 1;
+        bool expSign = false;
+        if ((*p == '+') || (*p == '-')) {
+            expSign = *p == '-';
+            p += 1;
+        }
+        const char *start = p;
+        while ((*p >= '0') && (*p <= '9')) {
+            exp = exp * 10 + (*p - '0');
+            if (exp > 1000000000) { impossible("D48 parse: exponent out of range"); }
+            p += 1;
+        }
+        if (p == start) { impossible("D48 parse error"); }
+        if (expSign) { exp = -exp; }
+    }
+    if (*p != '\0') { impossible("D48 parse error"); }
+    if (isZero_bool_320(coeff)) { return D48_ZERO; } // the internal domain has no -0
+    return d48_fromSignQExp_160(sign, exp - fracDigits, u320_toU192(coeff));
 }

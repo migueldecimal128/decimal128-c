@@ -5,18 +5,32 @@
 #include <stdint.h> // INT32_MIN, INT32_MAX
 
 #include "D128ArithCompare.h"       // cmpMagFnzFnz
-#include "D128Exp.h"                // d128_exp10_from_d38
-#include "D128Log.h"                // d38_logMagnitude
+#include "D128ExpD48.h"             // exp10Trivial, exp10Scaled_d48, ambiguousScaled, finalizeScaled, E_EXP_D48
+#include "D128LogD48.h"             // d48_fromD128, d48_logMagnitude
 #include "D128Pown.h"               // d128_pown_rnd_ctxnull
 #include "D128StripTrailingZeros.h" // d128_stripTrailingZeros
 #include "D128ToIntegral.h"         // d128_toInt64TowardZero_ctxnull
-#include "D38.h"                    // d38_multiply, d38_fromInt32, accessors
-#include "D38RoundToIntegral.h"     // d38_roundToIntegralTowardNegative, d38_toLongOrMin
+#include "D48.h"                    // d48_multiply, d48_fromInt32, accessors
+#include "D48Decide.h"              // d48_exactWithPreferred, d48_onePlusTiny, d48_forceInexact, TINY_SCI_EXP
+#include "D48RoundToIntegral.h"     // d48_roundToIntegralTowardNegative, d48_toLongOrMin
 #include "DivPow10.h"               // div_128_pow10_q128res, Quot128Residue
 #include "InvalidCause.h"
 #include "MulPow10.h"               // mulPow10_128_128
+#include "PrimitiveTables.h"        // isGe_pow10_34_bool_128
+#include "Tier0.h"                  // ctz_int_64
+#include "U128Arith.h"              // shl/shr/mul/cmp_128, divRem via U128DivRem
+#include "U128DivRem.h"             // divRem_q128r64_128x64
+#include "U256Mul.h"                // mul_256_128x128
+#include "U320Isqrt.h"              // isqrt_320
+#include "U320Mul.h"                // mulPow10_320
 
-// Ported from the Swift reference (D128Pow.swift).
+// Ported from the Swift reference (D128Pow.swift). Integer exponents delegate to
+// d128_pown; the finite-nonzero transcendental core computes
+// x^y = exp10(y * log10(x)) entirely in the 48-digit D48 intermediate (a single
+// final round), with an integer exactness test for results that are exact
+// decimals, then applies the GDAS preferred exponent floor(y*Q(x)). Correctly
+// rounded except in the documented 1-ulp gap for results very close to 1 in
+// directed modes (CrossPlatformArchitecture.md §12, "Transcendental Accuracy").
 
 #define Q_MAX 6111
 #define Q_TINY (-6176)
@@ -85,19 +99,212 @@ static D128 applyPreferredScale(D128 x, int preferredQExp) {
     return d128_stripTrailingZeros(x, -qDelta);
 }
 
-static int powPreferredQExp(D128 x, D128 y, D38 yd) {
+static int powPreferredQExp(D128 x, D128 y) {
     int qX = d128_qExp(x);
     if (qX == 0) { return 0; }
     if (d128_sciExp(y) >= 5) { return (d128_signFlag(y)) ? Q_TINY : Q_MAX; }
-    D38 prod = d38_multiply(yd, d38_fromInt32(qX));
-    D38 floored = d38_roundToIntegralTowardNegative(prod);
-    int64_t l = d38_toLongOrMin(floored);
+    // y*Q(x) is exact in D48 (34 + 5 digits).
+    D48 prod = d48_multiply(d48_fromD128(y, d128_signFlag(y)), d48_fromInt32(qX));
+    D48 floored = d48_roundToIntegralTowardNegative(prod);
+    int64_t l = d48_toLongOrMin(floored);
     if (l > Q_MAX) { l = Q_MAX; }
     if (l < Q_TINY) { l = Q_TINY; }
     return (int)l;
 }
 
+// MARK: pow exactness (integer arithmetic on U128)
+
+static U128 u128_of(int64_t dw0) { return fromLoHi_128_64x64(dw0, 0); }
+
+static bool u128_eq(U128 a, U128 b) { return (a.dw0 == b.dw0) && (a.dw1 == b.dw1); }
+
+// c / d for a small d, with the remainder in *rem.
+static U128 divSmall(U128 c, int64_t d, int64_t *rem) {
+    Quot128Rem64 qr = divRem_q128r64_128x64(c.dw0, c.dw1, d);
+    *rem = qr.remDw0;
+    return fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
+}
+
+// Trailing zero bits of a nonzero c.
+static int ctz128(U128 c) { return (c.dw0 != 0) ? ctz_int_64(c.dw0) : 64 + ctz_int_64(c.dw1); }
+
+// *out = a*b when the product is below 10^34; false on a wider product.
+static bool mulBelow10e34(U128 a, U128 b, U128 *out) {
+    U256 p = mul_256_128x128(a.dw0, a.dw1, b.dw0, b.dw1);
+    if ((p.dw2 | p.dw3) != 0) { return false; }
+    if (isGe_pow10_34_bool_128(p.dw0, p.dw1)) { return false; }
+    *out = fromLoHi_128_64x64(p.dw0, p.dw1);
+    return true;
+}
+
+// The exact integer fifth root of v into *out, or false: binary search over
+// r < 7*10^6 (r^5 < 10^34), so no floating point and at most 23 steps.
+static bool iroot5(U128 v, U128 *out) {
+    if (isGe_pow10_34_bool_128(v.dw0, v.dw1)) { return false; }
+    int64_t lo = 0;
+    int64_t hi = 7000000;
+    U128 p5 = u128_of(0);
+    while (lo < hi) {
+        int64_t mid = (lo + hi + 1) >> 1;
+        U128 sq = mul_128_64x64(mid, mid);                           // < 2^46
+        U128 p = mul_128_128x128(sq.dw0, sq.dw1, sq.dw0, sq.dw1);     // mid^4 < 2^92
+        p = mul_128_128x128(p.dw0, p.dw1, mid, 0);                    // mid^5 < 2^115
+        if (cmp_int_128x128(p.dw0, p.dw1, v.dw0, v.dw1) <= 0) {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    U128 sq = mul_128_64x64(lo, lo);
+    p5 = mul_128_128x128(sq.dw0, sq.dw1, sq.dw0, sq.dw1);
+    p5 = mul_128_128x128(p5.dw0, p5.dw1, lo, 0);
+    if (!u128_eq(p5, v)) { return false; }
+    *out = u128_of(lo);
+    return true;
+}
+
+// floor(sqrt(v)) for a U128 (the 320-bit isqrt takes <= 128-bit radicands on a
+// 64-bit Newton path).
+static U128 isqrt_u128(U128 v) {
+    U192 s = isqrt_320(u320_fromU192((U192){.dw0 = v.dw0, .dw1 = v.dw1, .dw2 = 0}));
+    return fromLoHi_128_64x64(s.dw0, s.dw1);
+}
+
+// x^y when it is exactly a decimal128 value (D48ZigPrototypeWorkOrder.md §6.7),
+// for x > 0 and y not an integer; true and *out set, else false. Write y = m/n in
+// lowest terms (n = 2^a2*5^a5 >= 2) and x = 2^A*5^B*w with w coprime to 10. x^y
+// is a finite decimal iff n | A, n | B and w = r^n; then
+// x^y = 2^(A*m/n)*5^(B*m/n)*r^m. For w > 1, r >= 3 and r^m < 10^34 bound n and m
+// by 71, and m must be positive (a negative power of r doesn't terminate).
+// Integer operations only; the result takes the exponent closest to `preferred`
+// (pow's preferred exponent).
+static bool powExact(D128 x, D128 y, int preferred, Round rounding, Context *ctxnull, D128 *out) {
+    // y = +-cy*10^-k with cy free of trailing zeros, then reduced to m/n.
+    U128 cy = d128_u128(y);
+    int qy = d128_qExp(y);
+    for (;;) {
+        int64_t r;
+        U128 q = divSmall(cy, 10, &r);
+        if (r != 0) { break; }
+        cy = q;
+        qy += 1;
+    }
+    if (qy >= 0) { return false; } // an integer y never reaches this path
+    int k = -qy;
+    int t2 = 0;
+    while ((t2 < k) && ((cy.dw0 & 1) == 0)) {
+        cy = shr_128_128(cy.dw0, cy.dw1, 1);
+        t2 += 1;
+    }
+    int t5 = 0;
+    while (t5 < k) {
+        int64_t r;
+        U128 q = divSmall(cy, 5, &r);
+        if (r != 0) { break; }
+        cy = q;
+        t5 += 1;
+    }
+    U128 m = cy;
+    int a2 = k - t2;
+    int a5 = k - t5;
+    // |A|, |B| < 2^14: a larger n divides them only when x = 1 (decided elsewhere).
+    if ((a2 > 20) || (a5 > 10)) { return false; }
+    int64_t n = (int64_t)1 << a2;
+    for (int i = 0; i < a5; i++) { n *= 5; }
+
+    // x = 2^A*5^B*w.
+    U128 cx = d128_u128(x);
+    int p2 = ctz128(cx);
+    cx = shr_128_128(cx.dw0, cx.dw1, p2);
+    int p5 = 0;
+    for (;;) {
+        int64_t r;
+        U128 q = divSmall(cx, 5, &r);
+        if (r != 0) { break; }
+        cx = q;
+        p5 += 1;
+    }
+    int64_t A = (int64_t)p2 + d128_qExp(x);
+    int64_t B = (int64_t)p5 + d128_qExp(x);
+    if (((A % n) != 0) || ((B % n) != 0)) { return false; }
+
+    // r^m, with w = r^n checked one root at a time (each step must be exact).
+    U128 rm = u128_of(1);
+    if (!u128_eq(cx, u128_of(1))) {
+        bool mSmall = (m.dw1 == 0) && ((uint64_t)m.dw0 <= 71);
+        if ((n > 71) || d128_signFlag(y) || !mSmall) { return false; }
+        U128 r = cx;
+        for (int i = 0; i < a5; i++) {
+            if (!iroot5(r, &r)) { return false; }
+        }
+        for (int i = 0; i < a2; i++) {
+            U128 sq = isqrt_u128(r);
+            U128 sq2 = mul_128_128x128(sq.dw0, sq.dw1, sq.dw0, sq.dw1); // sq < 2^64
+            if (!u128_eq(sq2, r)) { return false; }
+            r = sq;
+        }
+        for (int64_t j = 0; j < m.dw0; j++) {
+            if (!mulBelow10e34(rm, r, &rm)) { return false; }
+        }
+    }
+
+    // x^y = 2^ap*5^bp*r^m = coeff*10^min(ap, bp). Swift computes ap = (A/n)*m in
+    // Int128; here m can exceed 64 bits only when x = 2^A*5^B (r^m = 1). Then
+    // ap or bp nonzero is at least 2^40 in size, so 2^dd / 5^-dd is over 34
+    // digits or e is out of range: Swift's checks below reject it, as does this.
+    int64_t aq = A / n;
+    int64_t bq = B / n;
+    int64_t ap, bp;
+    bool mBig = (m.dw1 != 0) || ((uint64_t)m.dw0 > ((uint64_t)1 << 40));
+    if (mBig) {
+        if ((aq != 0) || (bq != 0)) { return false; }
+        ap = 0;
+        bp = 0;
+    } else {
+        int64_t mS = (d128_signFlag(y)) ? -m.dw0 : m.dw0;
+        ap = aq * mS; // |aq| < 2^14, |mS| <= 2^40
+        bp = bq * mS;
+    }
+    int64_t dd = ap - bp;
+    if ((dd > 112) || (dd < -48)) { return false; } // 2^dd or 5^-dd alone is over 34 digits
+    int64_t e = (ap < bp) ? ap : bp;
+    if ((e < -6176 - 40) || (e > 6144 + 40)) { return false; } // fully out of range: the D48 path decides
+    U128 f = u128_of(1);
+    if (dd >= 0) {
+        f = shl_128_128(1, 0, (int)dd);
+    } else {
+        for (int64_t i = 0; i < -dd; i++) { f = mul_128_128x128(f.dw0, f.dw1, 5, 0); }
+    }
+    U128 coeff;
+    if (!mulBelow10e34(rm, f, &coeff)) { return false; }
+    *out = d48_exactWithPreferred(false, coeff, (int)e, preferred, rounding, ctxnull);
+    return true;
+}
+
 // MARK: finite non-zero core
+
+// pow(x, y) = 10^u, u = y*log10(x), over D48, rounded once. The D48 bound grows
+// with |u|: log10(x)'s relative error ~E_LOG_D48 units becomes an absolute error
+// |u|*1e-44 in u, a relative error ~2.3*|u|*1e-44 of 10^u: < 1000*|u| units. An
+// ambiguous result goes to the exact rules (powExact, then the tiny-argument
+// rule); one they don't decide is rounded as is (the documented 1-ulp gap).
+static D128 powFromD48(D128 x, D128 y, int preferred, Round rounding, Context *ctxnull) {
+    D48 log10X48 = d48_logMagnitude(d48_fromD128(x, false), true);
+    D48 u = d48_multiply(d48_fromD128(y, d128_signFlag(y)), log10X48);
+    D128 t;
+    if (exp10Trivial(u, rounding, ctxnull, &t)) { return t; }
+    Scaled s = exp10Scaled_d48(u);
+    int uDigits = d48_sciExp(u) + 1;
+    U320 uMag = mulPow10_320(u320_fromDw0(1000), (uDigits > 0) ? uDigits : 0);
+    if (ambiguousScaled(s, add_320_320x320(E_EXP_D48, uMag))) {
+        D128 r;
+        if (powExact(x, y, preferred, rounding, ctxnull, &r)) { return r; }
+        if (!d48_isZero(u) && (d48_sciExp(u) < TINY_SCI_EXP - 1)) {
+            return d48_forceInexact(d48_onePlusTiny(!d48_signFlag(u), rounding, ctxnull), ctxnull);
+        }
+    }
+    return finalizeScaled(s.z, s.n, rounding, ctxnull);
+}
 
 static D128 powFnzFnz(D128 x, D128 y, Round rounding, Context *ctxnull) {
     // Negative base with non-integer exponent -> invalid.
@@ -105,17 +312,11 @@ static D128 powFnzFnz(D128 x, D128 y, Round rounding, Context *ctxnull) {
         return ctxSignalInvalidOperationQNan(ctxnull,
                                              INVALID_CAUSE_POWER_OF_NEG_BASE_NON_INTEGER_EXPONENT);
     }
-    D38 xd = d38_fromSignQExp_64x64(false, d128_qExp(x), x.ubdLo64, d128_hi49(x));
-    D38 yd = d38_fromSignQExp_64x64(d128_signFlag(y), d128_qExp(y), y.ubdLo64, d128_hi49(y));
-
-    // x^y = exp10(y * log10(x)), full 38-digit precision through the product.
-    D38 log10X = d38_logMagnitude(xd, true);
-    D38 yLog10X = d38_multiply(yd, log10X);
-    D128 result = d128_exp10_from_d38(yLog10X, rounding, ctxnull);
-
-    // GDAS preferred exponent floor(y * Q(x)) (only for a finite-nonzero result).
+    // GDAS preferred exponent floor(y * Q(x)) (applied to a finite-nonzero result).
+    int preferred = powPreferredQExp(x, y);
+    D128 result = powFromD48(x, y, preferred, rounding, ctxnull);
     if (d128_isFNZ(result)) {
-        return applyPreferredScale(result, powPreferredQExp(x, y, yd));
+        return applyPreferredScale(result, preferred);
     }
     return result;
 }

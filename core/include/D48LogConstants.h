@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: MIT
+// D48 constants for ln / log10: [11/12] Padé weights + per-digit tables, generated for D48 (D48CWorkOrder.md Phase 3) by
+// decimal128-workorder/d48-prototype/gen_d48_constants.py emit-c: exact rational
+// Padé coefficients and high-precision logarithms, each rounded once to 48 digits
+// (ties-to-even); the same values as the Swift and Zig tables. Do not edit by
+// hand -- regenerate. The trailing comment is the decimal each literal encodes.
+
+#ifndef DECIMAL128C_CORE_D48LOGCONSTANTS_H
+#define DECIMAL128C_CORE_D48LOGCONSTANTS_H
+
+#include "D48.h"
+
+#define PADE_LN_P_COUNT 12
+#define PADE_LOG_Q_COUNT 13
+
+extern const D48 D48_ONE;
+extern const D48 D48_Z_THRESHOLD; // sqrt-reduction stop threshold (|c'-1| < 0.02)
+extern const D48 D48_LN10;        // ln(10), 48 digits
+
+// [11/12] Padé numerator weights for ln(1+z)/z and log10(1+z)/z, and the shared
+// denominator weights: ln(1+z) ~ z*P(z)/Q(z).
+extern const D48 padeLnPWeights[PADE_LN_P_COUNT];
+extern const D48 padeLog10PWeights[PADE_LN_P_COUNT];
+extern const D48 padeLogQWeights[PADE_LOG_Q_COUNT];
+
+// ln(k) / log10(k) for the leading digit k in [1,9]; indices 0 and 1 are zero.
+extern const D48 D48_LN_TABLE[10];
+extern const D48 D48_LOG10_TABLE[10];
+
+#endif

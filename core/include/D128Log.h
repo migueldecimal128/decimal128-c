@@ -4,12 +4,17 @@
 
 #include "Context.h"
 #include "D128.h"
-#include "D38.h"
 #include "Round.h"
 
-// IEEE 754-2019 ln / log10, via a [9,9] Pade rational approximation in the D38
-// domain after argument reduction.
-
+// IEEE 754-2019 ln / log10. The finite non-zero magnitude is computed in the
+// 48-digit D48 domain (D128LogD48.c: argument reduction, square-root reduction,
+// an [11/12] Padé approximation), then rounded once into D128 with the caller's
+// rounding.
+//
+// Correctly rounded, except that for arguments very close to 1 (for `exp` and
+// `exp10`, very close to 0) the result can be 1 ulp off, almost always in a
+// directed rounding mode (CrossPlatformArchitecture.md, "Transcendental
+// accuracy").
 D128 d128_ln_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull);
 D128 d128_ln_tte(D128 x);
 D128 d128_ln_rnd(D128 x, Round rnd);
@@ -19,12 +24,5 @@ D128 d128_log10_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull);
 D128 d128_log10_tte(D128 x);
 D128 d128_log10_rnd(D128 x, Round rnd);
 D128 d128_log10_ctx(D128 x, Context *ctx);
-
-// [9,9] Pade: P(z)/Q(z) via Horner with fused multiply-adds. Shared with exp.
-D38 d38_padeEval(D38 zArg, const D38 *P, int pCount, const D38 *Q, int qCount);
-
-// 38-digit ln / log10 of a positive finite-nonzero value (sign-stripped xd),
-// before lowering to D128. logImplFNZ finalizes this; pow consumes it directly.
-D38 d38_logMagnitude(D38 xd, bool isLog10);
 
 #endif

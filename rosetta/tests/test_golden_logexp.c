@@ -23,6 +23,40 @@
 
 static int failures = 0;
 
+// Golden lines whose Kotlin result is wrong, with the correct BID result (as
+// Swift's TestGoldenLogExp.kotlinErrors). exp of a tiny positive x under
+// round-toward-positive: e^x > 1, so the result is the next decimal128 above 1
+// (1.000...001, coefficient 10^33 + 1), not 1. Kotlin's 38-digit exp rounded
+// 1 + x to exactly 1; the D48 exp applies the tiny-argument rule
+// (D48CWorkOrder.md Phase 4).
+typedef struct {
+    const char *op;
+    const char *rnd;
+    const char *opnd;
+    const char *res;
+    const char *correct;
+} KotlinError;
+
+static const KotlinError KOTLIN_ERRORS[] = {
+    {"bid128_exp", "2", "[00000000000000000000000000000001]", "[2ffe314dc6448d9338c15b0a00000000]", "[2ffe314dc6448d9338c15b0a00000001]"},
+    {"bid128_exp", "2", "[00000000000000000000000000000003]", "[2ffe314dc6448d9338c15b0a00000000]", "[2ffe314dc6448d9338c15b0a00000001]"},
+    {"bid128_exp", "2", "[0000106f4216d9dbbd95c90355555555]", "[2ffe314dc6448d9338c15b0a00000000]", "[2ffe314dc6448d9338c15b0a00000001]"},
+    {"bid128_exp", "2", "[00420000000000000000000000000001]", "[2ffe314dc6448d9338c15b0a00000000]", "[2ffe314dc6448d9338c15b0a00000001]"},
+    {"bid128_exp", "2", "[00420000000000000000000000000003]", "[2ffe314dc6448d9338c15b0a00000000]", "[2ffe314dc6448d9338c15b0a00000001]"},
+};
+
+// The corrected result for a listed golden line, or NULL.
+static const char *kotlinCorrection(const char *op, const char *rnd, const char *opnd, const char *res) {
+    for (size_t i = 0; i < sizeof KOTLIN_ERRORS / sizeof KOTLIN_ERRORS[0]; i++) {
+        const KotlinError *e = &KOTLIN_ERRORS[i];
+        if ((strcmp(op, e->op) == 0) && (strcmp(rnd, e->rnd) == 0) && (strcmp(opnd, e->opnd) == 0) &&
+            (strcmp(res, e->res) == 0)) {
+            return e->correct;
+        }
+    }
+    return NULL;
+}
+
 // Map the live ctx flags to the Intel flag byte (ignoring 0x02 unnormal).
 static unsigned intelFlags(const Flags *f) {
     unsigned b = 0;
@@ -52,8 +86,9 @@ int main(void) {
         if (got < 5) { continue; }
         if (strncmp(op, "bid128_", 7) != 0) { continue; }
 
+        const char *correct = kotlinCorrection(op, rndStr, opnd, res);
         U128 obid, ebid;
-        if (!rd_parseBidHex(opnd, &obid) || !rd_parseBidHex(res, &ebid)) {
+        if (!rd_parseBidHex(opnd, &obid) || !rd_parseBidHex((correct != NULL) ? correct : res, &ebid)) {
             fprintf(stderr, "FAIL parse hex: %s", line);
             failures++;
             continue;

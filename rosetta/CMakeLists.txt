@@ -68,6 +68,15 @@ foreach(f IN LISTS NATIVE_CORE_FILES)
     add_test(NAME run_native_${f} COMMAND run_native ${f})
 endforeach()
 
+# D48 gap-line identity: every recorded `// gap:` / `// pow-cohort:` /
+# `// compound-1+x:` D48 answer in the D48 sweep and oracle files, bit for bit
+# (D48CWorkOrder.md Phase 4).
+add_executable(test_d48_gap_lines tests/test_d48_gap_lines.c)
+target_link_libraries(test_d48_gap_lines PRIVATE rosetta)
+target_compile_definitions(test_d48_gap_lines PRIVATE VERIFY_ENABLED=1
+    NATIVE_DIR="${CMAKE_SOURCE_DIR}/resources/rosetta/native")
+add_test(NAME test_d48_gap_lines COMMAND test_d48_gap_lines)
+
 # fptest corpus runner: one ctest per file. Only d128 lines survive the width
 # pre-filter; the four arithmetic operators are all wired, so 0 skips expected.
 add_executable(run_fptest tests/run_fptest.c)

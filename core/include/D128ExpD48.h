@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: MIT
+#ifndef DECIMAL128C_CORE_D128EXPD48_H
+#define DECIMAL128C_CORE_D128EXPD48_H
+
+#include <stdbool.h>
+
+#include "Context.h"
+#include "D128.h"
+#include "D48.h"
+#include "Round.h"
+#include "U320.h"
+
+// exp / exp10 over the 48-digit D48 domain (D48CWorkOrder.md Phases 3-4; Swift
+// Core/D128ExpD48.swift): the kernels, and the rounding of their results into
+// D128 with the boundary test and the tiny-argument rule.
+
+// A D48 value z scaled by 10^n: the exp / exp10 result before the final round.
+typedef struct {
+    D48 z;
+    int n;
+} Scaled;
+
+// exp(x) = z*10^n via range reduction + [12/12] Padé of r/8 + three squarings.
+// The caller has checked sciExp(x) < 6, so n = round(x/ln10) is small.
+Scaled expScaled_d48(D128 x);
+
+// 10^xd = z*10^n for a non-integer xd with |round(xd)| <= 6200.
+Scaled exp10Scaled_d48(D48 xd);
+
+// Error bound of the D48 exp / exp10 kernels in units of the last digit: the
+// measured maximum on transc_truth.txt is 42 (test_d48_bounds); x250 slack.
+extern const U320 E_EXP_D48;
+
+// exp(z)^8 scaled by 10^n, rounded once into decimal128; a non-special exp /
+// exp10 / pow result is irrational, hence Inexact.
+D128 finalizeScaled(D48 e, int n, Round rounding, Context *ctxnull);
+
+bool ambiguousScaled(Scaled s, U320 e);
+
+// 10^xd when it needs no kernel: an exact integer power, or certain overflow /
+// underflow. Returns true and sets *out in those cases, false otherwise.
+bool exp10Trivial(D48 xd, Round rounding, Context *ctxnull, D128 *out);
+
+// exp(x) / exp10(x) for a finite non-zero x. Results within 10^4 units of a
+// rounding boundary go to the tiny-argument rule; one it doesn't decide is
+// rounded as is (the documented 1-ulp gap, CrossPlatformArchitecture.md §12).
+D128 expImplFNZ_d48(D128 x, Round rounding, Context *ctxnull);
+D128 exp10ImplFNZ_d48(D128 x, Round rounding, Context *ctxnull);
+
+// 10^xd for a D48 argument, rounded once.
+D128 d128_exp10_from_d48(D48 xd, Round rounding, Context *ctxnull);
+
+#endif

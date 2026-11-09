@@ -70,7 +70,7 @@ Quot128Rem128 div_256_128_q128r128_mg(U256 x, U128 y) {
     return res;
 }
 
-// 256/128 → full quotient (sqrt / D38), up to ~192 bits. Schoolbook over the
+// 256/128 → full quotient (sqrt), up to ~192 bits. Schoolbook over the
 // 5-limb dividend / 2-limb divisor: the top two limbs give the 2^192 digit
 // (qh in {0,1}, normalized-divisor property), then one DIV3BY2 per lower limb.
 Quot256Rem128 div_256_128_q256r128_mg(U256 x, U128 y) {
