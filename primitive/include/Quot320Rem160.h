@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: MIT
+#ifndef DECIMAL128C_PRIMITIVE_QUOT320REM160_H
+#define DECIMAL128C_PRIMITIVE_QUOT320REM160_H
+
+#include <stdint.h>
+
+#include "Compiler.h" // PRIM_ALWAYS_INLINE
+#include "U320.h"
+
+// Result aggregate for divRem_320_160_mg: a 320-bit quotient and a remainder
+// below the (<= 160-bit) divisor. Dword fields, role-major, ascending (D23), as
+// Swift's Quot320Rem160. Returned by value.
+typedef struct {
+    int64_t quotDw0;
+    int64_t quotDw1;
+    int64_t quotDw2;
+    int64_t quotDw3;
+    int64_t quotDw4;
+    int64_t remDw0;
+    int64_t remDw1;
+    int64_t remDw2;
+} Quot320Rem160;
+
+PRIM_ALWAYS_INLINE Quot320Rem160 quot320Rem160_make(U320 quot, U192 rem) {
+    Quot320Rem160 r = {.quotDw0 = quot.dw0, .quotDw1 = quot.dw1, .quotDw2 = quot.dw2, .quotDw3 = quot.dw3,
+                       .quotDw4 = quot.dw4, .remDw0 = rem.dw0, .remDw1 = rem.dw1, .remDw2 = rem.dw2};
+    return r;
+}
+
+// The quotient as a U320 (Swift: .quot).
+PRIM_ALWAYS_INLINE U320 quot320Rem160_quot(Quot320Rem160 q) {
+    U320 r = {.dw0 = q.quotDw0, .dw1 = q.quotDw1, .dw2 = q.quotDw2, .dw3 = q.quotDw3, .dw4 = q.quotDw4};
+    return r;
+}
+
+// The remainder as a U192 (Swift: .rem).
+PRIM_ALWAYS_INLINE U192 quot320Rem160_rem(Quot320Rem160 q) {
+    U192 r = {.dw0 = q.remDw0, .dw1 = q.remDw1, .dw2 = q.remDw2};
+    return r;
+}
+
+#endif

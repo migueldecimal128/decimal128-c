@@ -92,6 +92,19 @@ static inline int cmp_int_128x128_pow10(int64_t dw0, int64_t dw1, int p) {
     return cmp_int_128x128(dw0, dw1, pow10_128_dw0(p), pow10_128_dw1(p));
 }
 
+// Region C -- 10^78 .. 10^96 as five dwords each (D48CWorkOrder.md C-4), read
+// only by the D48 width-aware helpers (U320Mul.h, U320Pow10.h); 10^0..10^77 are
+// read from regions A/B above. The ENTRY index i = k - 78 is masked with
+// POW10_320_BCE (32 entries) before scaling by 5, so every read is in bounds.
+#define POW10_320_BCE 0x1F
+extern const int64_t POW10_320_DW[160];
+
+static inline int64_t pow10_320_dw0(int i) { verify("", (i >= 0) && (i <= 18)); return POW10_320_DW[(i & POW10_320_BCE) * 5]; }
+static inline int64_t pow10_320_dw1(int i) { verify("", (i >= 0) && (i <= 18)); return POW10_320_DW[(i & POW10_320_BCE) * 5 + 1]; }
+static inline int64_t pow10_320_dw2(int i) { verify("", (i >= 0) && (i <= 18)); return POW10_320_DW[(i & POW10_320_BCE) * 5 + 2]; }
+static inline int64_t pow10_320_dw3(int i) { verify("", (i >= 0) && (i <= 18)); return POW10_320_DW[(i & POW10_320_BCE) * 5 + 3]; }
+static inline int64_t pow10_320_dw4(int i) { verify("", (i >= 0) && (i <= 18)); return POW10_320_DW[(i & POW10_320_BCE) * 5 + 4]; }
+
 // POW5_64 region -- 5^p (p <= 13) as a single int64_t limb in its own small
 // store. Returns int64_t (5^13 < 2^31, so the sign bit is always clear).
 static inline int64_t pow5_64(int p) { verify("", p <= 13); return POW5_64[p & POW5_BCE]; }

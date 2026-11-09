@@ -17,11 +17,17 @@ add_library(primitive
     src/DivPow10RecipMul128.c
     src/DivPow10RecipMul192.c
     src/DivPow10RecipMul256.c
+    src/DivPow10RecipMul320.c
+    src/U320DivMG.c
+    src/U320Isqrt.c
     src/U128Strip.c
     src/U256Double.c
     src/Residue.c
 )
 target_include_directories(primitive PUBLIC include)
+if(NOT WIN32)
+    target_link_libraries(primitive PUBLIC m) # libm: sqrt() in U320Isqrt; on the MSVC CRT it is built in
+endif()
 target_compile_options(primitive PRIVATE ${DECIMAL128C_WARN_FLAGS})
 # VERIFY_ENABLED defaults to 1 via Verify.h; respect a user-supplied override
 # (e.g. -DCMAKE_C_FLAGS="-DVERIFY_ENABLED=0") from the bench build, exactly as
@@ -48,11 +54,17 @@ add_library(primitive_synth
     src/DivPow10RecipMul128.c
     src/DivPow10RecipMul192.c
     src/DivPow10RecipMul256.c
+    src/DivPow10RecipMul320.c
+    src/U320DivMG.c
+    src/U320Isqrt.c
     src/U128Strip.c
     src/U256Double.c
     src/Residue.c
 )
 target_include_directories(primitive_synth PUBLIC include)
+if(NOT WIN32)
+    target_link_libraries(primitive_synth PUBLIC m)
+endif()
 target_compile_options(primitive_synth PRIVATE ${DECIMAL128C_WARN_FLAGS})
 target_compile_definitions(primitive_synth PRIVATE VERIFY_ENABLED=1 DECIMAL128C_FORCE_SYNTH128)
 
@@ -77,7 +89,7 @@ set(GMP_ORACLE_TESTS
     test_tier0 test_u128 test_u256add test_u256mul test_tables test_mulpow10
     test_shift test_length test_div128 test_u256divrem64 test_divpow10 test_strip
     test_divpow10_recipmul test_divpow10_recipmul192 test_divpow10_recipmul256 test_primitive_mg
-    test_pow10_accessors test_calcdigitlen test_cmp256 test_u256double test_div192)
+    test_pow10_accessors test_calcdigitlen test_cmp256 test_u256double test_div192 test_u320)
 foreach(t ${GMP_ORACLE_TESTS})
     add_executable(${t} tests/${t}.c)
     target_link_libraries(${t} PRIVATE primitive ${GMP_LIBRARY})
