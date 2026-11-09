@@ -56,20 +56,15 @@ target_compile_definitions(test_golden_logexp PRIVATE VERIFY_ENABLED=1
 add_test(NAME test_golden_logexp COMMAND test_golden_logexp)
 
 # Native corpus runner: loads resources/rosetta/native/<file> by absolute path. One
-# ctest per file whose ops are all wired (native is strict: 0 skips allowed).
+# ctest per file in native.index minus this port's exclusions (NativeCorpus.cmake;
+# native is strict: 0 skips allowed).
+include(${CMAKE_CURRENT_SOURCE_DIR}/NativeCorpus.cmake)
 add_executable(run_native tests/run_native.c)
 target_link_libraries(run_native PRIVATE rosetta)
 target_compile_definitions(run_native PRIVATE VERIFY_ENABLED=1
     NATIVE_DIR="${CMAKE_SOURCE_DIR}/resources/rosetta/native")
-foreach(f nonfinite.txt isless.txt isequal.txt compare.txt
-          add.txt add1.txt subtract.txt sub1.txt
-          multiply.txt mul1.txt mul2.txt mulrounding.txt
-          divide.txt div1.txt fma.txt fma2.txt
-          roundintegral_ctx.txt roundintegral_quiet.txt
-          sqrt.txt minmax.txt totalorder.txt
-          printauto.txt printnan.txt printinfinity.txt nanpayload.txt formatstyle.txt
-          logexp.txt pown.txt pow.txt rootn.txt compound.txt
-          fits.txt square.txt from_bid64.txt from_dpd64.txt parse.txt)
+native_corpus_select("${CMAKE_SOURCE_DIR}/resources/rosetta" c core NATIVE_CORE_FILES)
+foreach(f IN LISTS NATIVE_CORE_FILES)
     add_test(NAME run_native_${f} COMMAND run_native ${f})
 endforeach()
 
@@ -175,12 +170,15 @@ foreach(f Decimal-Basic-Types-Inputs.fptest
     add_test(NAME run_fptest_pub_${f} COMMAND run_fptest_pub ${f})
 endforeach()
 
-# Public-API native runner. The native corpus is core-only, but d128_parse is a
-# public entry point re-exported by the umbrella header (its strict FAIL channel
-# is the same bool path as the granular build), so parse.txt is replayed through
-# rosetta_pub to prove the public surface parses (and rejects) identically.
+# Public-API native runner (the `wrapper` runner in native.exclude): the same
+# native files replayed through rosetta_pub, which resolves every op through the
+# public umbrella header, to prove the public surface computes (and parses and
+# rejects) identically. Runs native.index minus the `c:wrapper` exclusions.
 add_executable(run_native_pub tests/run_native.c)
 target_link_libraries(run_native_pub PRIVATE rosetta_pub)
 target_compile_definitions(run_native_pub PRIVATE VERIFY_ENABLED=1
     NATIVE_DIR="${CMAKE_SOURCE_DIR}/resources/rosetta/native")
-add_test(NAME run_native_pub_parse.txt COMMAND run_native_pub parse.txt)
+native_corpus_select("${CMAKE_SOURCE_DIR}/resources/rosetta" c wrapper NATIVE_PUB_FILES)
+foreach(f IN LISTS NATIVE_PUB_FILES)
+    add_test(NAME run_native_pub_${f} COMMAND run_native_pub ${f})
+endforeach()
