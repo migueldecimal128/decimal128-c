@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "D128Pown.h"
+#include "D128PownD48.h"
 
 #include <stddef.h> // NULL
 
@@ -95,7 +96,11 @@ static bool u128_eq(U128 a, U128 b) { return (a.dw0 == b.dw0) && (a.dw1 == b.dw1
 // decimal128 before range limits: c'^n < 10^34 with c' the coefficient of x
 // stripped of trailing zeros (c' not a multiple of 10, so neither is c'^n).
 static bool pownPositiveExact(D128 x, int64_t n) {
-    U128 c = d128_u128(x);
+    return pown_positiveExactCoeff(d128_u128(x), n);
+}
+
+bool pown_positiveExactCoeff(U128 cIn, int64_t n) {
+    U128 c = cIn;
     for (;;) {
         Quot128Rem64 qr = divRem_q128r64_128x64(c.dw0, c.dw1, 10);
         if (qr.remDw0 != 0) { break; }
@@ -113,27 +118,50 @@ static bool pownPositiveExact(D128 x, int64_t n) {
 
 static D128 pownFNZ_powGE3(D128 x, int n, Round rounding, Context *ctxnull) {
     verify("", n >= 3);
-    bool resultSign = d128_signFlag(x) && (n & 1) != 0;
-    // Left-to-right binary exponentiation in the 48-digit D48 domain, rounded once
-    // into the result (the round-once discipline of pow).
-    D48 m = d48_fromD128(x, d128_signFlag(x));
+    return pown_d48Positive(d48_fromD128(x, d128_signFlag(x)), n, pownPositiveExact(x, n), rounding, ctxnull);
+}
+
+// MARK: D48-base bodies (shared with compound, CompoundD48OnePlusXWorkOrder.md CX-2)
+
+D48 pown_d48Ladder(D48 m, int64_t n) {
+    if (n == 1) { return m; } // the top-bit shift below needs n >= 2
     D48 z = m;
-    int64_t bit = (int64_t)1 << (62 - clz_int_64((int64_t)n));
+    int64_t bit = (int64_t)1 << (62 - clz_int_64(n));
     while (bit != 0) {
         z = d48_square(z);
-        if (((int64_t)n & bit) != 0) {
+        if ((n & bit) != 0) {
             z = d48_multiply(z, m);
         }
-        if (d48_qExp(z) > POWN_QEXP_OVER) { return finalizeOverflow_ctxnull(resultSign, rounding, ctxnull); }
-        if (d48_qExp(z) < POWN_QEXP_UNDER) { return finalizeUnderflowFullySwamped(resultSign, rounding, ctxnull); }
+        if ((d48_qExp(z) > POWN_QEXP_OVER) || (d48_qExp(z) < POWN_QEXP_UNDER)) { return z; }
         bit = bit >> 1;
     }
-    // No boundary test: pown n >= 3 has no exact rule to gate (an exact x^n never
-    // leaves 48 digits, so the ladder never rounded it), so z is rounded as is
-    // (the documented 1-ulp gap near 1). Its tail can still fall below 48 digits
-    // and land z on a decimal128 point: Inexact comes from the operands, not z.
+    return z;
+}
+
+// No boundary test: pown n >= 2 has no exact rule to gate (an exact power never
+// leaves 48 digits, so the ladder never rounded it), so z is rounded as is (the
+// documented 1-ulp gap near 1). Its tail can still fall below 48 digits and land
+// z on a decimal128 point: Inexact comes from the operands, not z.
+D128 pown_d48Positive(D48 m, int64_t n, bool exact, Round rounding, Context *ctxnull) {
+    verify("", n >= 2);
+    bool resultSign = d48_signFlag(m) && (n & 1) != 0;
+    D48 z = pown_d48Ladder(m, n);
+    if (d48_qExp(z) > POWN_QEXP_OVER) { return finalizeOverflow_ctxnull(resultSign, rounding, ctxnull); }
+    if (d48_qExp(z) < POWN_QEXP_UNDER) { return finalizeUnderflowFullySwamped(resultSign, rounding, ctxnull); }
     D128 r = finalizeD48_ctxnull(z, rounding, ctxnull);
-    return (pownPositiveExact(x, n)) ? r : d48_forceInexact(r, ctxnull);
+    return (exact) ? r : d48_forceInexact(r, ctxnull);
+}
+
+// The guard bands are inverted: a huge z means 1/z fully underflows, a tiny z
+// means 1/z overflows.
+D128 pown_d48Negative(D48 m, int64_t absPow, Round rounding, Context *ctxnull) {
+    verify("", absPow >= 1);
+    bool resultSign = d48_signFlag(m) && (absPow & 1) != 0;
+    D48 z = pown_d48Ladder(m, absPow);
+    if (d48_qExp(z) > POWN_QEXP_OVER) { return finalizeUnderflowFullySwamped(resultSign, rounding, ctxnull); }
+    if (d48_qExp(z) < POWN_QEXP_UNDER) { return finalizeOverflow_ctxnull(resultSign, rounding, ctxnull); }
+    D128 r = finalizeD48_ctxnull(d48_divide(d48_fromInt32(1), z), rounding, ctxnull);
+    return d48_forceInexact(r, ctxnull);
 }
 
 static int saturate(int64_t v) {
@@ -142,13 +170,17 @@ static int saturate(int64_t v) {
     return (int)v;
 }
 
-// Exact 1/x^m (m >= 2) when it exists in decimal128: true and *out set, else
+// Exact 1/x^m (m >= 1) when it exists in decimal128: true and *out set, else
 // false. Strip x's trailing zeros: x = c'*10^e. 1/x^m is a terminating decimal
 // iff c' = 2^a or 5^b (or 1), and fits 34 digits iff a*m <= 48 (5^48 < 10^34) or
 // b*m <= 112 (2^112 < 10^34). The result takes the exponent closest to the
 // preferred n*Q(x).
 static bool pownNegativeExact(D128 x, int64_t m, Round rounding, Context *ctxnull, D128 *out) {
-    U128 c = d128_u128(x);
+    return pown_negativeExactCoeff(d128_signFlag(x), d128_u128(x), d128_qExp(x), d128_qExp(x), m, rounding, ctxnull, out);
+}
+
+bool pown_negativeExactCoeff(bool xSign, U128 c, int qExp, int preferredBaseQExp, int64_t m,
+                             Round rounding, Context *ctxnull, D128 *out) {
     int p2 = (c.dw0 != 0) ? ctz_int_64(c.dw0) : 64 + ctz_int_64(c.dw1);
     U128 odd = shr_128_128(c.dw0, c.dw1, p2);
     int q5 = 0;
@@ -162,7 +194,7 @@ static bool pownNegativeExact(D128 x, int64_t m, Round rounding, Context *ctxnul
     int t = (p2 < q5) ? p2 : q5;
     int64_t a = p2 - t;                // power of two left after stripping tens
     int64_t b = q5 - t;                // power of five left (a and b are not both > 0)
-    int64_t e = (int64_t)d128_qExp(x) + t;
+    int64_t e = (int64_t)qExp + t;
     U128 coeff = fromLoHi_128_64x64(1, 0);
     int64_t k = 0;                     // 1/x^m = coeff * 10^(-k - e*m)
     if (a > 0) {
@@ -174,36 +206,19 @@ static bool pownNegativeExact(D128 x, int64_t m, Round rounding, Context *ctxnul
         coeff = shl_128_128(1, 0, (int)(b * m));
         k = b * m;
     }
-    bool sign = d128_signFlag(x) && ((m & 1) != 0);
-    *out = d48_exactWithPreferred(sign, coeff, saturate(-k - e * m), saturate(-m * (int64_t)d128_qExp(x)),
+    bool sign = xSign && ((m & 1) != 0);
+    *out = d48_exactWithPreferred(sign, coeff, saturate(-k - e * m), saturate(-m * (int64_t)preferredBaseQExp),
                                   rounding, ctxnull);
     return true;
 }
 
-// pown for n <= -2 over D48: ladder on |n|, one D48 divide 1/z, one final
-// rounding. The guard bands are inverted: a huge z means 1/z fully underflows,
-// a tiny z means 1/z overflows.
+// pown for n <= -2: the exact rule, else pown_d48Negative.
 static D128 pownFNZ_negative_d48(D128 x, int n, Round rounding, Context *ctxnull) {
     verify("", n <= -2);
     int64_t absPow = -(int64_t)n; // INT_MIN safe
     D128 exact;
     if (pownNegativeExact(x, absPow, rounding, ctxnull, &exact)) { return exact; }
-    bool resultSign = d128_signFlag(x) && (absPow & 1) != 0;
-    D48 m = d48_fromD128(x, d128_signFlag(x));
-    D48 z = m;
-    int64_t bit = (int64_t)1 << (62 - clz_int_64(absPow));
-    while (bit != 0) {
-        z = d48_square(z);
-        if ((absPow & bit) != 0) {
-            z = d48_multiply(z, m);
-        }
-        if (d48_qExp(z) > POWN_QEXP_OVER) { return finalizeUnderflowFullySwamped(resultSign, rounding, ctxnull); }
-        if (d48_qExp(z) < POWN_QEXP_UNDER) { return finalizeOverflow_ctxnull(resultSign, rounding, ctxnull); }
-        bit = bit >> 1;
-    }
-    // The exact rule ran first, so 1/x^m is inexact.
-    D128 r = finalizeD48_ctxnull(d48_divide(d48_fromInt32(1), z), rounding, ctxnull);
-    return d48_forceInexact(r, ctxnull);
+    return pown_d48Negative(d48_fromD128(x, d128_signFlag(x)), absPow, rounding, ctxnull);
 }
 
 static D128 pownFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
