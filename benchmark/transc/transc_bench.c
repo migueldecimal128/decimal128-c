@@ -75,7 +75,9 @@ static void loadPools(const char *path) {
         char *b = strtok(NULL, " ");
         int op = 0;
         while ((op < OP_COUNT) && (strcmp(opName, OP_NAMES[op]) != 0)) { op += 1; }
-        if (op == OP_COUNT) { fail("unknown op", line); }
+        // A pool for an op this bench doesn't run is skipped, as in every port: the
+        // shared pool file can grow without breaking a port pinned to older resources.
+        if (op == OP_COUNT) { continue; }
         if (counts[op] == POOL_SIZE) { fail("too many inputs", line); }
         Arg *arg = &pools[op][counts[op]];
         if ((a == NULL) || (!d128_parse(a, &arg->x))) { fail("bad operand", line); }
