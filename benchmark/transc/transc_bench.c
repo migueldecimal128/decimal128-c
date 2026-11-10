@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Transcendental microbenchmark (D48CWorkOrder.md C-7): exp, exp10, ln, log10,
-// pow, pown n > 0 and pown n < 0, each over its 64-input pool from the shared
+// pow, pown n > 0, pown n < 0 and compound (CompoundD48OnePlusXWorkOrder.md), each
+// over its 64-input pool from the shared
 // decimal128-resources/d48/bench_pool.txt, ties-to-even (the flag-free `_tte`
 // rung). Same pools and method as Swift Decimal128Transc and zig
 // bench/transcendental.zig, so the ns/op line up across ports: each rep cycles
@@ -34,9 +35,9 @@ static double now_ns(void) {
 
 enum { REPS = 7, POOL_SIZE = 64, LINE_MAX_LEN = 256 };
 
-typedef enum { OP_EXP, OP_EXP10, OP_LN, OP_LOG10, OP_POW, OP_POWN_POS, OP_POWN_NEG, OP_COUNT } Op;
+typedef enum { OP_EXP, OP_EXP10, OP_LN, OP_LOG10, OP_POW, OP_POWN_POS, OP_POWN_NEG, OP_COMPOUND, OP_COUNT } Op;
 static const char *const OP_NAMES[OP_COUNT] = {
-    "exp", "exp10", "ln", "log10", "pow", "pown_pos", "pown_neg"
+    "exp", "exp10", "ln", "log10", "pow", "pown_pos", "pown_neg", "compound"
 };
 
 typedef struct {
@@ -111,6 +112,7 @@ static inline D128 apply(Op op, const Arg *a) {
     case OP_LN: return d128_ln_tte(a->x);
     case OP_LOG10: return d128_log10_tte(a->x);
     case OP_POW: return d128_pow_tte(a->x, a->y);
+    case OP_COMPOUND: return d128_compound_tte(a->x, a->n);
     default: return d128_pown_tte(a->x, a->n);
     }
 }
