@@ -292,7 +292,7 @@ static D128 powFromD48(D128 x, D128 y, int preferred, Round rounding, Context *c
     D48 log10X48 = d48_logMagnitude(d48_fromD128(x, false), true);
     D48 u = d48_multiply(d48_fromD128(y, d128_signFlag(y)), log10X48);
     D128 t;
-    if (exp10Trivial(u, rounding, ctxnull, &t)) { return t; }
+    if (exp10Trivial(false, u, rounding, ctxnull, &t)) { return t; }
     Scaled s = exp10Scaled_d48(u);
     int uDigits = d48_sciExp(u) + 1;
     U320 uMag = mulPow10_320(u320_fromDw0(1000), (uDigits > 0) ? uDigits : 0);
@@ -303,7 +303,7 @@ static D128 powFromD48(D128 x, D128 y, int preferred, Round rounding, Context *c
             return d48_forceInexact(d48_onePlusTiny(!d48_signFlag(u), rounding, ctxnull), ctxnull);
         }
     }
-    return finalizeScaled(s.z, s.n, rounding, ctxnull);
+    return finalizeScaled(false, s.z, s.n, rounding, ctxnull);
 }
 
 static D128 powFnzFnz(D128 x, D128 y, Round rounding, Context *ctxnull) {

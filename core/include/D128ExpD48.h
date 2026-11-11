@@ -31,15 +31,17 @@ Scaled exp10Scaled_d48(D48 xd);
 // measured maximum on transc_truth.txt is 42 (test_d48_bounds); x250 slack.
 extern const U320 E_EXP_D48;
 
-// exp(z)^8 scaled by 10^n, rounded once into decimal128; a non-special exp /
-// exp10 / pow result is irrational, hence Inexact.
-D128 finalizeScaled(D48 e, int n, Round rounding, Context *ctxnull);
+// +-exp(z)^8 scaled by 10^n, rounded once into decimal128; a non-special exp /
+// exp10 / pow / rootn result is irrational, hence Inexact. `sign` is the
+// result's sign: false except for rootn of a negative x (odd n).
+D128 finalizeScaled(bool sign, D48 e, int n, Round rounding, Context *ctxnull);
 
 bool ambiguousScaled(Scaled s, U320 e);
 
-// 10^xd when it needs no kernel: an exact integer power, or certain overflow /
-// underflow. Returns true and sets *out in those cases, false otherwise.
-bool exp10Trivial(D48 xd, Round rounding, Context *ctxnull, D128 *out);
+// +-10^xd when it needs no kernel: an exact integer power, or certain overflow /
+// underflow. Returns true and sets *out in those cases, false otherwise. `sign`
+// as for finalizeScaled.
+bool exp10Trivial(bool sign, D48 xd, Round rounding, Context *ctxnull, D128 *out);
 
 // exp(x) / exp10(x) for a finite non-zero x. Results within 10^4 units of a
 // rounding boundary go to the tiny-argument rule; one it doesn't decide is

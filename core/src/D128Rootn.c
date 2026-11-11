@@ -3,27 +3,30 @@
 
 #include <stddef.h> // NULL
 
-#include "D128ArithDiv.h"       // d128_divide_rnd_ctxnull, d128_divide_tte
-#include "D128NonComputational.h" // d128_abs, d128_negate
-#include "D128Pow.h"            // d128_pow_rnd_ctxnull
+#include "D128ArithDiv.h"       // d128_divide_rnd_ctxnull
+#include "D128ExpD48.h"         // exp10Scaled_d48, ambiguousScaled, finalizeScaled, E_EXP_D48
+#include "D128NonComputational.h" // d128_negate
 #include "D128Sqrt.h"           // d128_sqrt_rnd_ctxnull, d128_sqrt_tte
-#include "D128LogD48.h"         // d48_fromD128
+#include "D128LogD48.h"         // d48_fromD128, d48_logMagnitude
 #include "D48.h"
 #include "D48Decide.h"          // d48_ambiguous, finalizeD48_ctxnull, d48_exactWithPreferred, d48_forceInexact
 #include "D48Div.h"             // d48_divide
+#include "D48RoundToIntegral.h" // d48_toLongOrMin
+#include "Finalize.h"           // finalize_128_ctxnull, finalize_256_ctxnull
 #include "D48Sqrt.h"            // d48_sqrt
 #include "InvalidCause.h"
 #include "Tier0.h"              // popcount_int_64, ctz_int_64
 #include "U128Arith.h"          // shr_128_128, fromLoHi_128_64x64
 #include "U128DivRem.h"         // divRem_q128r64_128x64
 #include "U256Mul.h"            // mul_256_128x128
+#include "U320Mul.h"            // mulPow10_320
 #include "Verify.h"
 
 // Ported from the Swift reference (D128Rootn.swift): rootn(x, n) = x^(1/n) for
 // integer n != 0. When |n| is a power of two, take sqrt repeatedly (then the
 // reciprocal for n < 0): in D48 with one final round when that is two or more
-// steps, as single D128 operations for n = 2 and n = +-1. Otherwise |x|^(1/n) via
-// pow, restoring the sign for odd n. Correctly rounded except in the documented
+// steps, as single D128 operations for n = 2 and n = +-1. Otherwise
+// 10^(log10|x| / n) in D48, rounded once with the result's sign (rootnGeneral_d48). Correctly rounded except in the documented
 // 1-ulp gap near 1 in directed modes (CrossPlatformArchitecture.md §12,
 // "Transcendental Accuracy").
 
@@ -115,6 +118,102 @@ static D128 rootnChain_d48(D128 x, int shifts, bool invert, Round rounding, Cont
     return d48_forceInexact(finalizeD48_ctxnull(z, rounding, ctxnull), ctxnull);
 }
 
+// MARK: D48 route for general n (RootnGeneralNWorkOrder.md)
+
+// If y = cy*10^qy is exactly |x|^(1/n), set *out to +-y at the exponent nearest
+// the preferred floor(Q(x)/n) (RN-3) and return true. Integers only, with x and
+// y stripped of trailing zeros: n > 0 needs qx = n*qy and cy^n = cx (cx < 10^34,
+// so the power is abandoned once it passes cx); n < 0 needs cx*cy^|n| = 10^k
+// with k = n*qy - qx, so both coefficients are 2^a*5^b and it reduces to
+// exponent arithmetic.
+static bool rootnExactGeneral(D128 x, int n, U128 cy, int64_t qy, Round rounding, Context *ctxnull,
+                              D128 *out) {
+    U128 yc = cy;
+    int64_t yq = qy;
+    stripTens(&yc, &yq);
+    U128 xc = d128_u128(x);
+    int64_t xq = d128_qExp(x);
+    stripTens(&xc, &xq);
+    int64_t nqy = (int64_t)n * yq; // |n| < 2^31, |yq| < 2^14: no overflow
+    bool yIsOne = (yc.dw0 == 1) && (yc.dw1 == 0);
+    if (n > 0) {
+        if (nqy != xq) { return false; }
+        U128 p = {.dw0 = 1, .dw1 = 0};
+        if (!yIsOne) {
+            int64_t j = 0;
+            while (cmp_int_128x128(p.dw0, p.dw1, xc.dw0, xc.dw1) < 0) { // yc >= 2: at most 113 rounds
+                U256 t = mul_256_128x128(p.dw0, p.dw1, yc.dw0, yc.dw1);
+                if ((t.dw2 | t.dw3) != 0) { return false; }
+                p = fromLoHi_128_64x64(t.dw0, t.dw1);
+                j += 1;
+            }
+            if (j != n) { return false; }
+        }
+        if ((p.dw0 != xc.dw0) || (p.dw1 != xc.dw1)) { return false; }
+    } else {
+        int64_t k = nqy - xq;
+        int64_t ya, yb, xa, xb;
+        if (!twoFive(yc, &ya, &yb) || !twoFive(xc, &xa, &xb)) { return false; }
+        // cx*cy^m = 2^(xa + m*ya) * 5^(xb + m*yb); both exponents must be k.
+        int64_t m = -(int64_t)n;
+        int64_t a = xa;
+        int64_t b = xb;
+        if (!yIsOne) {
+            if (m > 400) { return false; } // cy >= 2: cy^m would dwarf any 10^k in range
+            a += m * ya;
+            b += m * yb;
+        }
+        if ((a != k) || (b != k)) { return false; }
+    }
+    int64_t q = d128_qExp(x);
+    int64_t preferred = q / n;
+    if (((q % n) != 0) && ((q < 0) != (n < 0))) { preferred -= 1; } // floor(Q(x)/n)
+    *out = d48_exactWithPreferred(d128_signFlag(x), yc, (int)yq, (int)preferred, rounding, ctxnull);
+    return true;
+}
+
+// x^(1/n) for |n| >= 3 not a power of two (x < 0 only for odd n): 10^u with
+// u = log10|x| / n in D48 -- n is exact and 1/n is never formed, so no rounded
+// exponent gets magnified by |ln(result)| -- rounded once with the result's
+// sign. |u| <= 2,059, so 10^u never over- or underflows and keeps about 8 guard
+// digits (pow's bound). An integer u, or a result too close to a rounding
+// boundary, goes to the exact rule; then the tiny rule; anything left is rounded
+// as is: the documented 1-ulp gap near 1.
+static D128 rootnGeneral_d48(D128 x, int n, Round rounding, Context *ctxnull) {
+    bool sign = d128_signFlag(x);
+    D48 u = d48_divide(d48_logMagnitude(d48_fromD128(x, false), true), d48_fromInt32(n));
+    int64_t l = d48_toLongOrMin(u);
+    if (l != INT64_MIN) {
+        // 10^u is a power of ten (rootn(1000, 3) = 10): exact iff (10^u)^n == |x|.
+        U128 one = {.dw0 = 1, .dw1 = 0};
+        D128 r;
+        if (rootnExactGeneral(x, n, one, l, rounding, ctxnull, &r)) { return r; }
+        r = finalize_128_ctxnull(sign, (int)l, one, RESIDUE_EXACT, rounding, ctxnull);
+        return d48_forceInexact(r, ctxnull);
+    }
+    Scaled s = exp10Scaled_d48(u);
+    int uDigits = d48_sciExp(u) + 1;
+    U320 uMag = mulPow10_320(u320_fromDw0(1000), (uDigits > 0) ? uDigits : 0);
+    if (ambiguousScaled(s, add_320_320x320(E_EXP_D48, uMag))) {
+        // An exact root lands on a 34-digit point: test the ties-to-even candidate.
+        U256 c = {.dw0 = s.z.coeffDw0, .dw1 = s.z.coeffDw1, .dw2 = s.z.coeffDw2, .dw3 = 0};
+        D128 candidate = finalize_256_ctxnull(false, d48_qExp(s.z) + s.n, c, RESIDUE_EXACT, ROUND_TIES_TO_EVEN, NULL);
+        if (d128_isFNZ(candidate)) {
+            D128 r;
+            if (rootnExactGeneral(x, n, d128_u128(candidate), d128_qExp(candidate), rounding, ctxnull, &r)) {
+                return r;
+            }
+        }
+        if (d48_sciExp(u) < TINY_SCI_EXP - 1) {
+            // 10^u = 1 +- tiny, decided by u's sign; the magnitude rounds in the
+            // mode that gives the signed result the caller's rounding.
+            D128 r = d48_onePlusTiny(!d48_signFlag(u), forMagnitude(rounding, sign), ctxnull);
+            return d48_forceInexact((sign) ? d128_negate(r) : r, ctxnull);
+        }
+    }
+    return finalizeScaled(sign, s.z, s.n, rounding, ctxnull);
+}
+
 static D128 rootnFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
     // |n| as an unsigned magnitude (handles n == INT32_MIN without overflow).
     uint64_t nAbs = (n < 0) ? (uint64_t)(-(int64_t)n) : (uint64_t)n;
@@ -140,11 +239,7 @@ static D128 rootnFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
         return z;
     }
 
-    // General case: |x|^(1/n), with the sign restored for odd n.
-    D128 absX = d128_abs(x);
-    D128 nReciprocal = d128_divide_tte(d128_fromInt64(1), d128_fromInt64(n));
-    D128 z = d128_pow_rnd_ctxnull(absX, nReciprocal, forMagnitude(rounding, d128_signFlag(x)), ctxnull);
-    return (d128_signFlag(x)) ? d128_negate(z) : z;
+    return rootnGeneral_d48(x, n, rounding, ctxnull);
 }
 
 D128 d128_rootn_rnd_ctxnull(D128 x, int n, Round rounding, Context *ctxnull) {
