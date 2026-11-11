@@ -12,6 +12,8 @@ int dect_includeOp(const char *op) {
     if (strcmp(op, "abs") == 0) { return OP_d128_abs; }
     if (strcmp(op, "add") == 0) { return OP_d128_add_ctx; }
     if (strcmp(op, "apply") == 0) { return OP_d128_apply_ctx; }
+    if (strcmp(op, "canonical") == 0) { return OP_d128_copy; }
+    if (strcmp(op, "class") == 0) { return OP_d128_ieeeClass; }
     if (strcmp(op, "compare") == 0) { return OP_d128_compare_ctx; }
     if (strcmp(op, "comparesig") == 0) { return OP_d128_compareSignaling_ctx; }
     if (strcmp(op, "comparetotal") == 0) { return OP_d128_compareTotal; }
@@ -50,8 +52,6 @@ int dect_includeOp(const char *op) {
 }
 
 static const char *const kExclude[] = {
-    "canonical",
-    "class",
     "plus",
     "shift",
 };

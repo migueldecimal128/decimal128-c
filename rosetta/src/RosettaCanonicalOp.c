@@ -123,6 +123,11 @@ static const char *const OP_NAMES[OP_COUNT] = {
     "d128_from_bid64",
     "d128_from_dpd64",
     "d128_parse",
+    "d128_fromInt64",
+    "d128_fromUInt64",
+    "d128_parse_ctx",
+    "d128_roundToIntegral_ctx",
+    "d128_toInt64SignalInexact_ctx",
 };
 
 const char *op_name(int op) {
@@ -137,4 +142,36 @@ int op_byName(const char *s) {
         i += 1;
     }
     return -1;
+}
+
+int op_arity(int op) {
+    switch (op) {
+    case OP_d128_fma_ctx:
+        return 3;
+    case OP_d128_add_ctx: case OP_d128_subtract_ctx: case OP_d128_multiply_ctx: case OP_d128_divide_ctx:
+    case OP_d128_isEqual_ctx: case OP_d128_isNotEqual_ctx: case OP_d128_isGreater_ctx:
+    case OP_d128_isGreaterEqual_ctx: case OP_d128_isGreaterUnordered_ctx: case OP_d128_isLess_ctx:
+    case OP_d128_isLessEqual_ctx: case OP_d128_isLessUnordered_ctx: case OP_d128_isNotGreater_ctx:
+    case OP_d128_isNotLess_ctx: case OP_d128_isOrdered_ctx: case OP_d128_isUnordered_ctx:
+    case OP_d128_isGreaterSignaling_ctx: case OP_d128_isGreaterEqualSignaling_ctx:
+    case OP_d128_isGreaterUnorderedSignaling_ctx: case OP_d128_isLessSignaling_ctx:
+    case OP_d128_isLessEqualSignaling_ctx: case OP_d128_isLessUnorderedSignaling_ctx:
+    case OP_d128_isNotGreaterSignaling_ctx: case OP_d128_isNotLessSignaling_ctx:
+    case OP_d128_totalOrder: case OP_d128_totalOrderMag:
+    case OP_d128_compare_ctx: case OP_d128_compareSignaling_ctx:
+    case OP_d128_compareTotal: case OP_d128_compareTotalMag:
+    case OP_d128_copySign:
+    case OP_d128_quantize: case OP_d128_remainderNear_ctx: case OP_d128_remainderTrunc_ctx:
+    case OP_d128_divideInteger_ctx: case OP_d128_scaleB:
+    case OP_d128_pown_ctx: case OP_d128_pow_ctx: case OP_d128_rootn_ctx: case OP_d128_compound_ctx:
+    case OP_d128_maximumNumber_ctx: case OP_d128_minimumNumber_ctx:
+    case OP_d128_maximumMagnitudeNumber_ctx: case OP_d128_minimumMagnitudeNumber_ctx:
+    case OP_d128_minimum_ctx: case OP_d128_maximum_ctx:
+    case OP_d128_minimumMagnitude_ctx: case OP_d128_maximumMagnitude_ctx:
+    case OP_d128_sameQuantum:
+        return 2;
+    default:
+        verify("", op >= 0 && op < OP_COUNT);
+        return 1;
+    }
 }

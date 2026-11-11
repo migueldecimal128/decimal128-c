@@ -128,6 +128,15 @@ typedef enum {
     OP_d128_from_bid64,
     OP_d128_from_dpd64,
     OP_d128_parse,
+    // Intel-only conversions (RosettaCoveragePartitionWorkOrder.md Phase 1):
+    // fromInt64/fromUInt64 exact; parse_ctx = rounding parse with flags;
+    // roundToIntegral_ctx / toInt64SignalInexact_ctx take their direction from
+    // the case's rounding mode.
+    OP_d128_fromInt64,
+    OP_d128_fromUInt64,
+    OP_d128_parse_ctx,
+    OP_d128_roundToIntegral_ctx,
+    OP_d128_toInt64SignalInexact_ctx,
     OP_COUNT
 } CanonicalOp;
 
@@ -136,5 +145,9 @@ const char *op_name(int op);
 
 // The CanonicalOp whose name is s, or -1 if unknown.
 int op_byName(const char *s);
+
+// The operand count every case of op must carry (Rosetta.md §9, R-7). A case
+// whose count differs fails, naming the line, unless it is skip-listed.
+int op_arity(int op);
 
 #endif

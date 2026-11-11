@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "RosettaDispatch.h"
 
+#include <limits.h> // INT_MAX, INT_MIN
 #include <stdlib.h> // strtoll
 #include <string.h>
 
@@ -44,11 +45,30 @@
 #include "RosettaCanonicalOp.h"
 #include "RosettaDialect.h"
 #include "RosettaIntelNormalize.h"
+#include "RosettaRender.h"
 #include "RosettaText.h"
 #include "Verify.h"
 
 // Decode operand i on the live ctx (left-to-right, so dectest parse flags
 // accumulate in operand order).
+// dectest's class names, indexed by the IEEE class code (Intel's bid128_class
+// numbering: 0 sNaN ... 9 +Infinity).
+static const char *dectestClassName(int cls) {
+    switch (cls) {
+    case 0: return "sNaN";
+    case 1: return "NaN";
+    case 2: return "-Infinity";
+    case 3: return "-Normal";
+    case 4: return "-Subnormal";
+    case 5: return "-Zero";
+    case 6: return "+Zero";
+    case 7: return "+Subnormal";
+    case 8: return "+Normal";
+    case 9: return "+Infinity";
+    }
+    return "?class";
+}
+
 static D128 op(const RosettaCase *tc, Context *ctx, int i) {
     return rd_decodeOperand(tc->operands[i], tc->source, ctx);
 }
@@ -173,8 +193,13 @@ static uint64_t decode64Hex(const char *s) {
     return (uint64_t)strtoull(s, NULL, 16);
 }
 
+// Clamped to int: Intel's scalbln passes n up to +-2^63, and every |n| beyond
+// ~12,300 already overflows or underflows, so clamping never changes a result.
 static int opInt(const RosettaCase *tc, int i) {
-    return (int)strtoll(tc->operands[i], NULL, 10);
+    long long n = strtoll(tc->operands[i], NULL, 10);
+    if (n > INT_MAX) { return INT_MAX; }
+    if (n < INT_MIN) { return INT_MIN; }
+    return (int)n;
 }
 
 // An Int64-returning arm: expected is the parsed result string (INT64_MIN on junk).
@@ -374,8 +399,12 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
     }
     case OP_d128_quantexp:
         return intResult(tc, d128_quantumInt_ctxnull(op0(tc, ctx), ctx));
-    case OP_d128_ieeeClass:
-        return intResult(tc, d128_ieeeClass(op0(tc, ctx)));
+    case OP_d128_ieeeClass: {
+        // Intel spells the class as its 0..9 code; dectest as a name.
+        int cls = d128_ieeeClass(op0(tc, ctx));
+        if (tc->source == SRC_DECTEST) { return strResult(tc, dectestClassName(cls)); }
+        return intResult(tc, cls);
+    }
     case OP_d128_sameQuantum: {
         D128 x = op(tc, ctx, 0);
         D128 y = op(tc, ctx, 1);
@@ -571,6 +600,39 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
         bool ok = d128_parse(tc->operands[0], &parsed);
         if (strcmp(tc->resultStr, "FAIL") == 0) { return boolResult(tc, ok); }
         return decUnary(tc, ok ? parsed : D128_SNAN0);
+    }
+
+    // Intel-only conversions (RosettaCoveragePartitionWorkOrder.md Phase 1).
+    case OP_d128_fromInt64:
+        return decUnary(tc, d128_fromInt64(strtoll(tc->operands[0], NULL, 10)));
+    case OP_d128_fromUInt64:
+        return decUnary(tc, d128_fromUInt64(strtoull(tc->operands[0], NULL, 10)));
+    case OP_d128_parse_ctx: {
+        // Rounding parse: rounds to 34 digits in the case's mode, raises flags.
+        // A rejected string yields NaN (+ invalid).
+        D128 parsed;
+        bool ok = d128_parse_ctx(tc->operands[0], ctx, &parsed);
+        return decUnary(tc, ok ? parsed : D128_QNAN0);
+    }
+    case OP_d128_roundToIntegral_ctx: {
+        D128 x = op0(tc, ctx);
+        switch (rr_roundFromName(tc->rounding)) {
+        case ROUND_TOWARD_NEGATIVE: return decUnary(tc, d128_roundToIntegralTowardNegative_ctx(x, ctx));
+        case ROUND_TOWARD_POSITIVE: return decUnary(tc, d128_roundToIntegralTowardPositive_ctx(x, ctx));
+        case ROUND_TOWARD_ZERO: return decUnary(tc, d128_roundToIntegralTowardZero_ctx(x, ctx));
+        case ROUND_TIES_TO_AWAY: return decUnary(tc, d128_roundToIntegralTiesToAway_ctx(x, ctx));
+        default: return decUnary(tc, d128_roundToIntegralTiesToEven_ctx(x, ctx));
+        }
+    }
+    case OP_d128_toInt64SignalInexact_ctx: {
+        D128 x = op0(tc, ctx);
+        switch (rr_roundFromName(tc->rounding)) {
+        case ROUND_TOWARD_NEGATIVE: return intResult(tc, d128_toInt64TowardNegativeSignalInexact_ctxnull(x, ctx));
+        case ROUND_TOWARD_POSITIVE: return intResult(tc, d128_toInt64TowardPositiveSignalInexact_ctxnull(x, ctx));
+        case ROUND_TOWARD_ZERO: return intResult(tc, d128_toInt64TowardZeroSignalInexact_ctxnull(x, ctx));
+        case ROUND_TIES_TO_AWAY: return intResult(tc, d128_toInt64TiesToAwaySignalInexact_ctxnull(x, ctx));
+        default: return intResult(tc, d128_toInt64TiesToEvenSignalInexact_ctxnull(x, ctx));
+        }
     }
 
     default: {

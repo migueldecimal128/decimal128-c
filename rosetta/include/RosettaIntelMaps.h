@@ -8,7 +8,7 @@
 //
 // readtest.in carries 199 distinct bid128_ operator tokens (plus bid32/bid64/
 // binary-interchange tokens dropped by the width pre-filter). The include map
-// (70) and the exclude map (129) PARTITION that bid128_ universe: every bid128_
+// (98) and the exclude map (101) PARTITION that bid128_ universe: every bid128_
 // token is in exactly one. intel_includeOp / intel_isExcluded expose the two
 // halves; the operator-coverage meta-test asserts the partition is total and
 // disjoint, so a refreshed corpus introducing a new bid128_ op fails the build

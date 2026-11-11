@@ -14,6 +14,8 @@
 
 static void copyField(char *dst, size_t cap, const char *src) {
     size_t n = strlen(src);
+    // A field longer than its buffer would be silently truncated: fail loudly.
+    verify("corpus field longer than its buffer (raise RC_OPSTR)", n < cap);
     if (n >= cap) { n = cap - 1; }
     memcpy(dst, src, n);
     dst[n] = '\0';

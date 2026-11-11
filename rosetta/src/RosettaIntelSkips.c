@@ -51,10 +51,32 @@ static const char *const kSkips[] = {
     "bid128_rem 2 [397cdc9a254ff562,99bc2af7b316f57c] [268d807293a0dcac,afddbd631e831cbb] [a68c1d3c3991cbb19eee601c8bdcb12c] 00",
     "bid128_rem 3 [397cdc9a254ff562,99bc2af7b316f57c] [268d807293a0dcac,afddbd631e831cbb] [a68c1d3c3991cbb19eee601c8bdcb12c] 00",
     "bid128_rem 4 [397cdc9a254ff562,99bc2af7b316f57c] [268d807293a0dcac,afddbd631e831cbb] [a68c1d3c3991cbb19eee601c8bdcb12c] 00",
+    // from_string: malformed strings (we raise invalid; Intel returns NaN, no flag).
+    "bid128_from_string 0 1.. [7c000000000000000000000000000000] 00",
+    "bid128_from_string 0 1.1P2 [7c000000000000000000000000000000] 00",
+    "bid128_from_string 0 1.1EE [7c000000000000000000000000000000] 00",
+    "bid128_from_string 0 1.1P-2 [7c000000000000000000000000000000] 00",
+    "bid128_from_string 0 1.1E-2E [303a000000000000000000000000000b] 00",
+    "bid128_from_string 0 +INFi [7c000000000000000000000000000000] 00",
+    "bid128_from_string 0 +SNANi [7e000000000000000000000000000000] 00",
+    "bid128_from_string 0 +INFINITYi [7c000000000000000000000000000000] 00",
+    "bid128_from_string 0 INFi [7c000000000000000000000000000000] 00",
+    "bid128_from_string 0 SNANi [7e000000000000000000000000000000] 00",
+    "bid128_from_string 0 INFINITYi [7c000000000000000000000000000000] 00",
 };
+
+// Intel tags a bid128_lrint / bid128_lround line `longintsize=32` when its
+// `long` result is 32 bits: a 32-bit conversion, out of scope like the excluded
+// bid128_to_int32_*. (bid128_scalbln carries the tag for its exponent argument;
+// those lines run.)
+static bool isOutOfScopeLine(const char *text) {
+    if (strncmp(text, "bid128_lrint ", 13) != 0 && strncmp(text, "bid128_lround ", 14) != 0) { return false; }
+    return strstr(text, " longintsize=32") != NULL;
+}
 
 bool intel_skips(const RosettaCase *tc) {
     if (tc->source != SRC_INTEL) { return false; }
+    if (isOutOfScopeLine(tc->text)) { return true; }
     char t[RC_TEXT];
     rt_trim(tc->text, t, sizeof t);
     size_t i = 0;

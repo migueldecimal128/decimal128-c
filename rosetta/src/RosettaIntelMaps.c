@@ -14,12 +14,18 @@ int intel_includeOp(const char *op) {
     if (strcmp(op, "bid128_abs") == 0) { return OP_d128_abs; }
     if (strcmp(op, "bid128_add") == 0) { return OP_d128_add_ctx; }
     if (strcmp(op, "bid128_class") == 0) { return OP_d128_ieeeClass; }
+    if (strcmp(op, "bid128_copy") == 0) { return OP_d128_copy; }
     if (strcmp(op, "bid128_copySign") == 0) { return OP_d128_copySign; }
     if (strcmp(op, "bid128_div") == 0) { return OP_d128_divide_ctx; }
     if (strcmp(op, "bid128_exp") == 0) { return OP_d128_exp_ctx; }
     if (strcmp(op, "bid128_exp10") == 0) { return OP_d128_exp10_ctx; }
     if (strcmp(op, "bid128_expm1") == 0) { return OP_d128_expm1_ctx; }
     if (strcmp(op, "bid128_fma") == 0) { return OP_d128_fma_ctx; }
+    if (strcmp(op, "bid128_from_int32") == 0) { return OP_d128_fromInt64; }
+    if (strcmp(op, "bid128_from_int64") == 0) { return OP_d128_fromInt64; }
+    if (strcmp(op, "bid128_from_string") == 0) { return OP_d128_parse_ctx; }
+    if (strcmp(op, "bid128_from_uint32") == 0) { return OP_d128_fromUInt64; }
+    if (strcmp(op, "bid128_from_uint64") == 0) { return OP_d128_fromUInt64; }
     if (strcmp(op, "bid128_isFinite") == 0) { return OP_d128_isFinite; }
     if (strcmp(op, "bid128_isInf") == 0) { return OP_d128_isInf; }
     if (strcmp(op, "bid128_isNaN") == 0) { return OP_d128_isNaN; }
@@ -28,14 +34,23 @@ int intel_includeOp(const char *op) {
     if (strcmp(op, "bid128_isSigned") == 0) { return OP_d128_isSigned; }
     if (strcmp(op, "bid128_isSubnormal") == 0) { return OP_d128_isSubnormal; }
     if (strcmp(op, "bid128_isZero") == 0) { return OP_d128_isZero; }
+    if (strcmp(op, "bid128_ldexp") == 0) { return OP_d128_scaleB; }
+    if (strcmp(op, "bid128_llquantexp") == 0) { return OP_d128_quantexp; }
+    if (strcmp(op, "bid128_llrint") == 0) { return OP_d128_toInt64SignalInexact_ctx; }
+    if (strcmp(op, "bid128_llround") == 0) { return OP_d128_to_int64_rninta; }
     if (strcmp(op, "bid128_log") == 0) { return OP_d128_ln_ctx; }
     if (strcmp(op, "bid128_log10") == 0) { return OP_d128_log10_ctx; }
     if (strcmp(op, "bid128_log1p") == 0) { return OP_d128_lnp1_ctx; }
+    if (strcmp(op, "bid128_logb") == 0) { return OP_d128_logB; }
+    if (strcmp(op, "bid128_lrint") == 0) { return OP_d128_toInt64SignalInexact_ctx; }
+    if (strcmp(op, "bid128_lround") == 0) { return OP_d128_to_int64_rninta; }
     if (strcmp(op, "bid128_maxnum") == 0) { return OP_d128_maximumNumber_ctx; }
     if (strcmp(op, "bid128_maxnum_mag") == 0) { return OP_d128_maximumMagnitudeNumber_ctx; }
     if (strcmp(op, "bid128_minnum") == 0) { return OP_d128_minimumNumber_ctx; }
     if (strcmp(op, "bid128_minnum_mag") == 0) { return OP_d128_minimumMagnitudeNumber_ctx; }
     if (strcmp(op, "bid128_mul") == 0) { return OP_d128_multiply_ctx; }
+    if (strcmp(op, "bid128_nearbyint") == 0) { return OP_d128_roundToIntegral_ctx; }
+    if (strcmp(op, "bid128_negate") == 0) { return OP_d128_negate; }
     if (strcmp(op, "bid128_nextdown") == 0) { return OP_d128_nextDown; }
     if (strcmp(op, "bid128_nextup") == 0) { return OP_d128_nextUp; }
     if (strcmp(op, "bid128_quantexp") == 0) { return OP_d128_quantexp; }
@@ -60,6 +75,7 @@ int intel_includeOp(const char *op) {
     if (strcmp(op, "bid128_round_integral_positive") == 0) { return OP_d128_round_integral_positive; }
     if (strcmp(op, "bid128_round_integral_zero") == 0) { return OP_d128_round_integral_zero; }
     if (strcmp(op, "bid128_sameQuantum") == 0) { return OP_d128_sameQuantum; }
+    if (strcmp(op, "bid128_scalbln") == 0) { return OP_d128_scaleB; }
     if (strcmp(op, "bid128_scalbn") == 0) { return OP_d128_scaleB; }
     if (strcmp(op, "bid128_signaling_greater") == 0) { return OP_d128_isGreaterSignaling_ctx; }
     if (strcmp(op, "bid128_signaling_greater_equal") == 0) { return OP_d128_isGreaterEqualSignaling_ctx; }
@@ -110,7 +126,6 @@ static const char *const kExclude[] = {
     "bid128_atan2",
     "bid128_atanh",
     "bid128_cbrt",
-    "bid128_copy",
     "bid128_cos",
     "bid128_cosh",
     "bid128_erf",
@@ -119,34 +134,19 @@ static const char *const kExclude[] = {
     "bid128_fdim",
     "bid128_fmod",
     "bid128_frexp",
-    "bid128_from_int32",
-    "bid128_from_int64",
-    "bid128_from_string",
-    "bid128_from_uint32",
-    "bid128_from_uint64",
     "bid128_hypot",
     "bid128_ilogb",
     "bid128_inf",
     "bid128_isCanonical",
-    "bid128_ldexp",
     "bid128_lgamma",
-    "bid128_llquantexp",
-    "bid128_llrint",
-    "bid128_llround",
     "bid128_log2",
-    "bid128_logb",
-    "bid128_lrint",
-    "bid128_lround",
     "bid128_modf",
     "bid128_nan",
-    "bid128_nearbyint",
-    "bid128_negate",
     "bid128_nextafter",
     "bid128_nexttoward",
     "bid128_pow",
     "bid128_quantum",
     "bid128_radix",
-    "bid128_scalbln",
     "bid128_sin",
     "bid128_sinh",
     "bid128_tan",

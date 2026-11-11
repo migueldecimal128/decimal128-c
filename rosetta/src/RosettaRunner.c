@@ -25,6 +25,16 @@ static const char *sourceName(Source s) {
 
 #define FAILURE_CAP 40
 
+// R-7 operand-count rule. Too few operands is always an error. Intel's own
+// runner (readtest.c) splits a line by token count and passes each function
+// only the operands it takes, so an Intel line may carry extra operands that the
+// op ignores (18 nextup/nextdown lines do). Every other source must match.
+static bool operandCountOK(const RosettaCase *tc) {
+    int arity = op_arity(tc->canonicalOp);
+    if (tc->source == SRC_INTEL) { return tc->numOperands >= arity; }
+    return tc->numOperands == arity;
+}
+
 RosettaOutcome rrun_run(const RosettaCase *cases, int n) {
     RosettaOutcome out = {0, 0, 0};
     int printed = 0;
@@ -35,12 +45,28 @@ RosettaOutcome rrun_run(const RosettaCase *cases, int n) {
         // fptest have none.
         if (intel_skips(tc) || dect_skips(tc)) {
             out.skipped += 1;
+        } else if (!operandCountOK(tc)) {
+            // R-7: a malformed line is a failure naming it, never a crash or a
+            // silent drop. Skip-list it (with a reason) to accept it.
+            out.failed += 1;
+            if (printed < FAILURE_CAP) {
+                fprintf(stderr, "[%s] %s: %s\n  operand count %d does not fit arity %d\n",
+                        sourceName(tc->source), op_name(tc->canonicalOp), tc->text,
+                        tc->numOperands, op_arity(tc->canonicalOp));
+                printed += 1;
+            }
         } else {
             Flags fl = flags_make();
             Context ctx = context_make(rr_roundFromName(tc->rounding), &fl);
             DispatchResult dr = rdisp_run(tc, &ctx);
             if (!dr.supported) {
-                out.skipped += 1;
+                // R-7: an included op with no dispatch arm is a failure.
+                out.failed += 1;
+                if (printed < FAILURE_CAP) {
+                    fprintf(stderr, "[%s] %s: %s\n  no dispatch arm\n",
+                            sourceName(tc->source), op_name(tc->canonicalOp), tc->text);
+                    printed += 1;
+                }
             } else {
                 Verdict v = rcmp_reconcile(tc, &dr.observed, &dr.expected, &ctx);
                 // Ladder-sibling consistency (§8, source-independent): for
