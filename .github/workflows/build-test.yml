@@ -16,8 +16,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive   # decimal128-resources (rosetta corpora) mounted at resources/
-      - name: Install CMake and GMP
-        run: sudo apt-get update && sudo apt-get install -y cmake libgmp-dev
+      # The ubuntu-latest image already ships CMake and libgmp-dev. Installing
+      # cmake through apt pulled a newer package from the archive mirrors, and a
+      # mirror DNS outage (2026-11-11) failed the job before anything built. So
+      # use the preinstalled CMake, and only reach for apt (with retries) if the
+      # GMP header is ever missing from a future image.
+      - name: Check CMake and GMP
+        run: |
+          cmake --version
+          if [ ! -f /usr/include/gmp.h ] && [ ! -f /usr/include/x86_64-linux-gnu/gmp.h ]; then
+            sudo apt-get -o Acquire::Retries=5 update
+            sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends libgmp-dev
+          fi
       - name: Configure
         run: cmake -S . -B build
       - name: Build
