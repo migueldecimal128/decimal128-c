@@ -12,6 +12,7 @@
 #include "U128Arith.h"           // sub_128_128x128
 #include "U320Mul.h"             // mulPow10_320
 #include "U320Pow10.h"           // digitLen_320, cmp_int_320_pow10
+#include "Verify.h"
 
 static int imin(int a, int b) { return (a < b) ? a : b; }
 
@@ -63,12 +64,37 @@ D128 d48_forceInexact(D128 d, Context *ctxnull) {
 }
 
 D128 d48_onePlusTiny(bool positive, Round rounding, Context *ctxnull) {
-    if (positive) {
-        return finalize_128_ctxnull(false, -33, fromLoHi_128_64x64(pow10_128_dw0(33), pow10_128_dw1(33)),
-                                    RESIDUE_LT_HALF, rounding, ctxnull);
+    return d48_nudge_320(false, 0, u320_fromDw0(1), positive, rounding, ctxnull);
+}
+
+D128 d48_nudge_320(bool sign, int qExp, U320 coeffIn, bool up, Round rounding, Context *ctxnull) {
+    U320 c = coeffIn;
+    int q = qExp;
+    int len = digitLen_320(c);
+    if (len < 35) {
+        c = mulPow10_320(c, 35 - len);
+        q -= 35 - len;
     }
-    U128 nines = sub_128_128x128(pow10_128_dw0(34), pow10_128_dw1(34), 1, 0); // 10^34 - 1
-    return finalize_128_ctxnull(false, -34, nines, RESIDUE_GT_HALF, rounding, ctxnull);
+    bool magnitudeUp = (up != sign);
+    if (!magnitudeUp) {
+        c = sub_320_320x320(c, u320_fromDw0(1));
+    }
+    verify("", c.dw4 == 0);
+    U256 c256 = {.dw0 = c.dw0, .dw1 = c.dw1, .dw2 = c.dw2, .dw3 = c.dw3};
+    return finalize_256_ctxnull(sign, q, c256, (magnitudeUp) ? RESIDUE_LT_HALF : RESIDUE_GT_HALF,
+                                rounding, ctxnull);
+}
+
+bool d48_ambiguous48(D48 r, U320 e) {
+    if (d48_isZero(r)) { return false; }
+    U320 c = d48_u320(r);
+    int q = d48_qExp(r);
+    int len = digitLen_320(c);
+    if (len < D48_DIGITS) {
+        c = mulPow10_320(c, D48_DIGITS - len);
+        q -= D48_DIGITS - len;
+    }
+    return d48_ambiguous(c, q, e);
 }
 
 D128 finalizeD48_ctxnull(D48 r, Round rounding, Context *ctxnull) {

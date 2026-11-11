@@ -37,7 +37,7 @@
 
 // MARK: integrality
 
-static bool d128_isExactIntegral(D128 x) {
+bool d128_isExactIntegral(D128 x) {
     if (!d128_isFIN(x)) { return false; }
     if (d128_isZER(x)) { return true; }
     int q = d128_qExp(x);

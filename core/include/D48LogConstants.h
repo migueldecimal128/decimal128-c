@@ -27,4 +27,9 @@ extern const D48 padeLogQWeights[PADE_LOG_Q_COUNT];
 extern const D48 D48_LN_TABLE[10];
 extern const D48 D48_LOG10_TABLE[10];
 
+// log1p series weights (-1)^(k+1)/k, k = 1..10: log1p(e) = e*sum w[k-1]*e^(k-1)
+// for |e| < 10^-5 (lnp1 / log2p1 / log10p1, LogP1ExpM1WorkOrder.md).
+#define D48_LOG1P_COUNT 10
+extern const D48 D48_LOG1P_WEIGHTS[D48_LOG1P_COUNT];
+
 #endif

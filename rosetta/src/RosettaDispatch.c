@@ -33,6 +33,7 @@
 #include "D128Pown.h"
 #include "D128Print.h"
 #include "D128Rootn.h"
+#include "D128LogP1ExpM1.h"
 #include "D128CodecBid.h"
 #include "D128CodecDpd.h"
 #include "D128Sqrt.h"
@@ -331,6 +332,16 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
         return decUnary(tc, d128_ln_ctx(op0(tc, ctx), ctx));
     case OP_d128_log10_ctx:
         return decUnary(tc, d128_log10_ctx(op0(tc, ctx), ctx));
+    case OP_d128_lnp1_ctx:
+        return decUnary(tc, d128_lnp1_ctx(op0(tc, ctx), ctx));
+    case OP_d128_log2p1_ctx:
+        return decUnary(tc, d128_log2p1_ctx(op0(tc, ctx), ctx));
+    case OP_d128_log10p1_ctx:
+        return decUnary(tc, d128_log10p1_ctx(op0(tc, ctx), ctx));
+    case OP_d128_expm1_ctx:
+        return decUnary(tc, d128_expm1_ctx(op0(tc, ctx), ctx));
+    case OP_d128_exp10m1_ctx:
+        return decUnary(tc, d128_exp10m1_ctx(op0(tc, ctx), ctx));
 
     // logB / scaleB / quantize / quantexp / sameQuantum / ieeeClass. Phase D tail.
     case OP_d128_logB:

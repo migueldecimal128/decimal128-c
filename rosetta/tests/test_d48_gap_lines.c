@@ -21,6 +21,7 @@
 #include "D128Pown.h"
 #include "D128Print.h"
 #include "D128Rootn.h"
+#include "D128LogP1ExpM1.h"
 #include "Round.h"
 
 #ifndef NATIVE_DIR
@@ -75,6 +76,11 @@ static D128 evaluate(const char *op, Round mode, char **args) {
     if (strcmp(op, "d128_pown_ctx") == 0) { return d128_pown_rnd(x, parseInt(args[1]), mode); }
     if (strcmp(op, "d128_rootn_ctx") == 0) { return d128_rootn_rnd(x, parseInt(args[1]), mode); }
     if (strcmp(op, "d128_compound_ctx") == 0) { return d128_compound_rnd(x, parseInt(args[1]), mode); }
+    if (strcmp(op, "d128_lnp1_ctx") == 0) { return d128_lnp1_rnd(x, mode); }
+    if (strcmp(op, "d128_log2p1_ctx") == 0) { return d128_log2p1_rnd(x, mode); }
+    if (strcmp(op, "d128_log10p1_ctx") == 0) { return d128_log10p1_rnd(x, mode); }
+    if (strcmp(op, "d128_expm1_ctx") == 0) { return d128_expm1_rnd(x, mode); }
+    if (strcmp(op, "d128_exp10m1_ctx") == 0) { return d128_exp10m1_rnd(x, mode); }
     fprintf(stderr, "unknown op %s\n", op);
     exit(2);
 }
@@ -147,6 +153,7 @@ int main(void) {
     checkFile("transcendental_stress.txt");
     checkFile("transcendental_pown_rootn.txt");
     checkFile("transcendental_rootn_sweep.txt");
+    checkFile("transcendental_expm1.txt");
     if (failures != 0) {
         fprintf(stderr, "test_d48_gap_lines: %d failures\n", failures);
     } else {

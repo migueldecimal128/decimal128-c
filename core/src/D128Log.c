@@ -16,7 +16,7 @@
 // §12, "Transcendental Accuracy").
 
 // True iff x is exactly an integer power of ten (1 * 10^n) -- the log10 fast path.
-static bool isExactPowerOf10(D128 x) {
+bool isExactPowerOf10(D128 x) {
     int digitLen = d128_digitLen(x);
     U128 c = d128_u128(x);
     return cmp_int_128x128_pow10(c.dw0, c.dw1, digitLen - 1) == 0;

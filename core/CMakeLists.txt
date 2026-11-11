@@ -50,6 +50,7 @@ add_library(core
     src/D128Pow.c
     src/D128Compound.c
     src/D128Rootn.c
+    src/D128LogP1ExpM1.c
     src/BasicFinance.c
 )
 target_include_directories(core PUBLIC include)

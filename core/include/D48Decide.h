@@ -47,6 +47,20 @@ D128 d48_forceInexact(D128 d, Context *ctxnull);
 // Rounds 1+ (just above one) or 1- (just below) into decimal128.
 D128 d48_onePlusTiny(bool positive, Round rounding, Context *ctxnull);
 
+// round(v +- tiny) for an exact value v = +-coeff*10^qExp (coeff != 0, below
+// 10^77): v moved toward +inf (`up`) or -inf by less than any ulp, rounded once
+// into decimal128, Inexact (LogP1ExpM1WorkOrder.md §3, the nudge helper;
+// d48_onePlusTiny is v = 1). v may be a decimal128 point, a midpoint, or any
+// other value. coeff is first scaled to at least 35 digits, so the final round
+// always drops a digit; the tiny is then a residue below coeff's last digit:
+// magnitude up is coeff + (0, 1/2), magnitude down (coeff - 1) + (1/2, 1).
+D128 d48_nudge_320(bool sign, int qExp, U320 coeffIn, bool up, Round rounding, Context *ctxnull);
+
+// d48_ambiguous on a D48 result with e in units of its 48th significant digit:
+// the coefficient is padded to 48 digits first, so the test does not depend on
+// how many trailing zeros the D48 operation left.
+bool d48_ambiguous48(D48 r, U320 e);
+
 // Round a D48 result once into decimal128.
 D128 finalizeD48_ctxnull(D48 r, Round rounding, Context *ctxnull);
 

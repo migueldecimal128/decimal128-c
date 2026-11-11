@@ -20,4 +20,7 @@ D128 d128_pow_tte(D128 x, D128 y);
 D128 d128_pow_rnd(D128 x, D128 y, Round rnd);
 D128 d128_pow_ctx(D128 x, D128 y, Context *ctx);
 
+// True iff x is a finite integer (zero included).
+bool d128_isExactIntegral(D128 x);
+
 #endif

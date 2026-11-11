@@ -28,4 +28,9 @@ extern const D48 padeExpQWeights[PADE_EXP_COUNT];
 extern const D48 padeExp10PWeights[PADE_EXP_COUNT];
 extern const D48 padeExp10QWeights[PADE_EXP_COUNT];
 
+// expm1 series weights 1/k!, k = 1..9: expm1(x) = x*sum w[k-1]*x^(k-1)
+// for |x| < 10^-5 (expm1 / exp10m1, LogP1ExpM1WorkOrder.md).
+#define D48_EXPM1_COUNT 9
+extern const D48 D48_EXPM1_WEIGHTS[D48_EXPM1_COUNT];
+
 #endif

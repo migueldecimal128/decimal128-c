@@ -25,4 +25,8 @@ D128 d128_log10_tte(D128 x);
 D128 d128_log10_rnd(D128 x, Round rnd);
 D128 d128_log10_ctx(D128 x, Context *ctx);
 
+// True iff x is exactly an integer power of ten (1 * 10^n) -- log10's fast path,
+// and log10p1's RP rule.
+bool isExactPowerOf10(D128 x);
+
 #endif

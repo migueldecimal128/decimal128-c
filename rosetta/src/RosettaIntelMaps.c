@@ -18,6 +18,7 @@ int intel_includeOp(const char *op) {
     if (strcmp(op, "bid128_div") == 0) { return OP_d128_divide_ctx; }
     if (strcmp(op, "bid128_exp") == 0) { return OP_d128_exp_ctx; }
     if (strcmp(op, "bid128_exp10") == 0) { return OP_d128_exp10_ctx; }
+    if (strcmp(op, "bid128_expm1") == 0) { return OP_d128_expm1_ctx; }
     if (strcmp(op, "bid128_fma") == 0) { return OP_d128_fma_ctx; }
     if (strcmp(op, "bid128_isFinite") == 0) { return OP_d128_isFinite; }
     if (strcmp(op, "bid128_isInf") == 0) { return OP_d128_isInf; }
@@ -29,6 +30,7 @@ int intel_includeOp(const char *op) {
     if (strcmp(op, "bid128_isZero") == 0) { return OP_d128_isZero; }
     if (strcmp(op, "bid128_log") == 0) { return OP_d128_ln_ctx; }
     if (strcmp(op, "bid128_log10") == 0) { return OP_d128_log10_ctx; }
+    if (strcmp(op, "bid128_log1p") == 0) { return OP_d128_lnp1_ctx; }
     if (strcmp(op, "bid128_maxnum") == 0) { return OP_d128_maximumNumber_ctx; }
     if (strcmp(op, "bid128_maxnum_mag") == 0) { return OP_d128_maximumMagnitudeNumber_ctx; }
     if (strcmp(op, "bid128_minnum") == 0) { return OP_d128_minimumNumber_ctx; }
@@ -114,7 +116,6 @@ static const char *const kExclude[] = {
     "bid128_erf",
     "bid128_erfc",
     "bid128_exp2",
-    "bid128_expm1",
     "bid128_fdim",
     "bid128_fmod",
     "bid128_frexp",
@@ -132,7 +133,6 @@ static const char *const kExclude[] = {
     "bid128_llquantexp",
     "bid128_llrint",
     "bid128_llround",
-    "bid128_log1p",
     "bid128_log2",
     "bid128_logb",
     "bid128_lrint",
