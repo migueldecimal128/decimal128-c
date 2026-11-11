@@ -143,9 +143,9 @@ static void checkFile(const char *file) {
 }
 
 int main(void) {
-    checkFile("transcsweep.txt");
-    checkFile("transcstress.txt");
-    checkFile("transcoracle.txt");
+    checkFile("transcendental_sweep.txt");
+    checkFile("transcendental_stress.txt");
+    checkFile("transcendental_pown_rootn.txt");
     if (failures != 0) {
         fprintf(stderr, "test_d48_gap_lines: %d failures\n", failures);
     } else {
