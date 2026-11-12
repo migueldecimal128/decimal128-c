@@ -21,6 +21,7 @@ int intel_includeOp(const char *op) {
     if (strcmp(op, "bid128_exp10") == 0) { return OP_d128_exp10_ctx; }
     if (strcmp(op, "bid128_expm1") == 0) { return OP_d128_expm1_ctx; }
     if (strcmp(op, "bid128_fma") == 0) { return OP_d128_fma_ctx; }
+    if (strcmp(op, "bid128_fmod") == 0) { return OP_d128_remainderTrunc_ctx; }
     if (strcmp(op, "bid128_from_int32") == 0) { return OP_d128_fromInt64; }
     if (strcmp(op, "bid128_from_int64") == 0) { return OP_d128_fromInt64; }
     if (strcmp(op, "bid128_from_string") == 0) { return OP_d128_parse_ctx; }
@@ -132,7 +133,6 @@ static const char *const kExclude[] = {
     "bid128_erfc",
     "bid128_exp2",
     "bid128_fdim",
-    "bid128_fmod",
     "bid128_frexp",
     "bid128_hypot",
     "bid128_ilogb",
