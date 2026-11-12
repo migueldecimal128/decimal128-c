@@ -8,14 +8,12 @@
 #include "D128ExpD48.h"             // exp10Trivial, exp10Scaled_d48, ambiguousScaled, finalizeScaled, E_EXP_D48
 #include "D128LogD48.h"             // d48_fromD128, d48_logMagnitude
 #include "D128Pown.h"               // d128_pown_rnd_ctxnull
-#include "D128StripTrailingZeros.h" // d128_stripTrailingZeros
 #include "D128ToIntegral.h"         // d128_toInt64TowardZero_ctxnull
 #include "D48.h"                    // d48_multiply, d48_fromInt32, accessors
 #include "D48Decide.h"              // d48_exactWithPreferred, d48_onePlusTiny, d48_forceInexact, TINY_SCI_EXP
 #include "D48RoundToIntegral.h"     // d48_roundToIntegralTowardNegative, d48_toLongOrMin
 #include "DivPow10.h"               // div_128_pow10_q128res, Quot128Residue
 #include "InvalidCause.h"
-#include "MulPow10.h"               // mulPow10_128_128
 #include "PrimitiveTables.h"        // isGe_pow10_34_bool_128
 #include "Tier0.h"                  // ctz_int_64
 #include "U128Arith.h"              // shl/shr/mul/cmp_128, divRem via U128DivRem
@@ -25,12 +23,13 @@
 #include "U320Mul.h"                // mulPow10_320
 
 // Ported from the Swift reference (D128Pow.swift). Integer exponents delegate to
-// d128_pown; the finite-nonzero transcendental core computes
-// x^y = exp10(y * log10(x)) entirely in the 48-digit D48 intermediate (a single
-// final round), with an integer exactness test for results that are exact
-// decimals, then applies the GDAS preferred exponent floor(y*Q(x)). Correctly
-// rounded except in the documented 1-ulp gap for results very close to 1 in
-// directed modes (CrossPlatformArchitecture.md §12, "Transcendental Accuracy").
+// d128_pown; the finite-nonzero transcendental core computes x^y = exp10(y *
+// log10(x)) entirely in the 48-digit D48 intermediate (a single final round),
+// with an integer exactness test for results that are exact decimals; an exact
+// result takes the GDAS preferred exponent floor(y*Q(x)), an inexact one keeps
+// all 34 digits (IEEE 754-2019 §5.2). Correctly rounded except in the documented
+// 1-ulp gap for results very close to 1 in directed modes
+// (CrossPlatformArchitecture.md §12, "Transcendental Accuracy").
 
 #define Q_MAX 6111
 #define Q_TINY (-6176)
@@ -78,26 +77,6 @@ static D128 powFnzInf(D128 x, D128 y) {
 }
 
 // MARK: exact builders
-
-static D128 applyPreferredScale(D128 x, int preferredQExp) {
-    int xQ = d128_qExp(x);
-    int qDelta = xQ - preferredQExp;
-    if (qDelta == 0) { return x; }
-    if (qDelta > 0) {
-        // Lower the exponent toward preferred by padding trailing zeros.
-        int headroom = 34 - d128_digitLen(x);
-        int hr2 = xQ - Q_TINY;
-        if (hr2 < headroom) { headroom = hr2; }
-        if (qDelta <= headroom) {
-            U128 c = d128_u128(x);
-            U128 scaled = mulPow10_128_128(c.dw0, c.dw1, qDelta);
-            return decimalFNZ_64x64(d128_signFlag(x), xQ - qDelta, scaled.dw0, scaled.dw1);
-        }
-        return x;
-    }
-    // qDelta < 0: raise the exponent toward preferred by stripping trailing zeros.
-    return d128_stripTrailingZeros(x, -qDelta);
-}
 
 static int powPreferredQExp(D128 x, D128 y) {
     int qX = d128_qExp(x);
@@ -291,6 +270,12 @@ static bool powExact(D128 x, D128 y, int preferred, Round rounding, Context *ctx
 static D128 powFromD48(D128 x, D128 y, int preferred, Round rounding, Context *ctxnull) {
     D48 log10X48 = d48_logMagnitude(d48_fromD128(x, false), true);
     D48 u = d48_multiply(d48_fromD128(y, d128_signFlag(y)), log10X48);
+    // An integer u in range: x^y = 10^u exactly, at the preferred exponent
+    // (pow(100, 0.5) = 10, not 1E+1). Non-integers read as INT64_MIN.
+    int64_t l = d48_toLongOrMin(u);
+    if ((l >= -6176) && (l <= 6144)) {
+        return d48_exactWithPreferred(false, u128_of(1), (int)l, preferred, rounding, ctxnull);
+    }
     D128 t;
     if (exp10Trivial(false, u, rounding, ctxnull, &t)) { return t; }
     Scaled s = exp10Scaled_d48(u);
@@ -312,13 +297,9 @@ static D128 powFnzFnz(D128 x, D128 y, Round rounding, Context *ctxnull) {
         return ctxSignalInvalidOperationQNan(ctxnull,
                                              INVALID_CAUSE_POWER_OF_NEG_BASE_NON_INTEGER_EXPONENT);
     }
-    // GDAS preferred exponent floor(y * Q(x)) (applied to a finite-nonzero result).
+    // GDAS preferred exponent floor(y * Q(x)), taken by exact results only.
     int preferred = powPreferredQExp(x, y);
-    D128 result = powFromD48(x, y, preferred, rounding, ctxnull);
-    if (d128_isFNZ(result)) {
-        return applyPreferredScale(result, preferred);
-    }
-    return result;
+    return powFromD48(x, y, preferred, rounding, ctxnull);
 }
 
 // MARK: ladder
