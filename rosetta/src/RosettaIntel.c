@@ -6,7 +6,7 @@
 #include <string.h>
 
 #include "Flags.h"
-#include "RosettaIntelMaps.h"
+#include "RosettaShared.h"
 #include "RosettaRender.h"
 #include "RosettaText.h"
 #include "Round.h"
@@ -84,12 +84,13 @@ bool ic_parseLine(const char *line, RosettaCase *out) {
     rt_splitWhitespace(trimmed, &tokens);
     if (tokens.n < 5) { return false; }
 
-    // Stage-1 filter: only included bid128_ operators become cases (excluded and
-    // out-of-scope ops are dropped here; the coverage meta-test guards the
-    // partition). Resolving func first also avoids parsing excluded lines whose
+    // Stage-1 filter: only operators resources/rosetta/intel.map includes become
+    // cases (excluded and out-of-scope ops are dropped here; check_rosetta.py
+    // guards the partition), minus this runner's runner.exclude tokens. Resolving func first also avoids parsing excluded lines whose
     // operands/tails are out of our buffer bounds (e.g. bid128_from_string).
-    int canonical = intel_includeOp(tokens.tok[0]);
+    int canonical = rshared_includeOp("intel", tokens.tok[0]);
     if (canonical < 0) { return false; }
+    if (rshared_runnerExcludes(rshared_runner(), "intel", tokens.tok[0])) { return false; }
 
     // The flag register is the rightmost hex-byte token; everything after it is
     // ignored tail attributes.

@@ -5,6 +5,7 @@
 
 #include "RosettaCanonicalOp.h"
 #include "RosettaRender.h"
+#include "RosettaShared.h"
 #include "RosettaText.h"
 #include "Round.h"
 #include "Verify.h"
@@ -29,17 +30,6 @@ static Round fptestRound(const char *tok) {
     impossible("fptest: unknown rounding token");
 }
 
-// Stage-1 include map (RosettaFptestMaps): fptest carries only the four basic
-// arithmetic operators, and all four are in scope. exclude is empty. Returns the
-// CanonicalOp, or -1 for an operator not in the map.
-int fp_includeOp(const char *op) {
-    if (strcmp(op, "+") == 0) { return OP_d128_add_ctx; }
-    if (strcmp(op, "-") == 0) { return OP_d128_subtract_ctx; }
-    if (strcmp(op, "*") == 0) { return OP_d128_multiply_ctx; }
-    if (strcmp(op, "/") == 0) { return OP_d128_divide_ctx; }
-    return -1;
-}
-
 // The trap column (xuozi letters between rounding and operands): a non-empty
 // token all of whose characters are exception letters. Operands always start
 // with a sign/digit/Q/S, so they never collide.
@@ -59,10 +49,13 @@ bool fp_parseLine(const char *line, RosettaCase *out) {
 
     // Coarse width pre-filter on the format prefix: only d128 lines survive (d64
     // and any header/comment line are dropped categorically).
-    if (!rt_hasPrefix(tokens.tok[0], "d128")) { return false; }
-    const char *op = tokens.tok[0] + 4; // drop "d128"
-    int canonical = fp_includeOp(op);
+    // The format comes from resources/rosetta/fptest.map (`scope format d128`).
+    const char *format = rshared_scope("fptest", "format");
+    if (format == NULL || !rt_hasPrefix(tokens.tok[0], format)) { return false; }
+    const char *op = tokens.tok[0] + strlen(format);
+    int canonical = rshared_includeOp("fptest", op);
     if (canonical < 0) { return false; } // operator out of scope
+    if (rshared_runnerExcludes(rshared_runner(), "fptest", op)) { return false; }
 
     demand("fptest: line truncated before rounding/operands", tokens.n >= 3);
     const char *round = tokens.tok[1];

@@ -73,7 +73,7 @@ static const char *const OP_NAMES[OP_COUNT] = {
     "d128_round_integral_zero",
     "d128_round_integral_positive",
     "d128_round_integral_negative",
-    "d128_quantize_ctxnull",
+    "d128_quantize_ctx",
     "d128_remainderNear_ctx",
     "d128_remainderTrunc_ctx",
     "d128_divideInteger_ctx",

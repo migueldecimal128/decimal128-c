@@ -6,7 +6,7 @@
 #include <string.h>
 
 #include "Flags.h"
-#include "RosettaDectestMaps.h"
+#include "RosettaShared.h"
 #include "RosettaRender.h"
 #include "RosettaText.h"
 #include "Verify.h"
@@ -209,10 +209,17 @@ bool dt_parseLine(DectestEnv *env, const char *line, RosettaCase *out) {
     }
     if (numOps < 1) { return false; }
 
-    // Parse-time vector filters + stage-1 operator partition.
-    if (env->precision != 34) { return false; }
-    int canonical = dect_includeOp(op);
+    // Parse-time vector filters + stage-1 operator partition, from the shared
+    // data (resources/rosetta/dectest.map): the `precision` scope rule, then the
+    // include map, matched lower-cased. (This parser applies the `rounding` and
+    // `null-operand` scope rules itself; test_rosetta_shared checks they agree
+    // with the data.) A token runner.exclude lists for this runner is dropped.
+    const char *precision = rshared_scope("dectest", "precision");
+    if (precision == NULL || env->precision != atoi(precision)) { return false; }
+    toLowerInPlace(op);
+    int canonical = rshared_includeOp("dectest", op);
     if (canonical < 0) { return false; }
+    if (rshared_runnerExcludes(rshared_runner(), "dectest", op)) { return false; }
 
     // Result = first RHS operand.
     char result[RC_OPSTR];

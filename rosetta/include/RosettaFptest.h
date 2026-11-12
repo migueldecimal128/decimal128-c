@@ -24,10 +24,5 @@
 // comment/blank/non-d128 line; true with *out filled otherwise.
 bool fp_parseLine(const char *line, RosettaCase *out);
 
-// Stage-1 include lookup: fptest operator symbol ("+","-","*","/") -> the
-// CanonicalOp, or -1 if not in the include map. fptest's exclude map is empty,
-// so the §6 partition invariant is simply "every d128 operator token is in
-// include" -- the operator-coverage meta-test asserts exactly that.
-int fp_includeOp(const char *op);
 
 #endif

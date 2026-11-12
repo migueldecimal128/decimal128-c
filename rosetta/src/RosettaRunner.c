@@ -2,14 +2,14 @@
 #include "RosettaRunner.h"
 
 #include <stdio.h>
+#include <string.h>
 
 #include "Context.h"
 #include "Flags.h"
 #include "RosettaCanonicalOp.h"
 #include "RosettaCompare.h"
 #include "RosettaDispatch.h"
-#include "RosettaDectestSkips.h"
-#include "RosettaIntelSkips.h"
+#include "RosettaShared.h"
 #include "RosettaRender.h"
 #include "RosettaSiblings.h"
 
@@ -35,16 +35,34 @@ static bool operandCountOK(const RosettaCase *tc) {
     return tc->numOperands == arity;
 }
 
+static void countSkip(RosettaOutcome *out, const char *tag) {
+    out->skipped += 1;
+    int i = 0;
+    while (i < out->numSkipTags) {
+        if (strcmp(out->skipTag[i], tag) == 0) {
+            out->skipCount[i] += 1;
+            return;
+        }
+        i += 1;
+    }
+    if (out->numSkipTags < ROSETTA_MAX_SKIP_TAGS) {
+        out->skipTag[out->numSkipTags] = tag;
+        out->skipCount[out->numSkipTags] = 1;
+        out->numSkipTags += 1;
+    }
+}
+
 RosettaOutcome rrun_run(const RosettaCase *cases, int n) {
-    RosettaOutcome out = {0, 0, 0};
+    RosettaOutcome out;
+    memset(&out, 0, sizeof out);
     int printed = 0;
     int i = 0;
     while (i < n) {
         const RosettaCase *tc = &cases[i];
-        // Per-line vector filters (§8): intel + dectest per-line skips; native/
-        // fptest have none.
-        if (intel_skips(tc) || dect_skips(tc)) {
-            out.skipped += 1;
+        // Per-line vector filters (§8), from resources/rosetta/<source>.skip.
+        const char *tag = rshared_skipTag(tc);
+        if (tag != NULL) {
+            countSkip(&out, tag);
         } else if (!operandCountOK(tc)) {
             // R-7: a malformed line is a failure naming it, never a crash or a
             // silent drop. Skip-list it (with a reason) to accept it.

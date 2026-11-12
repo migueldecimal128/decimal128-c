@@ -5,6 +5,7 @@
 
 #include "RosettaCanonicalOp.h"
 #include "RosettaRender.h"
+#include "RosettaShared.h"
 #include "RosettaText.h"
 #include "Verify.h"
 
@@ -29,6 +30,8 @@ bool np_parseLine(const char *line, RosettaCase *out) {
 
     int canonicalOp = op_byName(tokens.tok[0]);
     demand("native: unknown canonical op", canonicalOp >= 0);
+    // An op runner.exclude lists for this runner (by canonical op name) is not run.
+    if (rshared_runnerExcludes(rshared_runner(), "native", tokens.tok[0])) { return false; }
 
     memset(out, 0, sizeof *out);
     out->source = SRC_NATIVE;
