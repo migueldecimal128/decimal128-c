@@ -3,20 +3,16 @@
 
 #include <stddef.h> // NULL
 
-#include "D128ArithAdd.h"      // d128_add_ctx
-#include "D128ArithSub.h"      // d128_subtract_ctx
-#include "D128ArithCompare.h"     // cmpMagFnzFnz
-#include "D128ArithFma.h"         // d128_fma_tte
-#include "D128NonComputational.h" // d128_negate
 #include "D128ToIntegral.h"       // d128_roundToIntegralTowardZeroSignalInexact_ctxnull
 #include "Finalize.h"             // finalize_128_ctxnull
 #include "MulPow10.h"             // mulPow10_256_128, mulPow10_128_128
 #include "PrimitiveTables.h"      // pow10_128_dw0/dw1 (PT power-of-ten detect)
 #include "Residue.h"              // residueFromRemainderDivisor_64
-#include "U128Arith.h"            // fromLoHi_128_64x64, isZero_bool_128
+#include "U128Arith.h"            // fromLoHi_128_64x64, isZero_bool_128, shl/sub/cmp_128
 #include "U128DivRem.h"           // divRem_q128r64_128x64, Quot128Rem64
 #include "U128Strip.h"            // strip_s128sc_128, Stripped128StripCount
-#include "U256Div.h"              // u256DivResidue_128
+#include "U256Div.h"              // u256DivResidue_128, u256DivRem_128
+#include "U256Mul.h"              // mul_256_128x128
 #include "Verify.h"
 
 static int imin(int a, int b) { return (a < b) ? a : b; }
@@ -212,65 +208,138 @@ D128 d128_divideInteger_ctx(D128 x, D128 y, Context *ctx) {
 
 // MARK: - remainder
 
-// The truncated remainder plus the parity of the (pre-negation) truncated
-// quotient (used by remainderNear to break ties to even).
-typedef struct {
-    D128 r;
-    bool truncIsOdd;
-} RemTrunc;
+// RemainderExactWorkOrder.md §2. Both remainders are exact for every finite
+// non-zero x and y, however large the quotient x/y (IEEE 754-2019 §5.3.1).
+// Everything happens on coefficients at the common exponent
+// e = min(qExp(x), qExp(y)):
+//
+//   X = |x|'s coefficient at e,  h = |y|'s coefficient at e,  r2 = X mod 2h
+//
+// r2 gives both the truncated remainder (r2 or r2 - h) and the parity of the
+// truncated quotient (odd iff r2 >= h), which remainderNear needs for ties.
+// When qExp(x) > qExp(y), X = cx * 10^k is never formed: r2 = cx * (10^k mod 2h)
+// mod 2h. No quotient is ever formed, and the result's coefficient is below h
+// (or below cx when qExp(x) < qExp(y)), so it always fits 34 digits at e.
+// Signs are applied last: the result takes the sign of x, or its negation
+// when remainderNear rounds the quotient away from zero.
 
-static RemTrunc remTruncFnzFnz(D128 x, D128 y, Context *ctxnull) {
-    // Scratch context: toward-zero rounding, isolated flags (intermediates must
-    // not propagate to the caller).
-    Flags fl = flags_make();
-    Context truncCtx = context_make(ROUND_TOWARD_ZERO, &fl);
+// Whether qExp(x) < qExp(y) and the digit lengths alone show |y| > 2|x|:
+// both quotients are 0 and both remainders are x itself.
+static bool remQuotientIsZero(D128 x, D128 y) {
+    int d = d128_qExp(y) - d128_qExp(x);
+    return (d > 0) && (d128_digitLen(y) + d > d128_digitLen(x) + 1);
+}
 
-    D128 n1 = d128_divide_ctx(x, y, &truncCtx);
-
-    // Overflow: the true quotient exceeds decimal128 range, so divide saturated
-    // and n*y won't equal x. Signal invalid.
-    if (context_isOverflow(&truncCtx)) {
-        RemTrunc rt = {.r = ctxSignalInvalidOperationQNan(ctxnull,
-                                                          INVALID_CAUSE_DIV_INT_OVERFLOWS_COEFFICIENT),
-                       .truncIsOdd = false};
-        return rt;
+// h: |y|'s coefficient at e = min(qExp(x), qExp(y)). Below 10^35 once
+// remQuotientIsZero has been ruled out.
+static U128 remDivisorAtMinExp(D128 x, D128 y) {
+    int d = d128_qExp(y) - d128_qExp(x);
+    if (d <= 0) {
+        return d128_u128(y);
     }
-    verify("", d128_isFIN(n1));
+    verify("", d <= 34);
+    return mulPow10_128_128(y.ubdLo64, d128_hi49(y), d);
+}
 
-    D128 n;
-    if (d128_qExp(n1) < 0) {
-        n = d128_roundToIntegralTowardZeroSignalInexact_ctxnull(n1, &truncCtx);
-    } else {
-        n = n1;
+// a mod m.
+static U128 remMod(U128 a, U128 m) {
+    U256 x = {.dw0 = a.dw0, .dw1 = a.dw1, .dw2 = 0, .dw3 = 0};
+    Quot128Rem128 qr = u256DivRem_128(x, m);
+    return fromLoHi_128_64x64(qr.remDw0, qr.remDw1);
+}
+
+// (a * b) mod m. The caller guarantees a * b / m < 2^128 (the u256DivRem_128
+// contract): here always a < 2^128 and b < m, or a, b < m.
+static U128 remMulMod(U128 a, U128 b, U128 m) {
+    U256 p = mul_256_128x128(a.dw0, a.dw1, b.dw0, b.dw1);
+    Quot128Rem128 qr = u256DivRem_128(p, m);
+    return fromLoHi_128_64x64(qr.remDw0, qr.remDw1);
+}
+
+// 10^k mod m, k in 1..12287, m >= 2. k <= 38 reads the table; larger k runs
+// left-to-right over 5-bit windows of k: acc <- acc^32 * 10^w mod m. Each
+// squaring has acc < m, and each window multiply has 10^w < 2^103, so every
+// quotient stays below 2^128.
+static U128 remPow10Mod(int k, U128 m) {
+    if (k <= 38) {
+        return remMod(pow10U128(k), m);
     }
-    verify("", d128_qExp(n) >= 0);
-
-    // Parity of the unsigned truncated quotient (n = u128 * 10^qExp): odd only
-    // when qExp == 0 and the low bit is set.
-    bool truncIsOdd;
-    if (d128_isZER(n) || d128_qExp(n) != 0) {
-        truncIsOdd = false;
-    } else {
-        truncIsOdd = (n.ubdLo64 & 1) != 0;
+    int shift = 0;
+    while ((k >> shift) > 31) {
+        shift += 5;
     }
-
-    // r = x - n*y via a single-rounding quiet fma(-n, y, x) (exact, |r| < |y|).
-    D128 negN = d128_negate(n);
-    D128 r1 = d128_fma_tte(negN, y, x);
-
-    if (d128_isZER(r1)) {
-        RemTrunc rt = {.r = d128_zero(d128_signFlag(x), imin(d128_qExp(x), d128_qExp(y))),
-                       .truncIsOdd = truncIsOdd};
-        return rt;
+    U128 acc = remMod(pow10U128(k >> shift), m);
+    while (shift > 0) {
+        shift -= 5;
+        int i = 0;
+        while (i < 5) {
+            acc = remMulMod(acc, acc, m);
+            i += 1;
+        }
+        int w = (k >> shift) & 31;
+        if (w != 0) {
+            acc = remMulMod(pow10U128(w), acc, m);
+        }
     }
-    RemTrunc rt = {.r = r1, .truncIsOdd = truncIsOdd};
-    return rt;
+    return acc;
+}
+
+// r2 = X mod 2h, X = |x|'s coefficient at e = min(qExp(x), qExp(y)).
+static U128 remCoeffMod2H(D128 x, D128 y, U128 h) {
+    U128 m = shl_128_128(h.dw0, h.dw1, 1);
+    int k = d128_qExp(x) - d128_qExp(y);
+    if (k <= 0) {
+        return remMod(d128_u128(x), m);
+    }
+    return remMulMod(d128_u128(x), remPow10Mod(k, m), m);
+}
+
+// The finite result sign * r * 10^e; a zero r gives a zero of that sign.
+static D128 remResult(bool sign, int e, U128 r) {
+    if (isZero_bool_128(r.dw0, r.dw1)) {
+        return d128_zero(sign, e);
+    }
+    return decimalFNZ_128(sign, e, r);
+}
+
+// x - trunc(x/y) * y, exact.
+static D128 remainderTruncFnzFnz(D128 x, D128 y) {
+    if (remQuotientIsZero(x, y)) {
+        return x;
+    }
+    U128 h = remDivisorAtMinExp(x, y);
+    U128 r2 = remCoeffMod2H(x, y, h);
+    int e = imin(d128_qExp(x), d128_qExp(y));
+    if (cmp_int_128x128(r2.dw0, r2.dw1, h.dw0, h.dw1) >= 0) {
+        return remResult(d128_signFlag(x), e, sub_128_128x128(r2.dw0, r2.dw1, h.dw0, h.dw1));
+    }
+    return remResult(d128_signFlag(x), e, r2);
+}
+
+// x - n * y, n = x/y rounded to the nearest integer, ties to even; exact.
+static D128 remainderNearFnzFnz(D128 x, D128 y) {
+    if (remQuotientIsZero(x, y)) {
+        return x;
+    }
+    U128 h = remDivisorAtMinExp(x, y);
+    U128 r2 = remCoeffMod2H(x, y, h);
+    int e = imin(d128_qExp(x), d128_qExp(y));
+    bool truncIsOdd = (cmp_int_128x128(r2.dw0, r2.dw1, h.dw0, h.dw1) >= 0);
+    U128 r = (truncIsOdd) ? sub_128_128x128(r2.dw0, r2.dw1, h.dw0, h.dw1) : r2;
+    // Round the quotient away from zero when r > h/2, or r == h/2 and the
+    // truncated quotient is odd: the remainder becomes -(h - r), 0 < h - r < h.
+    U128 twoR = shl_128_128(r.dw0, r.dw1, 1);
+    int cmp = cmp_int_128x128(twoR.dw0, twoR.dw1, h.dw0, h.dw1);
+    if ((cmp > 0) || ((cmp == 0) && truncIsOdd)) {
+        return decimalFNZ_128(!d128_signFlag(x), e, sub_128_128x128(h.dw0, h.dw1, r.dw0, r.dw1));
+    }
+    return remResult(d128_signFlag(x), e, r);
 }
 
 D128 d128_remainderTrunc_ctxnull(D128 x, D128 y, Context *ctxnull) {
     if (bothFinite(x, y)) {
         if (d128_isNotZER(x) && d128_isNotZER(y)) {
-            return remTruncFnzFnz(x, y, ctxnull).r;
+            return remainderTruncFnzFnz(x, y);
         }
         if (d128_isZER(x) && d128_isNotZER(y)) {
             return d128_zero(d128_signFlag(x), imin(d128_qExp(x), d128_qExp(y)));
@@ -291,36 +360,10 @@ D128 d128_remainderTrunc_ctx(D128 x, D128 y, Context *ctx) {
     return d128_remainderTrunc_ctxnull(x, y, ctx);
 }
 
-static D128 remainderNearFnzFnz(D128 x, D128 y, Context *ctxnull) {
-    RemTrunc rt = remTruncFnzFnz(x, y, ctxnull);
-    D128 r1 = rt.r;
-    if (!d128_isFIN(r1)) { return r1; }
-    if (d128_isZER(r1)) { return r1; }
-
-    // r2 = |y| - |r1| (r1 + y if r1 < 0, else r1 - y). Toward-zero scratch ctx
-    // with isolated flags.
-    Flags fl = flags_make();
-    Context truncCtx = context_make(ROUND_TOWARD_ZERO, &fl);
-    D128 r2;
-    if (d128_signFlag(r1)) {
-        r2 = d128_add_ctx(r1, y, &truncCtx);
-    } else {
-        r2 = d128_subtract_ctx(r1, y, &truncCtx);
-    }
-
-    // Pick the smaller-magnitude remainder; on a tie pick the even-quotient one
-    // (r2's quotient parity is opposite truncIsOdd).
-    int cmp = cmpMagFnzFnz(r1, r2);
-    if (cmp > 0 || (cmp == 0 && rt.truncIsOdd)) {
-        return r2;
-    }
-    return r1;
-}
-
 D128 d128_remainderNear_ctxnull(D128 x, D128 y, Context *ctxnull) {
     if (bothFinite(x, y)) {
         if (d128_isNotZER(x) && d128_isNotZER(y)) {
-            return remainderNearFnzFnz(x, y, ctxnull);
+            return remainderNearFnzFnz(x, y);
         }
         if (d128_isZER(x) && d128_isNotZER(y)) {
             return d128_zero(d128_signFlag(x), imin(d128_qExp(x), d128_qExp(y)));
