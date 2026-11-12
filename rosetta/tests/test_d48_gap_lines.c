@@ -154,6 +154,7 @@ int main(void) {
     checkFile("transcendental_pown_rootn.txt");
     checkFile("transcendental_rootn_sweep.txt");
     checkFile("transcendental_expm1.txt");
+    checkFile("transcendental_pow.txt");
     if (failures != 0) {
         fprintf(stderr, "test_d48_gap_lines: %d failures\n", failures);
     } else {

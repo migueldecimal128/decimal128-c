@@ -8,6 +8,7 @@
 #include "D128ExpD48.h"             // exp10Trivial, exp10Scaled_d48, ambiguousScaled, finalizeScaled, E_EXP_D48
 #include "D128LogD48.h"             // d48_fromD128, d48_logMagnitude
 #include "D128Pown.h"               // d128_pown_rnd_ctxnull
+#include "D128PownD48.h"            // d128_oneWithQExp
 #include "D128ToIntegral.h"         // d128_toInt64TowardZero_ctxnull
 #include "D48.h"                    // d48_multiply, d48_fromInt32, accessors
 #include "D48Decide.h"              // d48_exactWithPreferred, d48_onePlusTiny, d48_forceInexact, TINY_SCI_EXP
@@ -22,9 +23,10 @@
 #include "U320Isqrt.h"              // isqrt_320
 #include "U320Mul.h"                // mulPow10_320
 
-// Ported from the Swift reference (D128Pow.swift). Integer exponents delegate to
-// d128_pown; the finite-nonzero transcendental core computes x^y = exp10(y *
-// log10(x)) entirely in the 48-digit D48 intermediate (a single final round),
+// Ported from the Swift reference (D128Pow.swift). Integer exponents in int32
+// delegate to d128_pown; a larger integer y keeps x's sign iff y is odd
+// (powHugeIntegerY). The finite-nonzero transcendental core computes
+// x^y = exp10(y * log10(x)) entirely in the 48-digit D48 intermediate (a single final round),
 // with an integer exactness test for results that are exact decimals; an exact
 // result takes the GDAS preferred exponent floor(y*Q(x)), an inexact one keeps
 // all 34 digits (IEEE 754-2019 §5.2). Correctly rounded except in the documented
@@ -267,17 +269,29 @@ static bool powExact(D128 x, D128 y, int preferred, Round rounding, Context *ctx
 // |u|*1e-44 in u, a relative error ~2.3*|u|*1e-44 of 10^u: < 1000*|u| units. An
 // ambiguous result goes to the exact rules (powExact, then the tiny-argument
 // rule); one they don't decide is rounded as is (the documented 1-ulp gap).
-static D128 powFromD48(D128 x, D128 y, int preferred, Round rounding, Context *ctxnull) {
+// `sign` is the result's sign (true only for a negative base to an odd huge
+// integer y). `integerY`: y is an integer with |y| >= 2^31, so x^y is never an
+// exact decimal128 -- no exact rules, and a D48 u that lands on an integer is
+// still Inexact (PowHugeIntegerExponentWorkOrder.md HY-3).
+static D128 powFromD48(D128 x, D128 y, int preferred, Round rounding, Context *ctxnull,
+                       bool sign, bool integerY) {
     D48 log10X48 = d48_logMagnitude(d48_fromD128(x, false), true);
     D48 u = d48_multiply(d48_fromD128(y, d128_signFlag(y)), log10X48);
+    D128 t;
+    if (integerY) {
+        if (exp10Trivial(sign, u, rounding, ctxnull, &t)) {
+            return d48_forceInexact(t, ctxnull);
+        }
+        Scaled s = exp10Scaled_d48(u);
+        return finalizeScaled(sign, s.z, s.n, rounding, ctxnull);
+    }
     // An integer u in range: x^y = 10^u exactly, at the preferred exponent
     // (pow(100, 0.5) = 10, not 1E+1). Non-integers read as INT64_MIN.
     int64_t l = d48_toLongOrMin(u);
     if ((l >= -6176) && (l <= 6144)) {
-        return d48_exactWithPreferred(false, u128_of(1), (int)l, preferred, rounding, ctxnull);
+        return d48_exactWithPreferred(sign, u128_of(1), (int)l, preferred, rounding, ctxnull);
     }
-    D128 t;
-    if (exp10Trivial(false, u, rounding, ctxnull, &t)) { return t; }
+    if (exp10Trivial(sign, u, rounding, ctxnull, &t)) { return t; }
     Scaled s = exp10Scaled_d48(u);
     int uDigits = d48_sciExp(u) + 1;
     U320 uMag = mulPow10_320(u320_fromDw0(1000), (uDigits > 0) ? uDigits : 0);
@@ -288,7 +302,7 @@ static D128 powFromD48(D128 x, D128 y, int preferred, Round rounding, Context *c
             return d48_forceInexact(d48_onePlusTiny(!d48_signFlag(u), rounding, ctxnull), ctxnull);
         }
     }
-    return finalizeScaled(false, s.z, s.n, rounding, ctxnull);
+    return finalizeScaled(sign, s.z, s.n, rounding, ctxnull);
 }
 
 static D128 powFnzFnz(D128 x, D128 y, Round rounding, Context *ctxnull) {
@@ -299,7 +313,36 @@ static D128 powFnzFnz(D128 x, D128 y, Round rounding, Context *ctxnull) {
     }
     // GDAS preferred exponent floor(y * Q(x)), taken by exact results only.
     int preferred = powPreferredQExp(x, y);
-    return powFromD48(x, y, preferred, rounding, ctxnull);
+    return powFromD48(x, y, preferred, rounding, ctxnull, false, false);
+}
+
+// MARK: huge integer y
+
+// pow(x, y) for an integer y outside pown's int32 window (|y| >= 2^31): x's sign
+// survives iff y is odd (IEEE 754-2019 §9.2.1); +-0 and +-1 take pown's cohorts.
+// A finite non-zero |x| != 1 goes through powFromD48 with the result's sign; the
+// result is never an exact decimal128 (PowHugeIntegerExponentWorkOrder.md HY-3).
+static D128 powHugeIntegerY(D128 x, D128 y, Round rounding, Context *ctxnull) {
+    if (d128_isNAN(x)) {
+        return ctxNanOperand2_ctxnull(ctxnull, x, y);
+    }
+    bool neg = d128_signFlag(x) && d128_isOddIntegral(y);
+    bool yNeg = d128_signFlag(y);
+    if (d128_isZER(x)) {
+        if (yNeg) {
+            return ctxSignalDivByZero_ctxnull(ctxnull, neg);  // +-inf, divideByZero
+        }
+        return d128_zero(neg, d128_qExp(x) * 9999);           // pownZER's cohort (clamped)
+    }
+    if (d128_isINF(x)) {
+        return (yNeg) ? d128_zero(neg, 0) : d128_infinity(neg);
+    }
+    // |x| == 1: pown's cohort, clamp(y*Q(x), -33, 0); |y| >= 2^31 and Q(x) <= 0.
+    if (cmpMagFnzFnz(x, d128_fromInt64(1)) == 0) {
+        int q = (d128_qExp(x) < 0 && !yNeg) ? -33 : 0;
+        return d128_oneWithQExp(neg, q);
+    }
+    return powFromD48(x, y, 0, rounding, ctxnull, neg, true);
 }
 
 // MARK: ladder
@@ -312,12 +355,7 @@ D128 d128_pow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
         if (n > (int64_t)INT32_MIN && n <= (int64_t)INT32_MAX) {
             return d128_pown_rnd_ctxnull(x, (int)n, rounding, ctxnull);
         }
-        // |y| too large for pown: only a magnitude-1 base stays finite.
-        if (d128_isFNZ(x) && cmpMagFnzFnz(x, d128_fromInt64(1)) == 0) {
-            bool neg = d128_signFlag(x) && d128_isOddIntegral(y);
-            return (neg) ? d128_fromInt64(-1) : d128_fromInt64(1);
-        }
-        // else fall through: a huge integer y overflows/underflows in the matrix.
+        return powHugeIntegerY(x, y, rounding, ctxnull);
     }
 
     // NaN operands (y is not an exact integer here).

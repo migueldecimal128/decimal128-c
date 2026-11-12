@@ -27,6 +27,10 @@ D128 pown_d48Positive(D48 m, int64_t n, bool exact, Round rounding, Context *ctx
 // exact rule, so the result is inexact.
 D128 pown_d48Negative(D48 m, int64_t absPow, Round rounding, Context *ctxnull);
 
+// +-1 carrying quantum exponent qExp (in [-33, 0]); coefficient is 10^(-qExp).
+// Shared with pow's huge-integer-y branch (PowHugeIntegerExponentWorkOrder.md HY-4).
+D128 d128_oneWithQExp(bool sign, int qExp);
+
 // c^n (n >= 1) has at most 34 significant digits.
 bool pown_positiveExactCoeff(U128 c, int64_t n);
 

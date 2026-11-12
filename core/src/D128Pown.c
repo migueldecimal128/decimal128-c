@@ -62,7 +62,7 @@ static D128 pownZER(D128 x, int n, Context *ctxnull) {
 // MARK: exact builders
 
 // +-1 carrying quantum exponent qExp (in [-33, 0]); coefficient is 10^(-qExp).
-static D128 oneWithQExp(bool sign, int qExp) {
+D128 d128_oneWithQExp(bool sign, int qExp) {
     return d128_fromSignQExpCoeff(sign, qExp, pow10U128(-qExp));
 }
 
@@ -241,7 +241,7 @@ static D128 pownFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
         if (clamped < -33) {
             clamped = -33;
         }
-        return oneWithQExp(negative, (int)clamped);
+        return d128_oneWithQExp(negative, (int)clamped);
     }
 
     // |x| == 10: an exact power of ten, carrying the preferred cohort exponent.
