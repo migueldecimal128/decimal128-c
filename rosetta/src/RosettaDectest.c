@@ -33,8 +33,29 @@ void dt_resetEnv(DectestEnv *env) {
 }
 
 // Strip a leftmost "--" comment and trim leading/trailing whitespace into out.
+// The leftmost `--` outside a single- or double-quoted operand, or NULL
+// (dqbas504 toSci '--1', dqbas555 toSci '1E--1'; RosettaHarnessAlignmentWorkOrder.md
+// Phase 4). A doubled quote inside a quoted operand toggles twice.
+static const char *findComment(const char *line) {
+    char quote = 0;
+    const char *p = line;
+    while (*p != '\0') {
+        if (quote == 0) {
+            if (*p == '\'' || *p == '"') {
+                quote = *p;
+            } else if (p[0] == '-' && p[1] == '-') {
+                return p;
+            }
+        } else if (*p == quote) {
+            quote = 0;
+        }
+        p += 1;
+    }
+    return NULL;
+}
+
 static void stripCommentTrim(const char *line, char *out, size_t outSize) {
-    const char *dd = strstr(line, "--");
+    const char *dd = findComment(line);
     size_t len = (dd != NULL) ? (size_t)(dd - line) : strlen(line);
     char tmp[RC_TEXT];
     if (len >= sizeof tmp) { len = sizeof tmp - 1; }
