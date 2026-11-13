@@ -18,6 +18,6 @@ typedef struct {
 SqrtFloor sqrtFloorScaled(U128 coeff, int qExp, int digitLen);
 
 // Exact integer floor square root: the unique s with s^2 <= R < (s+1)^2.
-U256 isqrtFloor(U256 R);
+U256 isqrtFloor(U256 r);
 
 #endif

@@ -223,12 +223,12 @@ static D128 rootnChain_d48(D128 x, int shifts, bool invert, Round rounding, Cont
 }
 
 // (c, q) with c free of trailing zeros: the same value c*10^q.
-static void stripTens(U128 *c, int64_t *q) {
-    while ((c->dw0 | c->dw1) != 0) {
-        Quot128Rem64 qr = divRem_q128r64_128x64(c->dw0, c->dw1, 10);
+static void stripTens(U128 *cIn, int64_t *qIn) {
+    while ((cIn->dw0 | cIn->dw1) != 0) {
+        Quot128Rem64 qr = divRem_q128r64_128x64(cIn->dw0, cIn->dw1, 10);
         if (qr.remDw0 != 0) { break; }
-        *c = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
-        *q += 1;
+        *cIn = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
+        *qIn += 1;
     }
 }
 

@@ -23,7 +23,7 @@ enum {
 // The rounding direction to apply to the magnitude of a value with this sign:
 // towardPositive/towardNegative swap on a negative sign; the rest are unchanged.
 // For callers that compute on |x| and reattach the sign afterwards.
-Round forMagnitude(Round rounding, bool sign);
+Round forMagnitude(Round roundingCode, bool sign);
 
 // Whether a truncated magnitude rounds up under this direction, given the
 // result sign, the parity of the retained low digit, and the discarded

@@ -31,7 +31,7 @@ D128 finalize_128_quiet(bool sign, int qExpIn, U128 coeffIn, Residue residueIn);
 //                             digit -> at most one decade of precision trim)
 // This lets it skip the underflow divert and the general digit-length scan,
 // replacing them with a single 10^34 compare and (at most) a divide-by-10.
-D128 finalizeAddSubFnz_128_ctxnull(bool sign, int qExp, U128 coeff, Residue residue,
+D128 finalizeAddSubFnz_128_ctxnull(bool sign, int qExpIn, U128 coeffIn, Residue residueIn,
                                Round rounding, Context *ctxnull);
 
 // Further-specialized entry for the Fully/Borderline Swamped add and subtract
@@ -47,7 +47,7 @@ D128 finalizeAddSubFnz_128_ctxnull(bool sign, int qExp, U128 coeff, Residue resi
 // case is a round-up that rolls 10^34-1 over the decade at the max exponent.
 // (Add passes LT_HALF; subtract passes the borrow-inverted residue. The subtract
 // caller pre-screens out coeff == 10^33, whose borrow would need the guard digit.)
-D128 finalizeSwampedFnz_128_ctxnull(bool sign, int qExp, U128 coeff, Residue residue,
+D128 finalizeSwampedFnz_128_ctxnull(bool sign, int qExpIn, U128 coeffIn, Residue residueIn,
                                 Round rounding, Context *ctxnull);
 
 // Overflow / fully-swamped-underflow saturation (shared with the arithmetic

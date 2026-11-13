@@ -70,58 +70,58 @@ D128 finalize_128_quiet(bool sign, int qExpIn, U128 coeffIn, Residue residueIn) 
     return finalize_128_nonTrivial_ctxnull(sign, qExpIn, coeffIn, residueIn, ROUND_TIES_TO_EVEN, NULL);
 }
 
-D128 finalizeAddSubFnz_128_ctxnull(bool sign, int qExp, U128 coeff, Residue residue,
+D128 finalizeAddSubFnz_128_ctxnull(bool sign, int qExpIn, U128 coeffIn, Residue residueIn,
                                Round rounding, Context *ctxnull) {
     // Contract (see Finalize.h): qExp >= -6176 and coeff < 10^35. The coefficient
     // may be zero (cancellation in the subtract path).
-    verify("", qExp >= -6176);
-    verify("", cmp_int_128x128_pow10(coeff.dw0, coeff.dw1, 35) < 0);
-    if (isZero_bool_128(coeff.dw0, coeff.dw1)) {
-        return finalizeZero_ctxnull(sign, qExp, residue, rounding, ctxnull);
+    verify("", qExpIn >= -6176);
+    verify("", cmp_int_128x128_pow10(coeffIn.dw0, coeffIn.dw1, 35) < 0);
+    if (isZero_bool_128(coeffIn.dw0, coeffIn.dw1)) {
+        return finalizeZero_ctxnull(sign, qExpIn, residueIn, rounding, ctxnull);
     }
     // At most one decade over precision: a single 10^34 compare replaces the
     // general digit-length scan, and the trim is exactly divide-by-10.
-    int64_t coeff0 = coeff.dw0;
-    int64_t coeff1 = coeff.dw1;
+    int64_t coeff0 = coeffIn.dw0;
+    int64_t coeff1 = coeffIn.dw1;
     if (cmp_int_128x128_pow10(coeff0, coeff1, 34) >= 0) {
         U128 c = {.dw0 = coeff0, .dw1 = coeff1};
         Quot128Residue qr = div_128_pow10_q128res(c, 1);
         coeff0 = qr.quotDw0;
         coeff1 = qr.quotDw1;
-        residue = residueMerge(qr.residue, residue);
-        qExp += 1;
+        residueIn = residueMerge(qr.residue, residueIn);
+        qExpIn += 1;
     }
-    return roundAndPack_128_ctxnull(sign, qExp, coeff0, coeff1, residue, rounding, ctxnull);
+    return roundAndPack_128_ctxnull(sign, qExpIn, coeff0, coeff1, residueIn, rounding, ctxnull);
 }
 
-D128 finalizeSwampedFnz_128_ctxnull(bool sign, int qExp, U128 coeff, Residue residue,
+D128 finalizeSwampedFnz_128_ctxnull(bool sign, int qExpIn, U128 coeffIn, Residue residueIn,
                                 Round rounding, Context *ctxnull) {
     // Contract (see Finalize.h): coeff != 0, coeff < 10^34, qExp in [-6176, 6111],
     // residue != RESIDUE_EXACT (a swamped operand is always inexact, so there is
     // never a precision trim and the result always signals inexact).
-    verify("", qExp >= -6176 && qExp <= 6111);
-    verify("", !isZero_bool_128(coeff.dw0, coeff.dw1));
-    verify("", cmp_int_128x128_pow10(coeff.dw0, coeff.dw1, 34) < 0);
-    verify("", residue != RESIDUE_EXACT);
-    int64_t coeff0 = coeff.dw0;
-    int64_t coeff1 = coeff.dw1;
+    verify("", qExpIn >= -6176 && qExpIn <= 6111);
+    verify("", !isZero_bool_128(coeffIn.dw0, coeffIn.dw1));
+    verify("", cmp_int_128x128_pow10(coeffIn.dw0, coeffIn.dw1, 34) < 0);
+    verify("", residueIn != RESIDUE_EXACT);
+    int64_t coeff0 = coeffIn.dw0;
+    int64_t coeff1 = coeffIn.dw1;
     bool isOdd = (coeff0 & 1) != 0;
-    if (needsRoundUp(rounding, sign, isOdd, residue)) {
+    if (needsRoundUp(rounding, sign, isOdd, residueIn)) {
         U128 incremented = add_128_128x128(coeff0, coeff1, 1, 0);
         coeff0 = incremented.dw0;
         coeff1 = incremented.dw1;
         if (cmp_int_128x128_pow10(coeff0, coeff1, 34) == 0) { // rolled over the decade
             coeff0 = pow10_128_dw0(33);
             coeff1 = pow10_128_dw1(33);
-            qExp += 1;
-            if (qExp > 6111) {
+            qExpIn += 1;
+            if (qExpIn > 6111) {
                 // 10^33 cannot absorb the excess exponent within 34 digits, so a
                 // rollover at the max exponent always overflows (never clamps).
                 return finalizeOverflow_ctxnull(sign, rounding, ctxnull);
             }
         }
     }
-    D128 z = decimalFNZ_64x64(sign, qExp, coeff0, coeff1);
+    D128 z = decimalFNZ_64x64(sign, qExpIn, coeff0, coeff1);
     // The residue is never exact, so the result is always inexact.
     return ctxnull != (NULL) ? ctxSignalInexact_ctxnull(ctxnull, z) : z;
 }

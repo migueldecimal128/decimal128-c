@@ -50,25 +50,25 @@ SqrtFloor sqrtFloorScaled(U128 coeff, int qExp, int digitLen) {
     return f;
 }
 
-U256 isqrtFloor(U256 R) {
+U256 isqrtFloor(U256 r) {
     // Double-seeded integer Newton; the unconditional first step makes x an
     // overestimate, then it descends, with a bidirectional +-1 pin for exactness.
-    U128 seedLo = u128FromDouble(sqrt(u256ToFloorDouble(R)));
+    U128 seedLo = u128FromDouble(sqrt(u256ToFloorDouble(r)));
     U256 seed = {.dw0 = seedLo.dw0, .dw1 = seedLo.dw1, .dw2 = 0, .dw3 = 0};
     U256 one = u256_one();
     U256 x = (cmpU(seed, one) < 0) ? one : seed;
-    x = shr1U(addU(x, divU(R, x))); // now x >= floor(sqrt(R))
+    x = shr1U(addU(x, divU(r, x))); // now x >= floor(sqrt(R))
     while (1) {
-        U256 y = shr1U(addU(x, divU(R, x)));
+        U256 y = shr1U(addU(x, divU(r, x)));
         if (cmpU(y, x) >= 0) {
             break;
         }
         x = y;
     }
-    while (cmpU(sqrU(x), R) > 0) {
+    while (cmpU(sqrU(x), r) > 0) {
         x = subU(x, one);
     }
-    while (cmpU(sqrU(addU(x, one)), R) <= 0) {
+    while (cmpU(sqrU(addU(x, one)), r) <= 0) {
         x = addU(x, one);
     }
     return x;

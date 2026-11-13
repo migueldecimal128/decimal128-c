@@ -24,10 +24,10 @@ bool needsRoundUp(Round rounding, bool sign, bool isOdd, Residue residue) {
 // Bias for the magnitude-mapped rounding direction: 1 if the truncated value
 // rounds up, 0 otherwise. biasMapEvenOdd is a non-negative packed bit-table and
 // bitIndex < 64, so a plain shift gives the bit extraction without a trap.
-static int64_t ulpBias(Round rounding, bool isOdd, Residue residue) {
+static int64_t ulpBias(Round roundingCode, bool isOdd, Residue residue) {
     verify("", (residue & ~3) == 0);
     int64_t biasMapEvenOdd = ULP_BIAS_MAP | ((int64_t)((isOdd) ? 1 : 0) << 2);
-    int bitIndex = (rounding << 3) + residue;
+    int bitIndex = (roundingCode << 3) + residue;
     int64_t roundingMapShifted = biasMapEvenOdd >> bitIndex;
     int64_t bias = roundingMapShifted & 1;
     return bias;
@@ -38,9 +38,9 @@ static int64_t ulpBias(Round rounding, bool isOdd, Residue residue) {
 // (towardPositive / towardNegative) swap on a negative sign; the three
 // sign-symmetric rules are unchanged. Branchless via a packed nybble lookup
 // indexed by (sign ? 8 : 0) | code (XPlatformCoreArchitecture Section 6.4).
-Round forMagnitude(Round rounding, bool sign) {
+Round forMagnitude(Round roundingCode, bool sign) {
     const int64_t magnitudeMap = INT64_C(0x0003421000043210);
-    int index = ((sign) ? 8 : 0) | rounding;
+    int index = ((sign) ? 8 : 0) | roundingCode;
     int shift = index << 2; // index * 4
     return (Round)((magnitudeMap >> shift) & 0xF);
 }
