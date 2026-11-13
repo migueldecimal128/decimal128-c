@@ -105,12 +105,36 @@ PRIM_ALWAYS_INLINE int limbLen_320(U320 x) {
 PRIM_ALWAYS_INLINE void limbsDown_320(U320 x, int q, uint64_t a[5]) {
     uint64_t x0 = (uint64_t)x.dw0, x1 = (uint64_t)x.dw1, x2 = (uint64_t)x.dw2;
     uint64_t x3 = (uint64_t)x.dw3, x4 = (uint64_t)x.dw4;
-    switch (q) {
-    case 0: a[0] = x0; a[1] = x1; a[2] = x2; a[3] = x3; a[4] = x4; break;
-    case 1: a[0] = x1; a[1] = x2; a[2] = x3; a[3] = x4; a[4] = 0; break;
-    case 2: a[0] = x2; a[1] = x3; a[2] = x4; a[3] = 0; a[4] = 0; break;
-    case 3: a[0] = x3; a[1] = x4; a[2] = 0; a[3] = 0; a[4] = 0; break;
-    default: a[0] = x4; a[1] = 0; a[2] = 0; a[3] = 0; a[4] = 0; break;
+    if (q == 0) {
+        a[0] = x0;
+        a[1] = x1;
+        a[2] = x2;
+        a[3] = x3;
+        a[4] = x4;
+    } else if (q == 1) {
+        a[0] = x1;
+        a[1] = x2;
+        a[2] = x3;
+        a[3] = x4;
+        a[4] = 0;
+    } else if (q == 2) {
+        a[0] = x2;
+        a[1] = x3;
+        a[2] = x4;
+        a[3] = 0;
+        a[4] = 0;
+    } else if (q == 3) {
+        a[0] = x3;
+        a[1] = x4;
+        a[2] = 0;
+        a[3] = 0;
+        a[4] = 0;
+    } else {
+        a[0] = x4;
+        a[1] = 0;
+        a[2] = 0;
+        a[3] = 0;
+        a[4] = 0;
     }
 }
 
@@ -118,12 +142,36 @@ PRIM_ALWAYS_INLINE void limbsDown_320(U320 x, int q, uint64_t a[5]) {
 PRIM_ALWAYS_INLINE void limbsUp_320(U320 x, int q, uint64_t a[5]) {
     uint64_t x0 = (uint64_t)x.dw0, x1 = (uint64_t)x.dw1, x2 = (uint64_t)x.dw2;
     uint64_t x3 = (uint64_t)x.dw3, x4 = (uint64_t)x.dw4;
-    switch (q) {
-    case 0: a[0] = x0; a[1] = x1; a[2] = x2; a[3] = x3; a[4] = x4; break;
-    case 1: a[0] = 0; a[1] = x0; a[2] = x1; a[3] = x2; a[4] = x3; break;
-    case 2: a[0] = 0; a[1] = 0; a[2] = x0; a[3] = x1; a[4] = x2; break;
-    case 3: a[0] = 0; a[1] = 0; a[2] = 0; a[3] = x0; a[4] = x1; break;
-    default: a[0] = 0; a[1] = 0; a[2] = 0; a[3] = 0; a[4] = x0; break;
+    if (q == 0) {
+        a[0] = x0;
+        a[1] = x1;
+        a[2] = x2;
+        a[3] = x3;
+        a[4] = x4;
+    } else if (q == 1) {
+        a[0] = 0;
+        a[1] = x0;
+        a[2] = x1;
+        a[3] = x2;
+        a[4] = x3;
+    } else if (q == 2) {
+        a[0] = 0;
+        a[1] = 0;
+        a[2] = x0;
+        a[3] = x1;
+        a[4] = x2;
+    } else if (q == 3) {
+        a[0] = 0;
+        a[1] = 0;
+        a[2] = 0;
+        a[3] = x0;
+        a[4] = x1;
+    } else {
+        a[0] = 0;
+        a[1] = 0;
+        a[2] = 0;
+        a[3] = 0;
+        a[4] = x0;
     }
 }
 

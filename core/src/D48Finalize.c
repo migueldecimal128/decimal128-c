@@ -42,11 +42,14 @@ D48 d48_finalize_320(bool sign, int qExp, U320 coeff, Residue residue) {
     // Fast paths for the common drops: products of two 48-digit values have
     // 95-96 digits; divide quotients 49.
     Quot320Residue qr;
-    switch (qDelta) {
-    case 48: qr = divPow10_q320res_320_recipmul_48(coeff); break;
-    case 47: qr = divPow10_q320res_320_recipmul_47(coeff); break;
-    case 1: qr = divPow10_q320res_320_recipmul_1(coeff); break;
-    default: qr = divPow10_q320res(coeff, qDelta); break;
+    if (qDelta == 48) {
+        qr = divPow10_q320res_320_recipmul_48(coeff);
+    } else if (qDelta == 47) {
+        qr = divPow10_q320res_320_recipmul_47(coeff);
+    } else if (qDelta == 1) {
+        qr = divPow10_q320res_320_recipmul_1(coeff);
+    } else {
+        qr = divPow10_q320res(coeff, qDelta);
     }
     Residue totalResidue = residueMerge(qr.residue, residue);
     return d48_scaleDownTail(sign, qExp + qDelta, quot320Residue_quot(qr), totalResidue);
