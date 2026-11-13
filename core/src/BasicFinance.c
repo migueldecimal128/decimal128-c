@@ -42,7 +42,8 @@ void d128_amortizationSchedule_tte(D128 principal, D128 periodicRate, int numPay
     D128 payment = d128_mortgagePayment_tte(principal, periodicRate, numPayments);
     D128 halfCent = d128_parseOrNaN("0.005");
     D128 balance = principal;
-    for (int p = 1; p <= numPayments; p++) {
+    int p = 1;
+    while (p <= numPayments) {
         D128 interest = d128_multiply_tte(balance, periodicRate);
         D128 principalPaid = d128_subtract_tte(payment, interest);
         balance = d128_subtract_tte(balance, principalPaid);
@@ -54,6 +55,7 @@ void d128_amortizationSchedule_tte(D128 principal, D128 periodicRate, int numPay
         out[p - 1].interest = interest;
         out[p - 1].principalPaid = principalPaid;
         out[p - 1].balance = balance;
+        p += 1;
     }
 }
 
@@ -91,9 +93,11 @@ D128 d128_cagr_tte(D128 presentValue, D128 futureValue, int numPeriods) {
 
 D128 d128_npv_tte(D128 rate, const D128 *cashFlows, int count) {
     D128 result = d128_zero(false, 0);
-    for (int t = 0; t < count; t++) {
+    int t = 0;
+    while (t < count) {
         D128 factor = d128_compound_tte(rate, t); // (1+rate)^t
         result = d128_add_tte(result, d128_divide_tte(cashFlows[t], factor));
+        t += 1;
     }
     return result;
 }
@@ -103,12 +107,14 @@ D128 d128_irr_tte(const D128 *cashFlows, int count, D128 guess, D128 tolerance, 
     D128 one = d128_fromInt64(1);
     D128 zero = d128_zero(false, 0);
     D128 rate = guess;
-    for (int iter = 0; iter < maxIter; iter++) {
+    int iter = 0;
+    while (iter < maxIter) {
         D128 npvVal = zero;
         D128 npvDeriv = zero;
         D128 divisor = one;
         D128 onePlusR = d128_add_tte(one, rate);
-        for (int t = 0; t < count; t++) {
+        int t = 0;
+        while (t < count) {
             D128 cf = cashFlows[t];
             npvVal = d128_add_tte(npvVal, d128_divide_tte(cf, divisor));
             if (t > 0) {
@@ -118,6 +124,7 @@ D128 d128_irr_tte(const D128 *cashFlows, int count, D128 guess, D128 tolerance, 
                 npvDeriv = d128_subtract_tte(npvDeriv, d128_divide_tte(cfT, denom));
             }
             divisor = d128_multiply_tte(divisor, onePlusR);
+            t += 1;
         }
         if (d128_isZER(npvDeriv)) {
             return D128_QNAN0;
@@ -127,6 +134,7 @@ D128 d128_irr_tte(const D128 *cashFlows, int count, D128 guess, D128 tolerance, 
         if (d128_isLess(d128_abs(step), tolerance)) {
             return rate;
         }
+        iter += 1;
     }
     return D128_QNAN0; // did not converge
 }
@@ -135,13 +143,15 @@ D128 d128_mirr_tte(const D128 *cashFlows, int count, D128 financeRate, D128 rein
     D128 zero = d128_zero(false, 0);
     D128 pvNeg = zero;
     D128 fvPos = zero;
-    for (int t = 0; t < count; t++) {
+    int t = 0;
+    while (t < count) {
         D128 cf = cashFlows[t];
         if (d128_isLess(cf, zero)) {
             pvNeg = d128_add_tte(pvNeg, d128_divide_tte(cf, d128_compound_tte(financeRate, t)));
         } else if (d128_isGreater(cf, zero)) {
             fvPos = d128_add_tte(fvPos, d128_multiply_tte(cf, d128_compound_tte(reinvestRate, count - 1 - t)));
         }
+        t += 1;
     }
     verify("mirr: no negative cash flows found", !d128_isZER(pvNeg));
     D128 ratio = d128_divide_tte(fvPos, d128_negate(pvNeg));

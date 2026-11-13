@@ -164,9 +164,11 @@ PRIM_ALWAYS_INLINE U320 mulTrunc_320(U320 x, const uint64_t m[5], int mLen) {
     int xLen = limbLen_320(x);
     verify("mulPow10_320 overflow", (xLen == 0) || (xLen + mLen <= 6));
     uint64_t r[5] = {0, 0, 0, 0, 0};
-    for (int i = 0; i < xLen; i++) {
+    int i = 0;
+    while (i < xLen) {
         uint64_t carry = 0;
-        for (int j = 0; (j < mLen) && (i + j < 5); j++) {
+        int j = 0;
+        while ((j < mLen) && (i + j < 5)) {
             uint64_t ph;
             uint64_t pl = umulFull_64_64x64(a[i], m[j], &ph);
             uint64_t s1 = pl + r[i + j];
@@ -175,12 +177,14 @@ PRIM_ALWAYS_INLINE U320 mulTrunc_320(U320 x, const uint64_t m[5], int mLen) {
             uint64_t o2 = s2 < s1;
             r[i + j] = s2;
             carry = ph + o1 + o2;
+            j += 1;
         }
         if (i + mLen < 5) {
             r[i + mLen] = carry;
         } else {
             verify("mulPow10_320 overflow", carry == 0);
         }
+        i += 1;
     }
     U320 out = {.dw0 = (int64_t)r[0], .dw1 = (int64_t)r[1], .dw2 = (int64_t)r[2], .dw3 = (int64_t)r[3],
                 .dw4 = (int64_t)r[4]};

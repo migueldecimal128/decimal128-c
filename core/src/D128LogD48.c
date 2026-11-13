@@ -15,10 +15,12 @@
 
 D48 d48_padeEval(D48 zArg, const D48 *P, int pCount, const D48 *Q, int qCount) {
     D48 pAcc = P[pCount - 1];
-    for (int i = pCount - 2; i >= 0; i--) { pAcc = d48_fma(pAcc, zArg, P[i]); }
+    int i = pCount - 2;
+    while (i >= 0) { pAcc = d48_fma(pAcc, zArg, P[i]); i -= 1; }
 
     D48 qAcc = Q[qCount - 1];
-    for (int i = qCount - 2; i >= 0; i--) { qAcc = d48_fma(qAcc, zArg, Q[i]); }
+    i = qCount - 2;
+    while (i >= 0) { qAcc = d48_fma(qAcc, zArg, Q[i]); i -= 1; }
 
     return d48_divide(pAcc, qAcc);
 }

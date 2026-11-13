@@ -75,8 +75,10 @@ static bool secondOrder(D128 x, bool isExpm1, Round rounding, Context *ctxnull, 
 // relative to e for |e| < 10^-5.
 static D48 d48_log1pSeries(D48 eps) {
     D48 acc = D48_LOG1P_WEIGHTS[D48_LOG1P_COUNT - 1];
-    for (int k = D48_LOG1P_COUNT - 2; k >= 0; k--) {
+    int k = D48_LOG1P_COUNT - 2;
+    while (k >= 0) {
         acc = d48_fma(acc, eps, D48_LOG1P_WEIGHTS[k]);
+        k -= 1;
     }
     return d48_multiply(acc, eps);
 }
@@ -195,7 +197,7 @@ static D128 logP1FNZ(D128 x, int base, Round rounding, Context *ctxnull) {
 static bool logP1ExactPower(D48 t, int base, int *k) {
     U320 c = d48_u320(t);
     int q = d48_qExp(t);
-    for (;;) {
+    while (true) {
         Quot320Residue qr = divPow10_q320res_320_recipmul_1(c);
         if (qr.residue != RESIDUE_EXACT) { break; }
         c = quot320Residue_quot(qr);
@@ -216,13 +218,14 @@ static bool logP1ExactPower(D48 t, int base, int *k) {
         uint64_t w = (hi != 0) ? hi : lo;
         if ((w & (w - 1)) != 0) { return false; }
         int bit = 0;
-        while ((w >> bit) != 1) { bit++; }
+        while ((w >> bit) != 1) { bit += 1; }
         *k = bit + ((hi != 0) ? 64 : 0);
         return true;
     }
     if ((q > 0) || (q < -34)) { return false; } // c'*10^q has a factor 5; 2^k needs k >= -34
     U128 p = fromLoHi_128_64x64(1, 0);          // t = 2^q = 5^-q * 10^q
-    for (int i = 0; i < -q; i++) { p = mul_128_128x128(p.dw0, p.dw1, 5, 0); } // 5^34 < 2^80
+    int i = 0;
+    while (i < -q) { p = mul_128_128x128(p.dw0, p.dw1, 5, 0); i += 1; } // 5^34 < 2^80
     if ((p.dw0 == c.dw0) && (p.dw1 == c.dw1)) { *k = q; return true; }
     return false;
 }
@@ -231,8 +234,10 @@ static bool logP1ExactPower(D48 t, int base, int *k) {
 // for |x| < 10^-5.
 static D48 d48_expm1Series(D48 x) {
     D48 acc = D48_EXPM1_WEIGHTS[D48_EXPM1_COUNT - 1];
-    for (int k = D48_EXPM1_COUNT - 2; k >= 0; k--) {
+    int k = D48_EXPM1_COUNT - 2;
+    while (k >= 0) {
         acc = d48_fma(acc, x, D48_EXPM1_WEIGHTS[k]);
+        k -= 1;
     }
     return d48_multiply(acc, x);
 }
@@ -344,7 +349,7 @@ static bool secondOrder(D128 x, bool isExpm1, Round rounding, Context *ctxnull, 
     if (d128_sciExp(x) >= R2_SCI_EXP) { return false; }
     U128 cw = d128_u128(x);
     int q = d128_qExp(x);
-    for (;;) {
+    while (true) {
         Quot128Rem64 qr = divRem_q128r64_128x64(cw.dw0, cw.dw1, 10);
         if (qr.remDw0 != 0) { break; }
         cw = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);

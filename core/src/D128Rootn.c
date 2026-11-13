@@ -99,8 +99,10 @@ static D128 rootnFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
             return rootnChain_d48(x, shifts, n < 0, rounding, ctxnull);
         }
         D128 z = x;
-        for (int i = 0; i < shifts; i++) {
+        int i = 0;
+        while (i < shifts) {
             z = (i == shifts - 1) ? d128_sqrt_rnd_ctxnull(z, rounding, ctxnull) : d128_sqrt_tte(z);
+            i += 1;
         }
         if (n < 0) {
             z = d128_divide_rnd_ctxnull(d128_fromInt64(1), z, rounding, ctxnull);
@@ -211,7 +213,8 @@ static bool rootnExactGeneral(D128 x, int n, U128 cy, int64_t qy, Round rounding
 // (< 1 ulp in total), 1/z adds 1/2: under 1.5 units; 40 leaves wide slack.
 static D128 rootnChain_d48(D128 x, int shifts, bool invert, Round rounding, Context *ctxnull) {
     D48 z = d48_fromD128(x, false);
-    for (int j = 0; j < shifts; j++) { z = d48_sqrt(z); }
+    int j = 0;
+    while (j < shifts) { z = d48_sqrt(z); j += 1; }
     if (invert) { z = d48_divide(d48_fromInt32(1), z); }
     if (d48_ambiguous(d48_u320(z), d48_qExp(z), u320_fromDw0(40))) {
         // Near a boundary. An exact root lands on a 34-digit point: check it exactly.
@@ -237,7 +240,7 @@ static bool twoFive(U128 cIn, int64_t *a, int64_t *b) {
     int p2 = (cIn.dw0 != 0) ? ctz_int_64(cIn.dw0) : 64 + ctz_int_64(cIn.dw1);
     U128 c = shr_128_128(cIn.dw0, cIn.dw1, p2);
     int64_t q5 = 0;
-    for (;;) {
+    while (true) {
         Quot128Rem64 qr = divRem_q128r64_128x64(c.dw0, c.dw1, 5);
         if (qr.remDw0 != 0) { break; }
         c = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
@@ -268,10 +271,12 @@ static bool rootnExact(D128 x, int shifts, bool invert, D128 candidate, Round ro
     int64_t qPow = yq * ((int64_t)1 << shifts);
     if (!invert) {
         U128 p = yc;
-        for (int j = 0; j < shifts; j++) {
+        int j = 0;
+        while (j < shifts) {
             U256 t = mul_256_128x128(p.dw0, p.dw1, p.dw0, p.dw1);
             if ((t.dw2 | t.dw3) != 0) { return false; }
             p = fromLoHi_128_64x64(t.dw0, t.dw1);
+            j += 1;
         }
         if ((p.dw0 != xc.dw0) || (p.dw1 != xc.dw1) || (qPow != xq)) { return false; }
     } else {
@@ -283,8 +288,10 @@ static bool rootnExact(D128 x, int shifts, bool invert, D128 candidate, Round ro
         if (((ya << shifts) + xa != k) || ((yb << shifts) + xb != k)) { return false; }
     }
     int preferred = d128_qExp(x);
-    for (int j = 0; j < shifts; j++) {
+    int j = 0;
+    while (j < shifts) {
         preferred = preferred >> 1; // floor(Q/2) (arithmetic shift)
+        j += 1;
     }
     if (invert) { preferred = -preferred; }
     *out = d48_exactWithPreferred(false, yc, (int)yq, preferred, rounding, ctxnull);

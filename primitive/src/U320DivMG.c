@@ -33,15 +33,18 @@ Quot320Rem160 divRem_320_160_mg(U320 x, U192 y) {
     uint64_t d[3] = {0, 0, 0};
     uint64_t u[7] = {0, 0, 0, 0, 0, 0, 0};
     if (shift == 0) {
-        for (int i = 0; i < 3; i++) { d[i] = ya[i]; }
-        for (int i = 0; i < 5; i++) { u[i] = xa[i]; }
+        int i = 0;
+        while (i < 3) { d[i] = ya[i]; i += 1; }
+        i = 0;
+        while (i < 5) { u[i] = xa[i]; i += 1; }
     } else {
         int rs = 64 - shift;
         d[0] = ya[0] << shift;
         d[1] = (ya[1] << shift) | (ya[0] >> rs);
         d[2] = (ya[2] << shift) | (ya[1] >> rs);
         u[0] = xa[0] << shift;
-        for (int i = 1; i < 5; i++) { u[i] = (xa[i] << shift) | (xa[i - 1] >> rs); }
+        int i = 1;
+        while (i < 5) { u[i] = (xa[i] << shift) | (xa[i - 1] >> rs); i += 1; }
         u[5] = xa[4] >> rs;
     }
     uint64_t q[6] = {0, 0, 0, 0, 0, 0};
@@ -50,7 +53,8 @@ Quot320Rem160 divRem_320_160_mg(U320 x, U192 y) {
         uint64_t dd = d[0];
         int64_t v = vReciprocal_64_64_mg((int64_t)dd);
         uint64_t r = 0;
-        for (int i = 6; i > 0;) {
+        int i = 6;
+        while (i > 0) {
             i -= 1;
             Quot64Rem64 s = divRem_q64r64_128x64x64_v_mg((int64_t)r, (int64_t)u[i], (int64_t)dd, v);
             q[i] = (uint64_t)s.quotDw0;
@@ -64,7 +68,8 @@ Quot320Rem160 divRem_320_160_mg(U320 x, U192 y) {
     uint64_t d0 = d[n - 2];
     int64_t v = vReciprocal_64_128_mg((int64_t)d1, (int64_t)d0);
 
-    for (int j = 7 - n; j > 0;) { // quotient limbs q[0 .. 6-n]
+    int j = 7 - n;
+    while (j > 0) { // quotient limbs q[0 .. 6-n]
         j -= 1;
         uint64_t n2 = u[j + n];
         uint64_t n1 = u[j + n - 1];
@@ -73,13 +78,15 @@ Quot320Rem160 divRem_320_160_mg(U320 x, U192 y) {
             // DIV3BY2's precondition fails; the quotient limb is 2^64 - 1.
             qj = UINT64_MAX;
             uint64_t cy = 0;
-            for (int i = 0; i < n; i++) {
+            int i = 0;
+            while (i < n) {
                 uint64_t ph;
                 uint64_t pl = umulFull_64_64x64(qj, d[i], &ph);
                 uint64_t lo = pl + cy;
                 cy = ph + (lo < pl);
                 if (u[j + i] < lo) { cy += 1; }
                 u[j + i] = u[j + i] - lo;
+                i += 1;
             }
             u[j + n] = u[j + n] - cy;
             verify("", u[j + n] == 0);
@@ -91,13 +98,15 @@ Quot320Rem160 divRem_320_160_mg(U320 x, U192 y) {
             uint64_t r1 = (uint64_t)s.remDw1;
             // Subtract qj * d[0 .. n-3] (one limb when n == 3) below the estimate.
             uint64_t cy = 0;
-            for (int i = 0; i < n - 2; i++) {
+            int i = 0;
+            while (i < n - 2) {
                 uint64_t ph;
                 uint64_t pl = umulFull_64_64x64(qj, d[i], &ph);
                 uint64_t lo = pl + cy;
                 cy = ph + (lo < pl);
                 if (u[j + i] < lo) { cy += 1; }
                 u[j + i] = u[j + i] - lo;
+                i += 1;
             }
             uint64_t b0 = r0 < cy;
             r0 = r0 - cy;
@@ -107,13 +116,15 @@ Quot320Rem160 divRem_320_160_mg(U320 x, U192 y) {
             if (b1 != 0) {
                 // qj was one too large: add the divisor back.
                 uint64_t c = 0;
-                for (int i = 0; i < n - 1; i++) {
+                i = 0;
+                while (i < n - 1) {
                     uint64_t t1 = u[j + i] + d[i];
                     uint64_t o1 = t1 < u[j + i];
                     uint64_t t2 = t1 + c;
                     uint64_t o2 = t2 < t1;
                     u[j + i] = t2;
                     c = o1 + o2;
+                    i += 1;
                 }
                 r1 = r1 + d1 + c;
                 qj = qj - 1;
@@ -126,10 +137,12 @@ Quot320Rem160 divRem_320_160_mg(U320 x, U192 y) {
 
     // Remainder: u[0 .. n-1] >> shift.
     uint64_t rem[3] = {0, 0, 0};
-    for (int i = 0; i < n; i++) {
+    int i = 0;
+    while (i < n) {
         uint64_t w = u[i] >> shift;
         if ((shift != 0) && (i + 1 < n)) { w |= u[i + 1] << (64 - shift); }
         rem[i] = w;
+        i += 1;
     }
     U192 r = {.dw0 = (int64_t)rem[0], .dw1 = (int64_t)rem[1], .dw2 = (int64_t)rem[2]};
     return quot320Rem160_make(assemble_320(q), r);

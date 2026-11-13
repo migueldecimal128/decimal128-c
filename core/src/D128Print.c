@@ -139,8 +139,10 @@ static int toDecimalPointString(bool sign, int qExp, U128 u128, int digitLen, ui
     if (leadingZeroCount > 0) {
         ascii[signLen] = ascii_0;
         ascii[signLen + 1] = ascii_dot;
-        for (int idx = signLen + 2; idx < signLen + leadingZeroCount + 1; idx++) {
+        int idx = signLen + 2;
+        while (idx < signLen + leadingZeroCount + 1) {
             ascii[idx] = ascii_0;
+            idx += 1;
         }
         u128ToASCII(digitLen, u128, ascii, signLen + leadingZeroCount + 1);
         return totalLen;

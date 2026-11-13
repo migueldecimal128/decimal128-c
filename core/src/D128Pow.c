@@ -223,7 +223,7 @@ static bool powExact(D128 x, D128 y, int preferred, Round rounding, Context *ctx
     // y = +-cy*10^-k with cy free of trailing zeros, then reduced to m/n.
     U128 cy = d128_u128(y);
     int qy = d128_qExp(y);
-    for (;;) {
+    while (true) {
         int64_t r;
         U128 q = divSmall(cy, 10, &r);
         if (r != 0) { break; }
@@ -251,14 +251,15 @@ static bool powExact(D128 x, D128 y, int preferred, Round rounding, Context *ctx
     // |A|, |B| < 2^14: a larger n divides them only when x = 1 (decided elsewhere).
     if ((a2 > 20) || (a5 > 10)) { return false; }
     int64_t n = (int64_t)1 << a2;
-    for (int i = 0; i < a5; i++) { n *= 5; }
+    int i = 0;
+    while (i < a5) { n *= 5; i += 1; }
 
     // x = 2^A*5^B*w.
     U128 cx = d128_u128(x);
     int p2 = ctz128(cx);
     cx = shr_128_128(cx.dw0, cx.dw1, p2);
     int p5 = 0;
-    for (;;) {
+    while (true) {
         int64_t r;
         U128 q = divSmall(cx, 5, &r);
         if (r != 0) { break; }
@@ -275,17 +276,23 @@ static bool powExact(D128 x, D128 y, int preferred, Round rounding, Context *ctx
         bool mSmall = (m.dw1 == 0) && ((uint64_t)m.dw0 <= 71);
         if ((n > 71) || d128_signFlag(y) || !mSmall) { return false; }
         U128 r = cx;
-        for (int i = 0; i < a5; i++) {
+        i = 0;
+        while (i < a5) {
             if (!iroot5(r, &r)) { return false; }
+            i += 1;
         }
-        for (int i = 0; i < a2; i++) {
+        i = 0;
+        while (i < a2) {
             U128 sq = isqrt_u128(r);
             U128 sq2 = mul_128_128x128(sq.dw0, sq.dw1, sq.dw0, sq.dw1); // sq < 2^64
             if (!u128_eq(sq2, r)) { return false; }
             r = sq;
+            i += 1;
         }
-        for (int64_t j = 0; j < m.dw0; j++) {
+        int64_t j = 0;
+        while (j < m.dw0) {
             if (!mulBelow10e34(rm, r, &rm)) { return false; }
+            j += 1;
         }
     }
 
@@ -314,7 +321,8 @@ static bool powExact(D128 x, D128 y, int preferred, Round rounding, Context *ctx
     if (dd >= 0) {
         f = shl_128_128(1, 0, (int)dd);
     } else {
-        for (int64_t i = 0; i < -dd; i++) { f = mul_128_128x128(f.dw0, f.dw1, 5, 0); }
+        i = 0;
+        while (i < (int)(-dd)) { f = mul_128_128x128(f.dw0, f.dw1, 5, 0); i += 1; }
     }
     U128 coeff;
     if (!mulBelow10e34(rm, f, &coeff)) { return false; }

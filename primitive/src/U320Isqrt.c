@@ -35,7 +35,7 @@ U192 isqrt_320(U320 r) {
         U320 cap = {.dw0 = -1, .dw1 = -1, .dw2 = (int64_t)(UINT64_MAX >> 32), .dw3 = 0, .dw4 = 0};
         x = cap;
     }
-    for (;;) {
+    while (true) {
         U320 q = quot320Rem160_quot(divRem_320_160_mg(r, u320_toU192(x)));
         U320 y = shr_320_320(add_320_320x320(x, q), 1);
         if (!isLt_bool_320x320(y, x)) { break; }
@@ -57,7 +57,7 @@ static uint64_t isqrt_128(uint64_t lo, uint64_t hi) {
     double f = sqrt((double)hi * 18446744073709551616.0 + (double)lo);
     double padded = f * (1.0 + 1.0 / 1099511627776.0) + 2.0; // pad by 2^-40
     uint64_t x = (padded >= 18446744073709551616.0) ? UINT64_MAX : (uint64_t)padded; // 2^64
-    for (;;) {
+    while (true) {
         if (hi >= x) { break; }
         uint64_t rem;
         uint64_t q = udiv128(hi, lo, x, &rem);

@@ -127,17 +127,19 @@ static bool pownPositiveExact(D128 x, int64_t n) {
 
 bool pown_positiveExactCoeff(U128 cIn, int64_t n) {
     U128 c = cIn;
-    for (;;) {
+    while (true) {
         Quot128Rem64 qr = divRem_q128r64_128x64(c.dw0, c.dw1, 10);
         if (qr.remDw0 != 0) { break; }
         c = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
     }
     if (u128_eq(c, fromLoHi_128_64x64(1, 0))) { return true; }
     U128 p = fromLoHi_128_64x64(1, 0);
-    for (int64_t i = 0; i < n; i++) { // c >= 2: at most 113 rounds before p >= 10^34
+    int64_t i = 0;
+    while (i < n) { // c >= 2: at most 113 rounds before p >= 10^34
         U256 t = mul_256_128x128(p.dw0, p.dw1, c.dw0, c.dw1);
         if (((t.dw2 | t.dw3) != 0) || isGe_pow10_34_bool_128(t.dw0, t.dw1)) { return false; }
         p = fromLoHi_128_64x64(t.dw0, t.dw1);
+        i += 1;
     }
     return true;
 }
@@ -210,7 +212,7 @@ bool pown_negativeExactCoeff(bool xSign, U128 c, int qExp, int preferredBaseQExp
     int p2 = (c.dw0 != 0) ? ctz_int_64(c.dw0) : 64 + ctz_int_64(c.dw1);
     U128 odd = shr_128_128(c.dw0, c.dw1, p2);
     int q5 = 0;
-    for (;;) {
+    while (true) {
         Quot128Rem64 qr = divRem_q128r64_128x64(odd.dw0, odd.dw1, 5);
         if (qr.remDw0 != 0) { break; }
         odd = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
@@ -225,7 +227,8 @@ bool pown_negativeExactCoeff(bool xSign, U128 c, int qExp, int preferredBaseQExp
     int64_t k = 0;                     // 1/x^m = coeff * 10^(-k - e*m)
     if (a > 0) {
         if (a * m > 48) { return false; }
-        for (int64_t i = 0; i < a * m; i++) { coeff = mul_128_128x128(coeff.dw0, coeff.dw1, 5, 0); }
+        int64_t i = 0;
+        while (i < a * m) { coeff = mul_128_128x128(coeff.dw0, coeff.dw1, 5, 0); i += 1; }
         k = a * m;
     } else if (b > 0) {
         if (b * m > 112) { return false; }

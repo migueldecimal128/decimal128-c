@@ -28,10 +28,12 @@ static inline bool lowBitsNonzero256(int64_t dw0, int64_t dw1, int64_t dw2, int6
     uint64_t w[4] = {(uint64_t)dw0, (uint64_t)dw1, (uint64_t)dw2, (uint64_t)dw3};
     int full = n >> 6;  // whole dwords fully below the boundary
     int rem = n & 63;
-    for (int i = 0; i < full && i < 4; i++) {
+    int i = 0;
+    while (i < full && i < 4) {
         if (w[i] != 0) {
             return true;
         }
+        i += 1;
     }
     if (rem != 0 && full < 4) {
         if ((w[full] & ((((uint64_t)1) << rem) - 1)) != 0) {

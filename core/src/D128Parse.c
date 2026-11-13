@@ -275,7 +275,7 @@ static D128ParseResult parseNanText(bool sign, uint8_t chFirst, Txt *txt) {
                 remainingDigitCount = 1;
             } else {
                 accumulator = accumulator * 10 + d;
-                remainingDigitCount++;
+                remainingDigitCount += 1;
             }
         } else {
             accumulator = 0;
@@ -339,7 +339,7 @@ static FiniteParseResult parseFiniteValueText(bool sign, uint8_t chFirst, Txt *t
                     remainingDigitCount = 1;
                 } else {
                     accumulator = accumulator * 10 + d;
-                    remainingDigitCount++;
+                    remainingDigitCount += 1;
                 }
             } else if (significantDigitCount == maxDigitLen + 1) {
                 residue = residueFromDecimalDigit(d);
