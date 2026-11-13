@@ -5,8 +5,7 @@
 
 #include "D128ArithAdd.h"         // d128_add_rnd_ctxnull
 #include "D128LogD48.h"           // d48_fromD128
-#include "D128Pown.h"             // d128_pown_rnd_ctxnull
-#include "D128PownD48.h"          // pown_d48Positive/Negative, pown_*ExactCoeff
+#include "D128Pown.h"             // d128_pown_rnd_ctxnull, pown_d48Positive/Negative, pown_*ExactCoeff
 #include "D48.h"                  // D48, accessors, d48_fromInt32, D48_DIGITS
 #include "D48AddSub.h"            // d48_add, d48_subtract
 #include "DivPow10RecipMul320.h"  // divPow10_q320res_320_recipmul_1

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 #include "D128Pown.h"
-#include "D128PownD48.h"
 
 #include <stddef.h> // NULL
 
