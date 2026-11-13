@@ -19,6 +19,20 @@
 // cases.
 D128 d128_subtract_slow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
 
+PRIM_ALWAYS_INLINE D128 d128_subtract_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
+
+PRIM_ALWAYS_INLINE D128 d128_subtract_tte(D128 x, D128 y) {
+    return d128_subtract_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
+}
+
+PRIM_ALWAYS_INLINE D128 d128_subtract_rnd(D128 x, D128 y, Round rnd) {
+    return d128_subtract_rnd_ctxnull(x, y, rnd, NULL);
+}
+
+PRIM_ALWAYS_INLINE D128 d128_subtract_ctx(D128 x, D128 y, Context *ctx) {
+    return d128_subtract_rnd_ctxnull(x, y, ctx->round, ctx);
+}
+
 // Fast entry: same exponent, coefficient sum/difference fits in 112 bits.
 // Unlike-sign -> magnitude add; like-sign -> magnitude subtract (nonzero
 // difference). Otherwise tail-call the cold body.
@@ -46,18 +60,6 @@ PRIM_ALWAYS_INLINE D128 d128_subtract_rnd_ctxnull(D128 x, D128 y, Round rounding
         }
     }
     return d128_subtract_slow_rnd_ctxnull(x, y, rounding, ctxnull);
-}
-
-PRIM_ALWAYS_INLINE D128 d128_subtract_tte(D128 x, D128 y) {
-    return d128_subtract_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
-}
-
-PRIM_ALWAYS_INLINE D128 d128_subtract_rnd(D128 x, D128 y, Round rnd) {
-    return d128_subtract_rnd_ctxnull(x, y, rnd, NULL);
-}
-
-PRIM_ALWAYS_INLINE D128 d128_subtract_ctx(D128 x, D128 y, Context *ctx) {
-    return d128_subtract_rnd_ctxnull(x, y, ctx->round, ctx);
 }
 
 #endif

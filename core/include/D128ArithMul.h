@@ -20,6 +20,20 @@
 // fast entry.
 D128 d128_multiply_slow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
 
+PRIM_ALWAYS_INLINE D128 d128_multiply_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
+
+PRIM_ALWAYS_INLINE D128 d128_multiply_tte(D128 x, D128 y) {
+    return d128_multiply_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
+}
+
+PRIM_ALWAYS_INLINE D128 d128_multiply_rnd(D128 x, D128 y, Round rnd) {
+    return d128_multiply_rnd_ctxnull(x, y, rnd, NULL);
+}
+
+PRIM_ALWAYS_INLINE D128 d128_multiply_ctx(D128 x, D128 y, Context *ctx) {
+    return d128_multiply_rnd_ctxnull(x, y, ctx->round, ctx);
+}
+
 // Fast entry: both coefficients fit in 64 bits, exponent sum in range, and the
 // 64x64 product fits in 112 bits (canonical significand) -> return directly, no
 // rounding, no flags. Otherwise tail-call the cold body.
@@ -38,18 +52,6 @@ PRIM_ALWAYS_INLINE D128 d128_multiply_rnd_ctxnull(D128 x, D128 y, Round rounding
         }
     }
     return d128_multiply_slow_rnd_ctxnull(x, y, rounding, ctxnull);
-}
-
-PRIM_ALWAYS_INLINE D128 d128_multiply_tte(D128 x, D128 y) {
-    return d128_multiply_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
-}
-
-PRIM_ALWAYS_INLINE D128 d128_multiply_rnd(D128 x, D128 y, Round rnd) {
-    return d128_multiply_rnd_ctxnull(x, y, rnd, NULL);
-}
-
-PRIM_ALWAYS_INLINE D128 d128_multiply_ctx(D128 x, D128 y, Context *ctx) {
-    return d128_multiply_rnd_ctxnull(x, y, ctx->round, ctx);
 }
 
 // Square: x*x. The fast entry carries an x^2-specialized compact guard (single

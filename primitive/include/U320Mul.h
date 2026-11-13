@@ -70,6 +70,8 @@ typedef struct {
 #define U320MUL_LAST() (accLo0)
 #endif
 
+PRIM_ALWAYS_INLINE U320 mulTrunc_320(U320 x, const uint64_t m[5], int mLen);
+
 // x * y for two D48 coefficients (each < 2^160, so the product is < 2^320): the
 // 3x3 comba, nine limb products.
 static inline U320 mul_320_192x192(U192 x, U192 y) {
@@ -113,41 +115,6 @@ static inline U640 mulWide_640_320x320(U320 x, U320 y) {
     return p;
 }
 
-#undef U320MUL_ACC_DECL
-#undef U320MUL_MAC
-#undef U320MUL_EMIT
-#undef U320MUL_LAST
-
-// x * m for an mLen-limb m (m[0..mLen-1]), the product known to fit 320 bits:
-// operand-scanning schoolbook over x's nonzero limbs and m's limbs only.
-PRIM_ALWAYS_INLINE U320 mulTrunc_320(U320 x, const uint64_t m[5], int mLen) {
-    uint64_t a[5] = {(uint64_t)x.dw0, (uint64_t)x.dw1, (uint64_t)x.dw2, (uint64_t)x.dw3, (uint64_t)x.dw4};
-    int xLen = limbLen_320(x);
-    verify("mulPow10_320 overflow", (xLen == 0) || (xLen + mLen <= 6));
-    uint64_t r[5] = {0, 0, 0, 0, 0};
-    for (int i = 0; i < xLen; i++) {
-        uint64_t carry = 0;
-        for (int j = 0; (j < mLen) && (i + j < 5); j++) {
-            uint64_t ph;
-            uint64_t pl = umulFull_64_64x64(a[i], m[j], &ph);
-            uint64_t s1 = pl + r[i + j];
-            uint64_t o1 = s1 < pl;
-            uint64_t s2 = s1 + carry;
-            uint64_t o2 = s2 < s1;
-            r[i + j] = s2;
-            carry = ph + o1 + o2;
-        }
-        if (i + mLen < 5) {
-            r[i + mLen] = carry;
-        } else {
-            verify("mulPow10_320 overflow", carry == 0);
-        }
-    }
-    U320 out = {.dw0 = (int64_t)r[0], .dw1 = (int64_t)r[1], .dw2 = (int64_t)r[2], .dw3 = (int64_t)r[3],
-                .dw4 = (int64_t)r[4]};
-    return out;
-}
-
 // x * 10^k, 0 <= k <= 96; the product must fit 320 bits (D48CWorkOrder.md C-4).
 //
 // 10^k is read at its own width, never built as a five-limb value: 1 limb for
@@ -183,6 +150,41 @@ static inline U320 mulPow10_320(U320 x, int k) {
         mLen = 5;
     }
     return mulTrunc_320(x, m, mLen);
+}
+
+#undef U320MUL_ACC_DECL
+#undef U320MUL_MAC
+#undef U320MUL_EMIT
+#undef U320MUL_LAST
+
+// x * m for an mLen-limb m (m[0..mLen-1]), the product known to fit 320 bits:
+// operand-scanning schoolbook over x's nonzero limbs and m's limbs only.
+PRIM_ALWAYS_INLINE U320 mulTrunc_320(U320 x, const uint64_t m[5], int mLen) {
+    uint64_t a[5] = {(uint64_t)x.dw0, (uint64_t)x.dw1, (uint64_t)x.dw2, (uint64_t)x.dw3, (uint64_t)x.dw4};
+    int xLen = limbLen_320(x);
+    verify("mulPow10_320 overflow", (xLen == 0) || (xLen + mLen <= 6));
+    uint64_t r[5] = {0, 0, 0, 0, 0};
+    for (int i = 0; i < xLen; i++) {
+        uint64_t carry = 0;
+        for (int j = 0; (j < mLen) && (i + j < 5); j++) {
+            uint64_t ph;
+            uint64_t pl = umulFull_64_64x64(a[i], m[j], &ph);
+            uint64_t s1 = pl + r[i + j];
+            uint64_t o1 = s1 < pl;
+            uint64_t s2 = s1 + carry;
+            uint64_t o2 = s2 < s1;
+            r[i + j] = s2;
+            carry = ph + o1 + o2;
+        }
+        if (i + mLen < 5) {
+            r[i + mLen] = carry;
+        } else {
+            verify("mulPow10_320 overflow", carry == 0);
+        }
+    }
+    U320 out = {.dw0 = (int64_t)r[0], .dw1 = (int64_t)r[1], .dw2 = (int64_t)r[2], .dw3 = (int64_t)r[3],
+                .dw4 = (int64_t)r[4]};
+    return out;
 }
 
 // x * y for a one-limb y; the product must fit 320 bits (exp's range reduction

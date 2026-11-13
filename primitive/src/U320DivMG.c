@@ -16,12 +16,7 @@
 // The MG steps carry both backends; the products here go through the umulFull
 // leaf, so this file has one body.
 
-static inline U320 assemble_320(const uint64_t q[6]) {
-    verify("quotient wider than 320 bits", q[5] == 0);
-    U320 r = {.dw0 = (int64_t)q[0], .dw1 = (int64_t)q[1], .dw2 = (int64_t)q[2], .dw3 = (int64_t)q[3],
-              .dw4 = (int64_t)q[4]};
-    return r;
-}
+static inline U320 assemble_320(const uint64_t q[6]);
 
 Quot320Rem160 divRem_320_160_mg(U320 x, U192 y) {
     U320 y3 = u320_fromU192(y);
@@ -138,4 +133,11 @@ Quot320Rem160 divRem_320_160_mg(U320 x, U192 y) {
     }
     U192 r = {.dw0 = (int64_t)rem[0], .dw1 = (int64_t)rem[1], .dw2 = (int64_t)rem[2]};
     return quot320Rem160_make(assemble_320(q), r);
+}
+
+static inline U320 assemble_320(const uint64_t q[6]) {
+    verify("quotient wider than 320 bits", q[5] == 0);
+    U320 r = {.dw0 = (int64_t)q[0], .dw1 = (int64_t)q[1], .dw2 = (int64_t)q[2], .dw3 = (int64_t)q[3],
+              .dw4 = (int64_t)q[4]};
+    return r;
 }

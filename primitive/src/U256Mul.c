@@ -12,6 +12,31 @@
 // __int128`; the synth bodies (MSVC) form each 64x64->128 partial with the
 // umulFull leaf and track the column carry-out explicitly across dwords.
 
+static void addProduct(uint64_t acc[3], uint64_t a, uint64_t b);
+static void shift64(uint64_t acc[3]);
+
+U256 mul_256_128x64(int64_t xDw0, int64_t xDw1, int64_t y) {
+    uint64_t a0 = (uint64_t)xDw0, a1 = (uint64_t)xDw1, b = (uint64_t)y;
+#if DECIMAL128_NATIVE_UINT128
+    unsigned __int128 c = (unsigned __int128)a0 * b;
+    uint64_t r0 = (uint64_t)c;
+    c = (c >> 64) + (unsigned __int128)a1 * b;
+    uint64_t r1 = (uint64_t)c;
+    uint64_t r2 = (uint64_t)(c >> 64);
+    U256 r = {(int64_t)r0, (int64_t)r1, (int64_t)r2, 0};
+    return r;
+#else
+    uint64_t h0, h1;
+    uint64_t r0 = umulFull_64_64x64(a0, b, &h0);
+    uint64_t l1 = umulFull_64_64x64(a1, b, &h1);
+    uint64_t r1;
+    uint64_t cc = addCarry64(0, l1, h0, &r1);
+    uint64_t r2 = h1 + cc;
+    U256 r = {(int64_t)r0, (int64_t)r1, (int64_t)r2, 0};
+    return r;
+#endif
+}
+
 // Full-width 128x128 -> 256, by carry columns. Each column sum holds at most
 // three 64-bit values plus a tiny carry, so it fits in unsigned __int128.
 U256 mul_256_128x128(int64_t xDw0, int64_t xDw1, int64_t yDw0, int64_t yDw1) {
@@ -130,30 +155,6 @@ U256 mul_256_256x128(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3,
 #endif
 }
 
-// acc[0]=lo, acc[1]=hi (128-bit running column), acc[2]=overflow flag.
-static void addProduct(uint64_t acc[3], uint64_t a, uint64_t b) {
-#if DECIMAL128_NATIVE_UINT128
-    unsigned __int128 p = (unsigned __int128)a * b;
-    unsigned __int128 lo = (unsigned __int128)acc[0] + (uint64_t)p;
-    unsigned __int128 hi = (unsigned __int128)acc[1] + (uint64_t)(p >> 64) + (uint64_t)(lo >> 64);
-    acc[0] = (uint64_t)lo;
-    acc[1] = (uint64_t)hi;
-    acc[2] |= (uint64_t)(hi >> 64);
-#else
-    uint64_t ph;
-    uint64_t pl = umulFull_64_64x64(a, b, &ph);
-    uint64_t cLo = addCarry64(0, acc[0], pl, &acc[0]);
-    uint64_t cHi1 = addCarry64(0, acc[1], ph, &acc[1]);
-    uint64_t cHi2 = addCarry64(0, acc[1], cLo, &acc[1]);
-    acc[2] |= (cHi1 | cHi2);
-#endif
-}
-
-static void shift64(uint64_t acc[3]) {
-    acc[0] = acc[1];
-    acc[1] = 0;
-}
-
 // Column accumulator; overflow trap is conservative (matches Swift/Java) -- its
 // consumer mulPow10_256_256 stays inside the supported envelope.
 U256 mul_256_256x256(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3,
@@ -206,24 +207,26 @@ U256 mul_256_256x256(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3,
     return r;
 }
 
-U256 mul_256_128x64(int64_t xDw0, int64_t xDw1, int64_t y) {
-    uint64_t a0 = (uint64_t)xDw0, a1 = (uint64_t)xDw1, b = (uint64_t)y;
+// acc[0]=lo, acc[1]=hi (128-bit running column), acc[2]=overflow flag.
+static void addProduct(uint64_t acc[3], uint64_t a, uint64_t b) {
 #if DECIMAL128_NATIVE_UINT128
-    unsigned __int128 c = (unsigned __int128)a0 * b;
-    uint64_t r0 = (uint64_t)c;
-    c = (c >> 64) + (unsigned __int128)a1 * b;
-    uint64_t r1 = (uint64_t)c;
-    uint64_t r2 = (uint64_t)(c >> 64);
-    U256 r = {(int64_t)r0, (int64_t)r1, (int64_t)r2, 0};
-    return r;
+    unsigned __int128 p = (unsigned __int128)a * b;
+    unsigned __int128 lo = (unsigned __int128)acc[0] + (uint64_t)p;
+    unsigned __int128 hi = (unsigned __int128)acc[1] + (uint64_t)(p >> 64) + (uint64_t)(lo >> 64);
+    acc[0] = (uint64_t)lo;
+    acc[1] = (uint64_t)hi;
+    acc[2] |= (uint64_t)(hi >> 64);
 #else
-    uint64_t h0, h1;
-    uint64_t r0 = umulFull_64_64x64(a0, b, &h0);
-    uint64_t l1 = umulFull_64_64x64(a1, b, &h1);
-    uint64_t r1;
-    uint64_t cc = addCarry64(0, l1, h0, &r1);
-    uint64_t r2 = h1 + cc;
-    U256 r = {(int64_t)r0, (int64_t)r1, (int64_t)r2, 0};
-    return r;
+    uint64_t ph;
+    uint64_t pl = umulFull_64_64x64(a, b, &ph);
+    uint64_t cLo = addCarry64(0, acc[0], pl, &acc[0]);
+    uint64_t cHi1 = addCarry64(0, acc[1], ph, &acc[1]);
+    uint64_t cHi2 = addCarry64(0, acc[1], cLo, &acc[1]);
+    acc[2] |= (cHi1 | cHi2);
 #endif
+}
+
+static void shift64(uint64_t acc[3]) {
+    acc[0] = acc[1];
+    acc[1] = 0;
 }

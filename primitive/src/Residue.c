@@ -21,41 +21,6 @@ Residue residueSubtractionInverse(Residue residue) {
     return (INVERSE_MAP >> (residue << 2)) & 0x3;
 }
 
-Residue residueFromRemainderPow10_64(int64_t remainder, int pow10) {
-    return residueFromRemainderDivisor_64(remainder, pow10_128_dw0(pow10));
-}
-
-Residue residueFromRemainderDivisor_64(int64_t remainder, int64_t divisor) {
-    if (ushr_64_64(remainder, 63) == 0) {
-        if (remainder == 0) { return RESIDUE_EXACT; }
-        int64_t doubled = (int64_t)((uint64_t)remainder << 1);
-        // doubled vs divisor: -1 -> LT, 0 -> HALF, +1 -> GT.
-        int c = ucmp_int_64x64(doubled, divisor);
-        int ge = c >= (0) ? 1 : 0;
-        int eq = c == (0) ? 1 : 0;
-        return (ge << 1) | (1 ^ eq);
-    }
-    return RESIDUE_GT_HALF;
-}
-
-Residue residueFromRemainderPow10_128(int64_t remDw0, int64_t remDw1, int pow10) {
-    verify("", pow10 >= 0 && pow10 <= 38);
-    return residueFromRemainderDivisor_128(remDw0, remDw1, pow10_128_dw0(pow10), pow10_128_dw1(pow10));
-}
-
-Residue residueFromRemainderDivisor_128(int64_t remDw0, int64_t remDw1,
-                                        int64_t divDw0, int64_t divDw1) {
-    if ((remDw1 >> 63) == 0) {
-        if (isZero_bool_128(remDw0, remDw1)) { return RESIDUE_EXACT; }
-        U128 doubled = shl_128_128(remDw0, remDw1, 1);
-        int c = cmp_int_128x128(doubled.dw0, doubled.dw1, divDw0, divDw1);
-        int ge = c >= (0) ? 1 : 0;
-        int eq = c == (0) ? 1 : 0;
-        return (ge << 1) | (1 ^ eq);
-    }
-    return RESIDUE_GT_HALF;
-}
-
 Residue residueFromRemainderDivisor_256(U256 remainder, U256 divisor) {
     if ((remainder.dw3 >> 63) == 0) {
         // hi = (dw2,dw3), lo = (dw0,dw1).
@@ -102,4 +67,39 @@ Residue residueFromDecadeWithDigitLen_256(U256 u256, int digitLen) {
         return (ge << 1) | (1 ^ eq);
     }
     impossible("invalid digitLen");
+}
+
+Residue residueFromRemainderPow10_64(int64_t remainder, int pow10) {
+    return residueFromRemainderDivisor_64(remainder, pow10_128_dw0(pow10));
+}
+
+Residue residueFromRemainderDivisor_64(int64_t remainder, int64_t divisor) {
+    if (ushr_64_64(remainder, 63) == 0) {
+        if (remainder == 0) { return RESIDUE_EXACT; }
+        int64_t doubled = (int64_t)((uint64_t)remainder << 1);
+        // doubled vs divisor: -1 -> LT, 0 -> HALF, +1 -> GT.
+        int c = ucmp_int_64x64(doubled, divisor);
+        int ge = c >= (0) ? 1 : 0;
+        int eq = c == (0) ? 1 : 0;
+        return (ge << 1) | (1 ^ eq);
+    }
+    return RESIDUE_GT_HALF;
+}
+
+Residue residueFromRemainderPow10_128(int64_t remDw0, int64_t remDw1, int pow10) {
+    verify("", pow10 >= 0 && pow10 <= 38);
+    return residueFromRemainderDivisor_128(remDw0, remDw1, pow10_128_dw0(pow10), pow10_128_dw1(pow10));
+}
+
+Residue residueFromRemainderDivisor_128(int64_t remDw0, int64_t remDw1,
+                                        int64_t divDw0, int64_t divDw1) {
+    if ((remDw1 >> 63) == 0) {
+        if (isZero_bool_128(remDw0, remDw1)) { return RESIDUE_EXACT; }
+        U128 doubled = shl_128_128(remDw0, remDw1, 1);
+        int c = cmp_int_128x128(doubled.dw0, doubled.dw1, divDw0, divDw1);
+        int ge = c >= (0) ? 1 : 0;
+        int eq = c == (0) ? 1 : 0;
+        return (ge << 1) | (1 ^ eq);
+    }
+    return RESIDUE_GT_HALF;
 }

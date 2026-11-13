@@ -21,11 +21,6 @@
 // 64-bit dword pairs via the Native128.h leaf ops (the MSVC backend). Ops with
 // no 128-bit arithmetic (bitwise, isZero, fromLoHi) are backend-independent.
 
-static inline U128 fromLoHi_128_64x64(int64_t dw0, int64_t dw1) {
-    U128 r = {.dw0 = dw0, .dw1 = dw1};
-    return r;
-}
-
 static inline U128 add_128_128x128(int64_t xDw0, int64_t xDw1, int64_t yDw0, int64_t yDw1) {
 #if DECIMAL128_NATIVE_UINT128
     return u128_unpack(u128_pack(xDw0, xDw1) + u128_pack(yDw0, yDw1));
@@ -140,6 +135,11 @@ static inline int cmp_int_128x128(int64_t xDw0, int64_t xDw1, int64_t yDw0, int6
 
 static inline bool isZero_bool_128(int64_t xDw0, int64_t xDw1) {
     return (xDw0 | xDw1) == 0;
+}
+
+static inline U128 fromLoHi_128_64x64(int64_t dw0, int64_t dw1) {
+    U128 r = {.dw0 = dw0, .dw1 = dw1};
+    return r;
 }
 
 // Full-width 64x64 -> 128 product (Section 4.2).

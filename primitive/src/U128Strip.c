@@ -8,6 +8,8 @@
 #include "U128Arith.h"   // add_128_128x128
 #include "Verify.h"
 
+static uint64_t u64StripTrailingZeroDigits(uint64_t dw, int maxToStrip, int *stripCount);
+
 // dw0's trailing-zero count, with ctz(0) == 64 (matching Swift's
 // trailingZeroBitCount). Both 64 and the masked-U128 form exceed
 // BARRETT_POW10_MAX, so the chunk computation is unaffected by the choice.
@@ -22,6 +24,41 @@ static inline int ctz64(uint64_t v) {
 #else
     return __builtin_ctzll((unsigned long long)v);
 #endif
+}
+
+Stripped128StripCount strip_s128sc_128(int64_t cDw0, int64_t cDw1, int maxToStrip) {
+    verify("", (cDw0 | cDw1) != 0);
+    int64_t s0 = cDw0, s1 = cDw1;
+    int remaining = maxToStrip;
+    int stripCount128 = 0;
+
+    while (1) {
+        int ntzBits = ctz64((uint64_t)s0);
+        if (ntzBits == 0 || remaining == 0) {
+            Stripped128StripCount r = {.strippedDw0 = s0, .strippedDw1 = s1,
+                                       .stripCount = stripCount128};
+            return r;
+        }
+        int chunk = (ntzBits < remaining) ? ntzBits : remaining;
+        if (chunk > BARRETT_POW10_MAX) {
+            chunk = BARRETT_POW10_MAX;
+        }
+        Quot128Rem64 qr = divPow10_q128r64_128_barrett(s0, s1, chunk);
+        uint64_t rem = (uint64_t)qr.remDw0;
+        if (rem != 0) {
+            int stripCount64;
+            uint64_t stripped64 = u64StripTrailingZeroDigits(rem, remaining, &stripCount64);
+            U128 scaled = mulPow10_128_128(qr.quotDw0, qr.quotDw1, chunk - stripCount64);
+            U128 stripped = add_128_128x128(scaled.dw0, scaled.dw1, (int64_t)stripped64, 0);
+            Stripped128StripCount r = {.strippedDw0 = stripped.dw0, .strippedDw1 = stripped.dw1,
+                                       .stripCount = stripCount128 + stripCount64};
+            return r;
+        }
+        s0 = qr.quotDw0;
+        s1 = qr.quotDw1;
+        stripCount128 += chunk;
+        remaining -= chunk;
+    }
 }
 
 // Strips trailing zero digits from a single dword (< 10^14), descending by
@@ -58,39 +95,4 @@ static uint64_t u64StripTrailingZeroDigits(uint64_t dw, int maxToStrip, int *str
     }
     *stripCount = ntzd;
     return t;
-}
-
-Stripped128StripCount strip_s128sc_128(int64_t cDw0, int64_t cDw1, int maxToStrip) {
-    verify("", (cDw0 | cDw1) != 0);
-    int64_t s0 = cDw0, s1 = cDw1;
-    int remaining = maxToStrip;
-    int stripCount128 = 0;
-
-    while (1) {
-        int ntzBits = ctz64((uint64_t)s0);
-        if (ntzBits == 0 || remaining == 0) {
-            Stripped128StripCount r = {.strippedDw0 = s0, .strippedDw1 = s1,
-                                       .stripCount = stripCount128};
-            return r;
-        }
-        int chunk = (ntzBits < remaining) ? ntzBits : remaining;
-        if (chunk > BARRETT_POW10_MAX) {
-            chunk = BARRETT_POW10_MAX;
-        }
-        Quot128Rem64 qr = divPow10_q128r64_128_barrett(s0, s1, chunk);
-        uint64_t rem = (uint64_t)qr.remDw0;
-        if (rem != 0) {
-            int stripCount64;
-            uint64_t stripped64 = u64StripTrailingZeroDigits(rem, remaining, &stripCount64);
-            U128 scaled = mulPow10_128_128(qr.quotDw0, qr.quotDw1, chunk - stripCount64);
-            U128 stripped = add_128_128x128(scaled.dw0, scaled.dw1, (int64_t)stripped64, 0);
-            Stripped128StripCount r = {.strippedDw0 = stripped.dw0, .strippedDw1 = stripped.dw1,
-                                       .stripCount = stripCount128 + stripCount64};
-            return r;
-        }
-        s0 = qr.quotDw0;
-        s1 = qr.quotDw1;
-        stripCount128 += chunk;
-        remaining -= chunk;
-    }
 }

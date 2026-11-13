@@ -56,7 +56,273 @@
 #define LOGP1_BASE_2 2
 #define LOGP1_BASE_10 10
 
-// MARK: - Shared rules
+// MARK: - Series
+
+static D128 logP1Dispatch(D128 x, int base, Round rounding, Context *ctxnull);
+static D128 expM1NonFinite(D128 x, Context *ctxnull);
+static D128 logP1FNZ(D128 x, int base, Round rounding, Context *ctxnull);
+static bool logP1ExactPower(D48 t, int base, int *k);
+static D128 expM1FNZ(D128 x, Round rounding, Context *ctxnull);
+static D128 exp10M1FNZ(D128 x, Round rounding, Context *ctxnull);
+static D128 expM1Kernel(Scaled s, bool isExp10m1, D48 xd, Round rounding, Context *ctxnull);
+static D128 exp10M1Integer(D128 x, Round rounding, Context *ctxnull);
+static bool nearNegativeInteger(D48 xd, Round rounding, Context *ctxnull, D128 *out);
+static D128 minusOnePlusTiny(Round rounding, Context *ctxnull);
+static D128 nudgeD128(D128 x, bool up, Round rounding, Context *ctxnull);
+static bool secondOrder(D128 x, bool isExpm1, Round rounding, Context *ctxnull, D128 *out);
+
+// log1p(e) = e*sum (-1)^(k+1)*e^(k-1)/k, Horner in D48 (10 terms): 48 digits
+// relative to e for |e| < 10^-5.
+static D48 d48_log1pSeries(D48 eps) {
+    D48 acc = D48_LOG1P_WEIGHTS[D48_LOG1P_COUNT - 1];
+    for (int k = D48_LOG1P_COUNT - 2; k >= 0; k--) {
+        acc = d48_fma(acc, eps, D48_LOG1P_WEIGHTS[k]);
+    }
+    return d48_multiply(acc, eps);
+}
+
+// MARK: - Ladders
+
+D128 d128_lnp1_tte(D128 x) { return d128_lnp1_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, NULL); }
+D128 d128_lnp1_rnd(D128 x, Round rnd) { return d128_lnp1_rnd_ctxnull(x, rnd, NULL); }
+D128 d128_lnp1_ctx(D128 x, Context *ctx) { return d128_lnp1_rnd_ctxnull(x, ctx->round, ctx); }
+
+D128 d128_lnp1_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
+    return logP1Dispatch(x, LOGP1_BASE_E, rounding, ctxnull);
+}
+D128 d128_log2p1_tte(D128 x) { return d128_log2p1_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, NULL); }
+D128 d128_log2p1_rnd(D128 x, Round rnd) { return d128_log2p1_rnd_ctxnull(x, rnd, NULL); }
+D128 d128_log2p1_ctx(D128 x, Context *ctx) { return d128_log2p1_rnd_ctxnull(x, ctx->round, ctx); }
+
+D128 d128_log2p1_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
+    return logP1Dispatch(x, LOGP1_BASE_2, rounding, ctxnull);
+}
+D128 d128_log10p1_tte(D128 x) { return d128_log10p1_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, NULL); }
+D128 d128_log10p1_rnd(D128 x, Round rnd) { return d128_log10p1_rnd_ctxnull(x, rnd, NULL); }
+D128 d128_log10p1_ctx(D128 x, Context *ctx) { return d128_log10p1_rnd_ctxnull(x, ctx->round, ctx); }
+
+D128 d128_log10p1_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
+    return logP1Dispatch(x, LOGP1_BASE_10, rounding, ctxnull);
+}
+D128 d128_expm1_tte(D128 x) { return d128_expm1_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, NULL); }
+D128 d128_expm1_rnd(D128 x, Round rnd) { return d128_expm1_rnd_ctxnull(x, rnd, NULL); }
+D128 d128_expm1_ctx(D128 x, Context *ctx) { return d128_expm1_rnd_ctxnull(x, ctx->round, ctx); }
+
+D128 d128_expm1_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
+    if (d128_isFIN(x)) {
+        if (d128_isZER(x)) { return x; } // expm1(+-0) = +-0
+        return expM1FNZ(x, rounding, ctxnull);
+    }
+    return expM1NonFinite(x, ctxnull);
+}
+D128 d128_exp10m1_tte(D128 x) { return d128_exp10m1_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, NULL); }
+D128 d128_exp10m1_rnd(D128 x, Round rnd) { return d128_exp10m1_rnd_ctxnull(x, rnd, NULL); }
+D128 d128_exp10m1_ctx(D128 x, Context *ctx) { return d128_exp10m1_rnd_ctxnull(x, ctx->round, ctx); }
+
+D128 d128_exp10m1_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
+    if (d128_isFIN(x)) {
+        if (d128_isZER(x)) { return x; } // exp10m1(+-0) = +-0
+        return exp10M1FNZ(x, rounding, ctxnull);
+    }
+    return expM1NonFinite(x, ctxnull);
+}
+
+// Log family special values (IEEE 754-2019 §9.2, LP-6): -1 -> -inf with
+// divideByZero; below -1 (and -inf) -> invalid; +inf -> +inf; +-0 -> itself.
+static D128 logP1Dispatch(D128 x, int base, Round rounding, Context *ctxnull) {
+    if (d128_isFIN(x)) {
+        if (d128_isZER(x)) { return x; }
+        if (d128_signFlag(x)) {
+            int cmp = cmpMagFnzFnz(x, d128_fromInt64(1));
+            if (cmp == 0) { return ctxSignalDivByZero_ctxnull(ctxnull, true); }
+            if (cmp > 0) { return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_LOG_OF_NEG_NUMBER); }
+        }
+        return logP1FNZ(x, base, rounding, ctxnull);
+    }
+    if (d128_isNAN(x)) {
+        return ctxNanOperand1_ctxnull(ctxnull, x);
+    }
+    verify("", d128_isINF(x));
+    if (d128_signFlag(x)) {
+        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_LOG_OF_NEG_NUMBER);
+    }
+    return D128_POS_INFINITY;
+}
+
+// Exp family special values: +inf -> +inf, -inf -> -1 exactly, NaN propagates.
+static D128 expM1NonFinite(D128 x, Context *ctxnull) {
+    if (d128_isNAN(x)) {
+        return ctxNanOperand1_ctxnull(ctxnull, x);
+    }
+    verify("", d128_isINF(x));
+    return (d128_signFlag(x)) ? d128_fromInt64(-1) : D128_POS_INFINITY;
+}
+
+// ln(1 + x) / ln(base) for a finite non-zero x > -1.
+static D128 logP1FNZ(D128 x, int base, Round rounding, Context *ctxnull) {
+    D48 xd = d48_fromD128(x, d128_signFlag(x));
+    bool series = d128_sciExp(x) < SERIES_SCI_EXP;
+    D48 t = (series) ? d48_fromInt32(0) : d48_add(D48_ONE, xd); // 1 + x, kernel path only
+    D48 l = (series) ? d48_log1pSeries(xd) : d48_logMagnitude(t, false);
+    if (base == LOGP1_BASE_E) {
+        // The kernel path has no rule after it, so (as ln) it skips the test.
+        if (series && d48_ambiguous48(l, u320_fromDw0(E_SERIES_D48))) {
+            if (d128_sciExp(x) < TINY_SCI_EXP) {
+                return nudgeD128(x, false, rounding, ctxnull); // x - x^2/2: x nudged down
+            }
+            D128 r2;
+            if (secondOrder(x, false, rounding, ctxnull, &r2)) { return r2; }
+        }
+        return d48_forceInexact(finalizeD48_ctxnull(l, rounding, ctxnull), ctxnull);
+    }
+    D48 r = d48_divide(l, (base == LOGP1_BASE_10) ? D48_LN10 : D48_LN_TABLE[2]);
+    // The series path has no rule (x/ln2, x/ln10 are irrational): only the kernel
+    // path runs the test.
+    if (!series && d48_ambiguous48(r, u320_fromDw0(E_LOG_D48 + 1))) {
+        if (d128_sciExp(x) < 34) {
+            // 1 + x is exact (t); every exact case is below 10^34.
+            int k;
+            if (logP1ExactPower(t, base, &k)) { return d128_fromInt64Value(k); }
+        } else if ((base == LOGP1_BASE_10) && isExactPowerOf10(x)) {
+            // RP: log10(10^k + 1) = k + 1/(10^k*ln10) - ...: k nudged up.
+            return d48_nudge_320(false, 0, u320_fromDw0(d128_sciExp(x)), true, rounding, ctxnull);
+        }
+    }
+    return d48_forceInexact(finalizeD48_ctxnull(r, rounding, ctxnull), ctxnull);
+}
+
+// k if the exact t = 1 + x is base^k (base 2 or 10, k != 0): returns true and sets *k.
+static bool logP1ExactPower(D48 t, int base, int *k) {
+    U320 c = d48_u320(t);
+    int q = d48_qExp(t);
+    for (;;) {
+        Quot320Residue qr = divPow10_q320res_320_recipmul_1(c);
+        if (qr.residue != RESIDUE_EXACT) { break; }
+        c = quot320Residue_quot(qr);
+        q += 1;
+    }
+    // c' >= 2^128: neither 1, 2^k (k <= 112) nor 5^k (k <= 34)
+    if ((c.dw2 | c.dw3 | c.dw4) != 0) { return false; }
+    if (base == LOGP1_BASE_10) {
+        if ((c.dw0 == 1) && (c.dw1 == 0) && (q != 0)) { *k = q; return true; }
+        return false;
+    }
+    if (q == 0) {
+        // t = c': a power of two other than 1
+        uint64_t lo = (uint64_t)c.dw0;
+        uint64_t hi = (uint64_t)c.dw1;
+        if ((hi == 0) && (lo <= 1)) { return false; }
+        if ((hi != 0) && (lo != 0)) { return false; }
+        uint64_t w = (hi != 0) ? hi : lo;
+        if ((w & (w - 1)) != 0) { return false; }
+        int bit = 0;
+        while ((w >> bit) != 1) { bit++; }
+        *k = bit + ((hi != 0) ? 64 : 0);
+        return true;
+    }
+    if ((q > 0) || (q < -34)) { return false; } // c'*10^q has a factor 5; 2^k needs k >= -34
+    U128 p = fromLoHi_128_64x64(1, 0);          // t = 2^q = 5^-q * 10^q
+    for (int i = 0; i < -q; i++) { p = mul_128_128x128(p.dw0, p.dw1, 5, 0); } // 5^34 < 2^80
+    if ((p.dw0 == c.dw0) && (p.dw1 == c.dw1)) { *k = q; return true; }
+    return false;
+}
+
+// expm1(x) = x*sum x^(k-1)/k!, Horner in D48 (9 terms): 48 digits relative to x
+// for |x| < 10^-5.
+static D48 d48_expm1Series(D48 x) {
+    D48 acc = D48_EXPM1_WEIGHTS[D48_EXPM1_COUNT - 1];
+    for (int k = D48_EXPM1_COUNT - 2; k >= 0; k--) {
+        acc = d48_fma(acc, x, D48_EXPM1_WEIGHTS[k]);
+    }
+    return d48_multiply(acc, x);
+}
+
+// e^x - 1 for a finite non-zero x.
+static D128 expM1FNZ(D128 x, Round rounding, Context *ctxnull) {
+    bool neg = d128_signFlag(x);
+    int sci = d128_sciExp(x);
+    if (!neg && (sci >= 6)) { return finalizeOverflow_ctxnull(false, rounding, ctxnull); }
+    if (neg && (sci >= 2)) { return minusOnePlusTiny(rounding, ctxnull); } // x <= -100: e^x < 10^-43
+    if (sci < SERIES_SCI_EXP) {
+        D48 r = d48_expm1Series(d48_fromD128(x, neg));
+        if (d48_ambiguous48(r, u320_fromDw0(E_SERIES_D48))) {
+            if (sci < TINY_SCI_EXP) {
+                return nudgeD128(x, true, rounding, ctxnull); // x + x^2/2: x nudged up
+            }
+            D128 r2;
+            if (secondOrder(x, true, rounding, ctxnull, &r2)) { return r2; }
+        }
+        return d48_forceInexact(finalizeD48_ctxnull(r, rounding, ctxnull), ctxnull);
+    }
+    return expM1Kernel(expScaled_d48(x), false, d48_fromInt32(0), rounding, ctxnull);
+}
+
+// 10^x - 1 for a finite non-zero x.
+static D128 exp10M1FNZ(D128 x, Round rounding, Context *ctxnull) {
+    if (d128_isExactIntegral(x)) { return exp10M1Integer(x, rounding, ctxnull); }
+    bool neg = d128_signFlag(x);
+    D48 xd = d48_fromD128(x, neg);
+    if (!neg && (d48_cmpMag(xd, d48_fromInt32(6200)) > 0)) {
+        return finalizeOverflow_ctxnull(false, rounding, ctxnull); // x > 6200
+    }
+    if (neg && (d48_cmpMag(xd, d48_fromInt32(50)) > 0)) {
+        return minusOnePlusTiny(rounding, ctxnull); // x < -50
+    }
+    if (d128_sciExp(x) < SERIES_SCI_EXP) {
+        // u = x*ln10 is irrational: no rule applies, so no ambiguity test.
+        D48 r = d48_expm1Series(d48_multiply(xd, D48_LN10));
+        return d48_forceInexact(finalizeD48_ctxnull(r, rounding, ctxnull), ctxnull);
+    }
+    return expM1Kernel(exp10Scaled_d48(xd), true, xd, rounding, ctxnull);
+}
+
+// r = S - 1 for the kernel's S = z*10^n, rounded once. The bound scales with the
+// digits the subtraction cancels: E_EXP_D48*10^max(0, sciExp(S) - sciExp(r)) + 1
+// units of r's 48th digit. `isExp10m1` enables RN on `xd`.
+static D128 expM1Kernel(Scaled s, bool isExp10m1, D48 xd, Round rounding, Context *ctxnull) {
+    D48 bigS = d48_fromSignQExp_64x64x64(false, d48_qExp(s.z) + s.n, s.z.coeffDw0, s.z.coeffDw1, s.z.coeffDw2);
+    D48 r = d48_subtract(bigS, D48_ONE);
+    int shift = d48_sciExp(bigS) - d48_sciExp(r);
+    if (shift < 0) { shift = 0; }
+    U320 e = add_320_320x320(mulPow10_320(E_EXP_D48, shift), u320_fromDw0(1));
+    if (d48_ambiguous48(r, e)) {
+        if (d48_sciExp(bigS) < TINY_SCI_EXP) { return minusOnePlusTiny(rounding, ctxnull); }
+        D128 v;
+        if (isExp10m1 && nearNegativeInteger(xd, rounding, ctxnull, &v)) { return v; }
+    }
+    return d48_forceInexact(finalizeD48_ctxnull(r, rounding, ctxnull), ctxnull);
+}
+
+// exp10m1's integer exit (LP-4): 10^k - 1 exact for |k| <= 34 (99...9 at exponent
+// 0, -0.99...9 at exponent k); 10^k nudged down for k >= 35; -1 nudged up for
+// k <= -35. Never through D48: for |k| >= 48 the D48 10^k - 1 is rounded.
+static D128 exp10M1Integer(D128 x, Round rounding, Context *ctxnull) {
+    bool neg = d128_signFlag(x);
+    int64_t k = (d128_sciExp(x) >= 10) ? ((neg) ? -1000000000 : 1000000000)
+                                       : d48_toLongOrMin(d48_fromD128(x, neg));
+    if (k > 6145) { return finalizeOverflow_ctxnull(false, rounding, ctxnull); }
+    if (k > 34) { return d48_nudge_320(false, (int)k, u320_fromDw0(1), false, rounding, ctxnull); }
+    if (k < -34) { return minusOnePlusTiny(rounding, ctxnull); }
+    int absK = (int)((k < 0) ? -k : k);
+    U128 p = pow10U128(absK);
+    U128 nines = sub_128_128x128(p.dw0, p.dw1, 1, 0);
+    return (k > 0) ? d128_fromSignQExpCoeff(false, 0, nines) : d128_fromSignQExpCoeff(true, (int32_t)k, nines);
+}
+
+// RN (§3): exp10m1 at x = k + delta, k = round(x) in [-34, -1], sciExp(delta) + k <
+// RN_SCI_EXP: 10^x - 1 = (10^k - 1) + 10^k*(10^delta - 1), whose second term is below
+// D48's resolution; the result is 10^k - 1 nudged by delta's sign.
+static bool nearNegativeInteger(D48 xd, Round rounding, Context *ctxnull, D128 *out) {
+    if (!d48_signFlag(xd)) { return false; }
+    D48 kd = d48_roundToIntegralTiesToAway(xd);
+    int64_t k = d48_toLongOrMin(kd);
+    if ((k < -34) || (k > -1)) { return false; }
+    D48 delta = d48_subtract(xd, kd); // exact: x has at most 34 digits
+    if (d48_isZero(delta) || (d48_sciExp(delta) + k >= RN_SCI_EXP)) { return false; }
+    U320 nines = sub_320_320x320(mulPow10_320(u320_fromDw0(1), (int)-k), u320_fromDw0(1));
+    *out = d48_nudge_320(true, (int)k, nines, !d48_signFlag(delta), rounding, ctxnull);
+    return true;
+}
 
 // -1 + tiny (Inexact): e^x or 10^x below every rounding step of -1.
 static D128 minusOnePlusTiny(Round rounding, Context *ctxnull) {
@@ -95,261 +361,3 @@ static bool secondOrder(D128 x, bool isExpm1, Round rounding, Context *ctxnull, 
     *out = d48_nudge_320(neg, 2 * q - 1, mag, !neg, rounding, ctxnull);
     return true;
 }
-
-// MARK: - Series
-
-// log1p(e) = e*sum (-1)^(k+1)*e^(k-1)/k, Horner in D48 (10 terms): 48 digits
-// relative to e for |e| < 10^-5.
-static D48 d48_log1pSeries(D48 eps) {
-    D48 acc = D48_LOG1P_WEIGHTS[D48_LOG1P_COUNT - 1];
-    for (int k = D48_LOG1P_COUNT - 2; k >= 0; k--) {
-        acc = d48_fma(acc, eps, D48_LOG1P_WEIGHTS[k]);
-    }
-    return d48_multiply(acc, eps);
-}
-
-// expm1(x) = x*sum x^(k-1)/k!, Horner in D48 (9 terms): 48 digits relative to x
-// for |x| < 10^-5.
-static D48 d48_expm1Series(D48 x) {
-    D48 acc = D48_EXPM1_WEIGHTS[D48_EXPM1_COUNT - 1];
-    for (int k = D48_EXPM1_COUNT - 2; k >= 0; k--) {
-        acc = d48_fma(acc, x, D48_EXPM1_WEIGHTS[k]);
-    }
-    return d48_multiply(acc, x);
-}
-
-// MARK: - Log family
-
-// k if the exact t = 1 + x is base^k (base 2 or 10, k != 0): returns true and sets *k.
-static bool logP1ExactPower(D48 t, int base, int *k) {
-    U320 c = d48_u320(t);
-    int q = d48_qExp(t);
-    for (;;) {
-        Quot320Residue qr = divPow10_q320res_320_recipmul_1(c);
-        if (qr.residue != RESIDUE_EXACT) { break; }
-        c = quot320Residue_quot(qr);
-        q += 1;
-    }
-    // c' >= 2^128: neither 1, 2^k (k <= 112) nor 5^k (k <= 34)
-    if ((c.dw2 | c.dw3 | c.dw4) != 0) { return false; }
-    if (base == LOGP1_BASE_10) {
-        if ((c.dw0 == 1) && (c.dw1 == 0) && (q != 0)) { *k = q; return true; }
-        return false;
-    }
-    if (q == 0) {
-        // t = c': a power of two other than 1
-        uint64_t lo = (uint64_t)c.dw0;
-        uint64_t hi = (uint64_t)c.dw1;
-        if ((hi == 0) && (lo <= 1)) { return false; }
-        if ((hi != 0) && (lo != 0)) { return false; }
-        uint64_t w = (hi != 0) ? hi : lo;
-        if ((w & (w - 1)) != 0) { return false; }
-        int bit = 0;
-        while ((w >> bit) != 1) { bit++; }
-        *k = bit + ((hi != 0) ? 64 : 0);
-        return true;
-    }
-    if ((q > 0) || (q < -34)) { return false; } // c'*10^q has a factor 5; 2^k needs k >= -34
-    U128 p = fromLoHi_128_64x64(1, 0);          // t = 2^q = 5^-q * 10^q
-    for (int i = 0; i < -q; i++) { p = mul_128_128x128(p.dw0, p.dw1, 5, 0); } // 5^34 < 2^80
-    if ((p.dw0 == c.dw0) && (p.dw1 == c.dw1)) { *k = q; return true; }
-    return false;
-}
-
-// ln(1 + x) / ln(base) for a finite non-zero x > -1.
-static D128 logP1FNZ(D128 x, int base, Round rounding, Context *ctxnull) {
-    D48 xd = d48_fromD128(x, d128_signFlag(x));
-    bool series = d128_sciExp(x) < SERIES_SCI_EXP;
-    D48 t = (series) ? d48_fromInt32(0) : d48_add(D48_ONE, xd); // 1 + x, kernel path only
-    D48 l = (series) ? d48_log1pSeries(xd) : d48_logMagnitude(t, false);
-    if (base == LOGP1_BASE_E) {
-        // The kernel path has no rule after it, so (as ln) it skips the test.
-        if (series && d48_ambiguous48(l, u320_fromDw0(E_SERIES_D48))) {
-            if (d128_sciExp(x) < TINY_SCI_EXP) {
-                return nudgeD128(x, false, rounding, ctxnull); // x - x^2/2: x nudged down
-            }
-            D128 r2;
-            if (secondOrder(x, false, rounding, ctxnull, &r2)) { return r2; }
-        }
-        return d48_forceInexact(finalizeD48_ctxnull(l, rounding, ctxnull), ctxnull);
-    }
-    D48 r = d48_divide(l, (base == LOGP1_BASE_10) ? D48_LN10 : D48_LN_TABLE[2]);
-    // The series path has no rule (x/ln2, x/ln10 are irrational): only the kernel
-    // path runs the test.
-    if (!series && d48_ambiguous48(r, u320_fromDw0(E_LOG_D48 + 1))) {
-        if (d128_sciExp(x) < 34) {
-            // 1 + x is exact (t); every exact case is below 10^34.
-            int k;
-            if (logP1ExactPower(t, base, &k)) { return d128_fromInt64Value(k); }
-        } else if ((base == LOGP1_BASE_10) && isExactPowerOf10(x)) {
-            // RP: log10(10^k + 1) = k + 1/(10^k*ln10) - ...: k nudged up.
-            return d48_nudge_320(false, 0, u320_fromDw0(d128_sciExp(x)), true, rounding, ctxnull);
-        }
-    }
-    return d48_forceInexact(finalizeD48_ctxnull(r, rounding, ctxnull), ctxnull);
-}
-
-// Log family special values (IEEE 754-2019 §9.2, LP-6): -1 -> -inf with
-// divideByZero; below -1 (and -inf) -> invalid; +inf -> +inf; +-0 -> itself.
-static D128 logP1Dispatch(D128 x, int base, Round rounding, Context *ctxnull) {
-    if (d128_isFIN(x)) {
-        if (d128_isZER(x)) { return x; }
-        if (d128_signFlag(x)) {
-            int cmp = cmpMagFnzFnz(x, d128_fromInt64(1));
-            if (cmp == 0) { return ctxSignalDivByZero_ctxnull(ctxnull, true); }
-            if (cmp > 0) { return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_LOG_OF_NEG_NUMBER); }
-        }
-        return logP1FNZ(x, base, rounding, ctxnull);
-    }
-    if (d128_isNAN(x)) {
-        return ctxNanOperand1_ctxnull(ctxnull, x);
-    }
-    verify("", d128_isINF(x));
-    if (d128_signFlag(x)) {
-        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_LOG_OF_NEG_NUMBER);
-    }
-    return D128_POS_INFINITY;
-}
-
-// MARK: - Exp family
-
-// RN (§3): exp10m1 at x = k + delta, k = round(x) in [-34, -1], sciExp(delta) + k <
-// RN_SCI_EXP: 10^x - 1 = (10^k - 1) + 10^k*(10^delta - 1), whose second term is below
-// D48's resolution; the result is 10^k - 1 nudged by delta's sign.
-static bool nearNegativeInteger(D48 xd, Round rounding, Context *ctxnull, D128 *out) {
-    if (!d48_signFlag(xd)) { return false; }
-    D48 kd = d48_roundToIntegralTiesToAway(xd);
-    int64_t k = d48_toLongOrMin(kd);
-    if ((k < -34) || (k > -1)) { return false; }
-    D48 delta = d48_subtract(xd, kd); // exact: x has at most 34 digits
-    if (d48_isZero(delta) || (d48_sciExp(delta) + k >= RN_SCI_EXP)) { return false; }
-    U320 nines = sub_320_320x320(mulPow10_320(u320_fromDw0(1), (int)-k), u320_fromDw0(1));
-    *out = d48_nudge_320(true, (int)k, nines, !d48_signFlag(delta), rounding, ctxnull);
-    return true;
-}
-
-// r = S - 1 for the kernel's S = z*10^n, rounded once. The bound scales with the
-// digits the subtraction cancels: E_EXP_D48*10^max(0, sciExp(S) - sciExp(r)) + 1
-// units of r's 48th digit. `isExp10m1` enables RN on `xd`.
-static D128 expM1Kernel(Scaled s, bool isExp10m1, D48 xd, Round rounding, Context *ctxnull) {
-    D48 bigS = d48_fromSignQExp_64x64x64(false, d48_qExp(s.z) + s.n, s.z.coeffDw0, s.z.coeffDw1, s.z.coeffDw2);
-    D48 r = d48_subtract(bigS, D48_ONE);
-    int shift = d48_sciExp(bigS) - d48_sciExp(r);
-    if (shift < 0) { shift = 0; }
-    U320 e = add_320_320x320(mulPow10_320(E_EXP_D48, shift), u320_fromDw0(1));
-    if (d48_ambiguous48(r, e)) {
-        if (d48_sciExp(bigS) < TINY_SCI_EXP) { return minusOnePlusTiny(rounding, ctxnull); }
-        D128 v;
-        if (isExp10m1 && nearNegativeInteger(xd, rounding, ctxnull, &v)) { return v; }
-    }
-    return d48_forceInexact(finalizeD48_ctxnull(r, rounding, ctxnull), ctxnull);
-}
-
-// e^x - 1 for a finite non-zero x.
-static D128 expM1FNZ(D128 x, Round rounding, Context *ctxnull) {
-    bool neg = d128_signFlag(x);
-    int sci = d128_sciExp(x);
-    if (!neg && (sci >= 6)) { return finalizeOverflow_ctxnull(false, rounding, ctxnull); }
-    if (neg && (sci >= 2)) { return minusOnePlusTiny(rounding, ctxnull); } // x <= -100: e^x < 10^-43
-    if (sci < SERIES_SCI_EXP) {
-        D48 r = d48_expm1Series(d48_fromD128(x, neg));
-        if (d48_ambiguous48(r, u320_fromDw0(E_SERIES_D48))) {
-            if (sci < TINY_SCI_EXP) {
-                return nudgeD128(x, true, rounding, ctxnull); // x + x^2/2: x nudged up
-            }
-            D128 r2;
-            if (secondOrder(x, true, rounding, ctxnull, &r2)) { return r2; }
-        }
-        return d48_forceInexact(finalizeD48_ctxnull(r, rounding, ctxnull), ctxnull);
-    }
-    return expM1Kernel(expScaled_d48(x), false, d48_fromInt32(0), rounding, ctxnull);
-}
-
-// exp10m1's integer exit (LP-4): 10^k - 1 exact for |k| <= 34 (99...9 at exponent
-// 0, -0.99...9 at exponent k); 10^k nudged down for k >= 35; -1 nudged up for
-// k <= -35. Never through D48: for |k| >= 48 the D48 10^k - 1 is rounded.
-static D128 exp10M1Integer(D128 x, Round rounding, Context *ctxnull) {
-    bool neg = d128_signFlag(x);
-    int64_t k = (d128_sciExp(x) >= 10) ? ((neg) ? -1000000000 : 1000000000)
-                                       : d48_toLongOrMin(d48_fromD128(x, neg));
-    if (k > 6145) { return finalizeOverflow_ctxnull(false, rounding, ctxnull); }
-    if (k > 34) { return d48_nudge_320(false, (int)k, u320_fromDw0(1), false, rounding, ctxnull); }
-    if (k < -34) { return minusOnePlusTiny(rounding, ctxnull); }
-    int absK = (int)((k < 0) ? -k : k);
-    U128 p = pow10U128(absK);
-    U128 nines = sub_128_128x128(p.dw0, p.dw1, 1, 0);
-    return (k > 0) ? d128_fromSignQExpCoeff(false, 0, nines) : d128_fromSignQExpCoeff(true, (int32_t)k, nines);
-}
-
-// 10^x - 1 for a finite non-zero x.
-static D128 exp10M1FNZ(D128 x, Round rounding, Context *ctxnull) {
-    if (d128_isExactIntegral(x)) { return exp10M1Integer(x, rounding, ctxnull); }
-    bool neg = d128_signFlag(x);
-    D48 xd = d48_fromD128(x, neg);
-    if (!neg && (d48_cmpMag(xd, d48_fromInt32(6200)) > 0)) {
-        return finalizeOverflow_ctxnull(false, rounding, ctxnull); // x > 6200
-    }
-    if (neg && (d48_cmpMag(xd, d48_fromInt32(50)) > 0)) {
-        return minusOnePlusTiny(rounding, ctxnull); // x < -50
-    }
-    if (d128_sciExp(x) < SERIES_SCI_EXP) {
-        // u = x*ln10 is irrational: no rule applies, so no ambiguity test.
-        D48 r = d48_expm1Series(d48_multiply(xd, D48_LN10));
-        return d48_forceInexact(finalizeD48_ctxnull(r, rounding, ctxnull), ctxnull);
-    }
-    return expM1Kernel(exp10Scaled_d48(xd), true, xd, rounding, ctxnull);
-}
-
-// Exp family special values: +inf -> +inf, -inf -> -1 exactly, NaN propagates.
-static D128 expM1NonFinite(D128 x, Context *ctxnull) {
-    if (d128_isNAN(x)) {
-        return ctxNanOperand1_ctxnull(ctxnull, x);
-    }
-    verify("", d128_isINF(x));
-    return (d128_signFlag(x)) ? d128_fromInt64(-1) : D128_POS_INFINITY;
-}
-
-// MARK: - Ladders
-
-D128 d128_lnp1_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
-    return logP1Dispatch(x, LOGP1_BASE_E, rounding, ctxnull);
-}
-D128 d128_lnp1_tte(D128 x) { return d128_lnp1_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, NULL); }
-D128 d128_lnp1_rnd(D128 x, Round rnd) { return d128_lnp1_rnd_ctxnull(x, rnd, NULL); }
-D128 d128_lnp1_ctx(D128 x, Context *ctx) { return d128_lnp1_rnd_ctxnull(x, ctx->round, ctx); }
-
-D128 d128_log2p1_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
-    return logP1Dispatch(x, LOGP1_BASE_2, rounding, ctxnull);
-}
-D128 d128_log2p1_tte(D128 x) { return d128_log2p1_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, NULL); }
-D128 d128_log2p1_rnd(D128 x, Round rnd) { return d128_log2p1_rnd_ctxnull(x, rnd, NULL); }
-D128 d128_log2p1_ctx(D128 x, Context *ctx) { return d128_log2p1_rnd_ctxnull(x, ctx->round, ctx); }
-
-D128 d128_log10p1_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
-    return logP1Dispatch(x, LOGP1_BASE_10, rounding, ctxnull);
-}
-D128 d128_log10p1_tte(D128 x) { return d128_log10p1_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, NULL); }
-D128 d128_log10p1_rnd(D128 x, Round rnd) { return d128_log10p1_rnd_ctxnull(x, rnd, NULL); }
-D128 d128_log10p1_ctx(D128 x, Context *ctx) { return d128_log10p1_rnd_ctxnull(x, ctx->round, ctx); }
-
-D128 d128_expm1_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
-    if (d128_isFIN(x)) {
-        if (d128_isZER(x)) { return x; } // expm1(+-0) = +-0
-        return expM1FNZ(x, rounding, ctxnull);
-    }
-    return expM1NonFinite(x, ctxnull);
-}
-D128 d128_expm1_tte(D128 x) { return d128_expm1_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, NULL); }
-D128 d128_expm1_rnd(D128 x, Round rnd) { return d128_expm1_rnd_ctxnull(x, rnd, NULL); }
-D128 d128_expm1_ctx(D128 x, Context *ctx) { return d128_expm1_rnd_ctxnull(x, ctx->round, ctx); }
-
-D128 d128_exp10m1_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
-    if (d128_isFIN(x)) {
-        if (d128_isZER(x)) { return x; } // exp10m1(+-0) = +-0
-        return exp10M1FNZ(x, rounding, ctxnull);
-    }
-    return expM1NonFinite(x, ctxnull);
-}
-D128 d128_exp10m1_tte(D128 x) { return d128_exp10m1_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, NULL); }
-D128 d128_exp10m1_rnd(D128 x, Round rnd) { return d128_exp10m1_rnd_ctxnull(x, rnd, NULL); }
-D128 d128_exp10m1_ctx(D128 x, Context *ctx) { return d128_exp10m1_rnd_ctxnull(x, ctx->round, ctx); }

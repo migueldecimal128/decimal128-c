@@ -13,31 +13,7 @@
 // decreasing (about three divides for D48's 95-96-digit radicands). Radicands of
 // at most 128 bits take the same iteration on 64-bit words.
 
-// floor(sqrt(hi:lo)), Newton from above, on 64-bit words so the udiv128 leaf
-// serves both backends. udiv128 needs hi < x (a 64-bit quotient). When hi >= x,
-// r/x >= 2^64 > x, so the step would not decrease x and x is the root (this
-// happens only at x = 2^64 - 1, the root of r >= (2^64 - 1)^2). x + r/x can
-// reach 2^65, so the halving keeps the carry.
-static uint64_t isqrt_128(uint64_t lo, uint64_t hi) {
-    if ((hi == 0) && (lo < 2)) { return lo; }
-    // Start above the root: the double estimate (relative error ~2^-52, from two
-    // roundings) padded by 2^-40 of itself plus 2, capped at 2^64 - 1 (the
-    // largest possible root).
-    double f = sqrt((double)hi * 18446744073709551616.0 + (double)lo);
-    double padded = f * (1.0 + 1.0 / 1099511627776.0) + 2.0; // pad by 2^-40
-    uint64_t x = (padded >= 18446744073709551616.0) ? UINT64_MAX : (uint64_t)padded; // 2^64
-    for (;;) {
-        if (hi >= x) { break; }
-        uint64_t rem;
-        uint64_t q = udiv128(hi, lo, x, &rem);
-        uint64_t s = x + q;
-        uint64_t c = s < x;
-        uint64_t y = (s >> 1) | (c << 63);
-        if (y >= x) { break; }
-        x = y;
-    }
-    return x;
-}
+static uint64_t isqrt_128(uint64_t lo, uint64_t hi);
 
 U192 isqrt_320(U320 r) {
     int bits = bitLen_int_320(r);
@@ -66,4 +42,30 @@ U192 isqrt_320(U320 r) {
         x = y;
     }
     return u320_toU192(x);
+}
+
+// floor(sqrt(hi:lo)), Newton from above, on 64-bit words so the udiv128 leaf
+// serves both backends. udiv128 needs hi < x (a 64-bit quotient). When hi >= x,
+// r/x >= 2^64 > x, so the step would not decrease x and x is the root (this
+// happens only at x = 2^64 - 1, the root of r >= (2^64 - 1)^2). x + r/x can
+// reach 2^65, so the halving keeps the carry.
+static uint64_t isqrt_128(uint64_t lo, uint64_t hi) {
+    if ((hi == 0) && (lo < 2)) { return lo; }
+    // Start above the root: the double estimate (relative error ~2^-52, from two
+    // roundings) padded by 2^-40 of itself plus 2, capped at 2^64 - 1 (the
+    // largest possible root).
+    double f = sqrt((double)hi * 18446744073709551616.0 + (double)lo);
+    double padded = f * (1.0 + 1.0 / 1099511627776.0) + 2.0; // pad by 2^-40
+    uint64_t x = (padded >= 18446744073709551616.0) ? UINT64_MAX : (uint64_t)padded; // 2^64
+    for (;;) {
+        if (hi >= x) { break; }
+        uint64_t rem;
+        uint64_t q = udiv128(hi, lo, x, &rem);
+        uint64_t s = x + q;
+        uint64_t c = s < x;
+        uint64_t y = (s >> 1) | (c << 63);
+        if (y >= x) { break; }
+        x = y;
+    }
+    return x;
 }

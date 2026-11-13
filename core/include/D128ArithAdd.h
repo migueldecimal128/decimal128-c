@@ -17,6 +17,20 @@
 // Cold path: non-finite, zero, and general (aligned/unaligned Fnz+Fnz) cases.
 D128 d128_add_slow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
 
+PRIM_ALWAYS_INLINE D128 d128_add_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
+
+PRIM_ALWAYS_INLINE D128 d128_add_tte(D128 x, D128 y) {
+    return d128_add_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
+}
+
+PRIM_ALWAYS_INLINE D128 d128_add_rnd(D128 x, D128 y, Round rnd) {
+    return d128_add_rnd_ctxnull(x, y, rnd, NULL);
+}
+
+PRIM_ALWAYS_INLINE D128 d128_add_ctx(D128 x, D128 y, Context *ctx) {
+    return d128_add_rnd_ctxnull(x, y, ctx->round, ctx);
+}
+
 // Fast entry: same sign and exponent, coefficient sum fits in 112 bits -> no
 // rounding, no flags. Otherwise tail-call the cold body.
 PRIM_ALWAYS_INLINE D128 d128_add_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
@@ -33,18 +47,6 @@ PRIM_ALWAYS_INLINE D128 d128_add_rnd_ctxnull(D128 x, D128 y, Round rounding, Con
         return d128_make(sum.dw0, sum.dw1);
     }
     return d128_add_slow_rnd_ctxnull(x, y, rounding, ctxnull);
-}
-
-PRIM_ALWAYS_INLINE D128 d128_add_tte(D128 x, D128 y) {
-    return d128_add_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
-}
-
-PRIM_ALWAYS_INLINE D128 d128_add_rnd(D128 x, D128 y, Round rnd) {
-    return d128_add_rnd_ctxnull(x, y, rnd, NULL);
-}
-
-PRIM_ALWAYS_INLINE D128 d128_add_ctx(D128 x, D128 y, Context *ctx) {
-    return d128_add_rnd_ctxnull(x, y, ctx->round, ctx);
 }
 
 // Shared aligned Fnz+Fnz add core. Subtract delegates here via

@@ -9,7 +9,44 @@
 #include "U128Arith.h"          // add/sub/isZero
 #include "Verify.h"
 
+static D128 nextUpOrDown_ctxnull(D128 x, bool isUp, Context *ctxnull);
+static D128 nextFnzAwayFromZero(D128 x);
+static D128 nextFnzTowardZero(D128 x);
+
 static int imin(int a, int b) { return (a < b) ? a : b; }
+
+D128 d128_nextUp_ctxnull(D128 x, Context *ctxnull) { return nextUpOrDown_ctxnull(x, true, ctxnull); }
+
+D128 d128_nextDown_ctxnull(D128 x, Context *ctxnull) { return nextUpOrDown_ctxnull(x, false, ctxnull); }
+
+static D128 nextUpOrDown_ctxnull(D128 x, bool isUp, Context *ctxnull) {
+    bool signX = d128_signFlag(x);
+    if (d128_isFIN(x)) {
+        if (d128_isZER(x)) {
+            // nextUp(+-0) -> +minFinite; nextDown(+-0) -> -minFinite.
+            return minFiniteMagnitude(!isUp);
+        }
+        // Toward zero when the sign matches the direction, else away.
+        if (signX == isUp) {
+            return nextFnzTowardZero(x);
+        }
+        return nextFnzAwayFromZero(x);
+    }
+    if (d128_isINF(x)) {
+        if (signX == isUp) {
+            return maxFiniteMagnitude(signX);
+        }
+        return x;
+    }
+    verify("", d128_isNAN(x));
+    if (d128_isQNAN(x)) {
+        return x;
+    }
+    if (ctxnull != NULL) {
+        return ctxSignalSNanOperandFound_ctxnull(ctxnull, x);
+    }
+    return signalSNanOperandFound_quiet(x);
+}
 
 // Walk one ulp away from zero (increase magnitude).
 static D128 nextFnzAwayFromZero(D128 x) {
@@ -63,35 +100,3 @@ static D128 nextFnzTowardZero(D128 x) {
     }
     return decimalFNZ_128(signX, qExp, coeff);
 }
-
-static D128 nextUpOrDown_ctxnull(D128 x, bool isUp, Context *ctxnull) {
-    bool signX = d128_signFlag(x);
-    if (d128_isFIN(x)) {
-        if (d128_isZER(x)) {
-            // nextUp(+-0) -> +minFinite; nextDown(+-0) -> -minFinite.
-            return minFiniteMagnitude(!isUp);
-        }
-        // Toward zero when the sign matches the direction, else away.
-        if (signX == isUp) {
-            return nextFnzTowardZero(x);
-        }
-        return nextFnzAwayFromZero(x);
-    }
-    if (d128_isINF(x)) {
-        if (signX == isUp) {
-            return maxFiniteMagnitude(signX);
-        }
-        return x;
-    }
-    verify("", d128_isNAN(x));
-    if (d128_isQNAN(x)) {
-        return x;
-    }
-    if (ctxnull != NULL) {
-        return ctxSignalSNanOperandFound_ctxnull(ctxnull, x);
-    }
-    return signalSNanOperandFound_quiet(x);
-}
-
-D128 d128_nextUp_ctxnull(D128 x, Context *ctxnull) { return nextUpOrDown_ctxnull(x, true, ctxnull); }
-D128 d128_nextDown_ctxnull(D128 x, Context *ctxnull) { return nextUpOrDown_ctxnull(x, false, ctxnull); }

@@ -10,39 +10,13 @@ static const int64_t COEFF_MAX_LO = INT64_C(0x378D8E63FFFFFFFF);
 static const int64_t PAYLOAD_MAX_HI = INT64_C(0x0000314DC6448D93);
 static const int64_t PAYLOAD_MAX_LO = INT64_C(0x38C15B09FFFFFFFF);
 
+static int64_t encodeSignAndGCombinationFieldBid128(D128 d, int mostSigBits3);
+
 // decimal64 canonical maxima, each fitting one 64-bit word.
 static const int64_t COEFF64_MAX = INT64_C(9999999999999999);  // 10^16 - 1
 static const int64_t PAYLOAD64_MAX = INT64_C(999999999999999); // 10^15 - 1
 
 // MARK: - Encode
-
-// Encodes the BID-128 sign bit and 17-bit G combination field, positioned in
-// the upper 18 bits of an int64_t (sign in bit 63, G in bits 62..46).
-static int64_t encodeSignAndGCombinationFieldBid128(D128 d, int mostSigBits3) {
-    int64_t signBitLong = (int64_t)((uint64_t)d128_signBit(d) << 63);
-    int gCombinationField;
-
-    if (d128_isFIN(d)) {
-        int qExp = d128_qExp(d);
-        verify("", qExp >= QTINY_NEG_6176 && qExp <= QMAX_6111);
-        int biasedQExp = qExp - QTINY_NEG_6176; // bias is 6176
-        // The biased exponent must fit in 14 bits; its top 2 bits cannot be 11
-        // (reserved for non-finite tags).
-        verify("", (biasedQExp & 0x3000) != 0x3000);
-        gCombinationField = (biasedQExp << 3) | mostSigBits3;
-    } else if (d128_isINF(d)) {
-        gCombinationField = 0x1E << 12; // G[0:4] = 11110
-    } else {
-        verify("", d128_isNAN(d));
-        if (d128_isSNAN(d)) {
-            gCombinationField = 0x3F << 11; // G[0:5] = 111111
-        } else {
-            gCombinationField = 0x3E << 11; // G[0:5] = 111110
-        }
-    }
-
-    return signBitLong | (int64_t)((uint64_t)(uint32_t)gCombinationField << 46);
-}
 
 U128 bid128Encode(D128 d) {
     // Pick the source coefficient based on classification:
@@ -70,6 +44,34 @@ U128 bid128Encode(D128 d) {
     int64_t bidLo = coeff.dw0;
 
     return fromLoHi_128_64x64(bidLo, bidHi);
+}
+
+// Encodes the BID-128 sign bit and 17-bit G combination field, positioned in
+// the upper 18 bits of an int64_t (sign in bit 63, G in bits 62..46).
+static int64_t encodeSignAndGCombinationFieldBid128(D128 d, int mostSigBits3) {
+    int64_t signBitLong = (int64_t)((uint64_t)d128_signBit(d) << 63);
+    int gCombinationField;
+
+    if (d128_isFIN(d)) {
+        int qExp = d128_qExp(d);
+        verify("", qExp >= QTINY_NEG_6176 && qExp <= QMAX_6111);
+        int biasedQExp = qExp - QTINY_NEG_6176; // bias is 6176
+        // The biased exponent must fit in 14 bits; its top 2 bits cannot be 11
+        // (reserved for non-finite tags).
+        verify("", (biasedQExp & 0x3000) != 0x3000);
+        gCombinationField = (biasedQExp << 3) | mostSigBits3;
+    } else if (d128_isINF(d)) {
+        gCombinationField = 0x1E << 12; // G[0:4] = 11110
+    } else {
+        verify("", d128_isNAN(d));
+        if (d128_isSNAN(d)) {
+            gCombinationField = 0x3F << 11; // G[0:5] = 111111
+        } else {
+            gCombinationField = 0x3E << 11; // G[0:5] = 111110
+        }
+    }
+
+    return signBitLong | (int64_t)((uint64_t)(uint32_t)gCombinationField << 46);
 }
 
 // MARK: - Decode

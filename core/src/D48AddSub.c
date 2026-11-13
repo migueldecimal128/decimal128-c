@@ -15,7 +15,31 @@
 // shifted-out digits into a residue, then routes through d48_finalize_320.
 // Intermediates are U320.
 
+static D48 d48_addAlignedLikeSign(D48 x, D48 y);
+static D48 d48_addAlignedUnlikeSign(D48 x, D48 y);
+PRIM_NOINLINE static D48 d48_addUnalignedLikeSign(D48 x, D48 y);
+static D48 d48_addUnalignedUnlikeSign(D48 x, D48 y);
+
 static int imin(int a, int b) { return (a < b) ? a : b; }
+
+D48 d48_add(D48 x, D48 y) {
+    // A zero operand must short-circuit: the alignment paths would shift the
+    // non-zero operand down and shred its precision.
+    if (d48_isZero(y)) { return x; }
+    if (d48_isZero(x)) { return y; }
+    if (x.qExpAndSignBit == y.qExpAndSignBit) {
+        return d48_addAlignedLikeSign(x, y);
+    }
+    if (d48_qExp(x) == d48_qExp(y)) {
+        return d48_addAlignedUnlikeSign(x, y);
+    }
+    if (d48_signFlag(x) == d48_signFlag(y)) {
+        return d48_addUnalignedLikeSign(x, y);
+    }
+    return d48_addUnalignedUnlikeSign(x, y);
+}
+
+D48 d48_subtract(D48 x, D48 y) { return d48_add(x, d48_negated(y)); }
 
 static D48 d48_addAlignedLikeSign(D48 x, D48 y) {
     U320 sum = add_320_320x320(d48_u320(x), d48_u320(y));
@@ -92,25 +116,6 @@ static D48 d48_addUnalignedUnlikeSign(D48 x, D48 y) {
     }
     return D48_ZERO;
 }
-
-D48 d48_add(D48 x, D48 y) {
-    // A zero operand must short-circuit: the alignment paths would shift the
-    // non-zero operand down and shred its precision.
-    if (d48_isZero(y)) { return x; }
-    if (d48_isZero(x)) { return y; }
-    if (x.qExpAndSignBit == y.qExpAndSignBit) {
-        return d48_addAlignedLikeSign(x, y);
-    }
-    if (d48_qExp(x) == d48_qExp(y)) {
-        return d48_addAlignedUnlikeSign(x, y);
-    }
-    if (d48_signFlag(x) == d48_signFlag(y)) {
-        return d48_addUnalignedLikeSign(x, y);
-    }
-    return d48_addUnalignedUnlikeSign(x, y);
-}
-
-D48 d48_subtract(D48 x, D48 y) { return d48_add(x, d48_negated(y)); }
 
 D48 d48_subMagUnalignedFnzFnz(bool zSign, D48 m, D48 s) {
     verify("", d48_qExp(m) != d48_qExp(s));

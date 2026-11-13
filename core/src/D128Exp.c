@@ -6,11 +6,28 @@
 #include "D128ExpD48.h" // expImplFNZ_d48, exp10ImplFNZ_d48
 #include "Verify.h"
 
+static D128 expDispatch(D128 x, bool isExp10, Round rounding, Context *ctxnull);
+
 // exp(x) = e^x and exp10(x) = 10^x. The finite non-zero magnitude is computed in
 // the 48-digit D48 domain (D128ExpD48.c), then rounded once into D128 with the
 // caller's rounding. Correctly rounded except in the documented 1-ulp gap for
 // arguments very close to 0 in directed modes (CrossPlatformArchitecture.md
 // §12, "Transcendental Accuracy").
+
+D128 d128_exp_tte(D128 x) { return d128_exp_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, NULL); }
+D128 d128_exp_rnd(D128 x, Round rnd) { return d128_exp_rnd_ctxnull(x, rnd, NULL); }
+D128 d128_exp_ctx(D128 x, Context *ctx) { return d128_exp_rnd_ctxnull(x, ctx->round, ctx); }
+
+D128 d128_exp_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
+    return expDispatch(x, false, rounding, ctxnull);
+}
+D128 d128_exp10_tte(D128 x) { return d128_exp10_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, NULL); }
+D128 d128_exp10_rnd(D128 x, Round rnd) { return d128_exp10_rnd_ctxnull(x, rnd, NULL); }
+D128 d128_exp10_ctx(D128 x, Context *ctx) { return d128_exp10_rnd_ctxnull(x, ctx->round, ctx); }
+
+D128 d128_exp10_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
+    return expDispatch(x, true, rounding, ctxnull);
+}
 
 static D128 expDispatch(D128 x, bool isExp10, Round rounding, Context *ctxnull) {
     if (d128_isFIN(x)) {
@@ -28,17 +45,3 @@ static D128 expDispatch(D128 x, bool isExp10, Round rounding, Context *ctxnull) 
     }
     return D128_POS_INFINITY; // exp(+inf) = +inf
 }
-
-D128 d128_exp_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
-    return expDispatch(x, false, rounding, ctxnull);
-}
-D128 d128_exp_tte(D128 x) { return d128_exp_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, NULL); }
-D128 d128_exp_rnd(D128 x, Round rnd) { return d128_exp_rnd_ctxnull(x, rnd, NULL); }
-D128 d128_exp_ctx(D128 x, Context *ctx) { return d128_exp_rnd_ctxnull(x, ctx->round, ctx); }
-
-D128 d128_exp10_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
-    return expDispatch(x, true, rounding, ctxnull);
-}
-D128 d128_exp10_tte(D128 x) { return d128_exp10_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, NULL); }
-D128 d128_exp10_rnd(D128 x, Round rnd) { return d128_exp10_rnd_ctxnull(x, rnd, NULL); }
-D128 d128_exp10_ctx(D128 x, Context *ctx) { return d128_exp10_rnd_ctxnull(x, ctx->round, ctx); }

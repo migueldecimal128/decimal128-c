@@ -27,16 +27,18 @@ typedef struct {
 
 extern const D48 D48_ZERO;
 
+static inline D48 d48_fromSignQExp_64x64x64(bool sign, int qExp, int64_t dw0, int64_t dw1, int64_t dw2);
+
+// From an explicit sign, qExp, and a coefficient below 10^48.
+static inline D48 d48_fromSignQExp_160(bool sign, int qExp, U192 coeff) {
+    return d48_fromSignQExp_64x64x64(sign, qExp, coeff.dw0, coeff.dw1, coeff.dw2);
+}
+
 // From an explicit sign, qExp, and raw coefficient dwords (lo first).
 static inline D48 d48_fromSignQExp_64x64x64(bool sign, int qExp, int64_t dw0, int64_t dw1, int64_t dw2) {
     D48 d = {.coeffDw0 = dw0, .coeffDw1 = dw1, .coeffDw2 = dw2,
              .qExpAndSignBit = (int32_t)(((uint32_t)qExp << 1) | (uint32_t)((sign) ? 1 : 0))};
     return d;
-}
-
-// From an explicit sign, qExp, and a coefficient below 10^48.
-static inline D48 d48_fromSignQExp_160(bool sign, int qExp, U192 coeff) {
-    return d48_fromSignQExp_64x64x64(sign, qExp, coeff.dw0, coeff.dw1, coeff.dw2);
 }
 
 // From a packed qExpAndSignBit field and the coefficient dwords (the raw-limb

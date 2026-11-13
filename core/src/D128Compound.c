@@ -30,6 +30,72 @@
 // special classes are handled directly; a zero result carries the preferred
 // exponent floor(n*min(0, Q(x))).
 
+static D128 compoundFNZ(D128 x, int n, Round rounding, Context *ctxnull);
+static D128 compoundMinusOne(D128 x, int n, Context *ctxnull);
+static D128 compoundZeroResult(D128 x, int n, D128 result);
+static D128 compoundPowerD48(D48 t, bool tExact, int n, Round rounding, Context *ctxnull);
+static int compoundOnePlusXSpan(D128 x);
+static D48 compoundRoundToOdd(D128 x, D48 t48);
+static D48 compoundStripToU128(D48 t);
+
+D128 d128_compound_tte(D128 x, int n) { return d128_compound_rnd_ctxnull(x, n, ROUND_TIES_TO_EVEN, NULL); }
+
+D128 d128_compound_rnd(D128 x, int n, Round rnd) { return d128_compound_rnd_ctxnull(x, n, rnd, NULL); }
+
+D128 d128_compound_ctx(D128 x, int n, Context *ctx) { return d128_compound_rnd_ctxnull(x, n, ctx->round, ctx); }
+
+D128 d128_compound_rnd_ctxnull(D128 x, int n, Round rounding, Context *ctxnull) {
+    if (d128_isFIN(x)) {
+        if (d128_isZER(x)) {
+            return d128_fromInt64(1); // (1 +- 0)^n = 1
+        }
+        return compoundFNZ(x, n, rounding, ctxnull);
+    }
+    if (d128_isNAN(x)) {
+        // compound(x, 0) is 1 for a quiet NaN (IEEE 754-2019 §9.2).
+        if (n == 0 && d128_isQNAN(x)) {
+            return d128_fromInt64(1);
+        }
+        return ctxNanOperand1_ctxnull(ctxnull, x);
+    }
+    verify("", d128_isINF(x));
+    if (d128_signFlag(x)) {
+        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_COMPOUND_X_LT_NEG_ONE); // -inf < -1
+    }
+    if (n > 0) { return D128_POS_INFINITY; } // (1 + inf)^(n>0) = +inf
+    if (n == 0) { return d128_fromInt64(1); }  // compound(+inf, 0) = 1
+    return d128_zero(false, 0);              // n < 0 -> +0
+}
+
+static D128 compoundFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
+    int span = compoundOnePlusXSpan(x);
+    if (span <= 34) {
+        // 1 + x is an exact D128: the add below never rounds.
+        D128 t = d128_add_rnd_ctxnull(d128_fromInt64(1), x, rounding, ctxnull);
+        if (d128_signFlag(t) && !d128_isZER(t)) {
+            return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_COMPOUND_X_LT_NEG_ONE); // x < -1
+        }
+        if (n == 0) { return d128_fromInt64(1); }
+        if (d128_isZER(t)) { return compoundMinusOne(x, n, ctxnull); }
+        return compoundZeroResult(x, n, d128_pown_rnd_ctxnull(t, n, rounding, ctxnull));
+    }
+    // t = 1 + x in D48. Rounding to 48 digits never changes the sign or makes a
+    // non-zero sum zero, so the sign and zero tests below are exact.
+    D48 t = d48_add(d48_fromInt32(1), d48_fromD128(x, d128_signFlag(x)));
+    if (d48_signFlag(t) && !d48_isZero(t)) {
+        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_COMPOUND_X_LT_NEG_ONE); // x < -1
+    }
+    if (n == 0) { return d128_fromInt64(1); }
+    if (d48_isZero(t)) { return compoundMinusOne(x, n, ctxnull); }
+    if (n == 1) {
+        return d128_add_rnd_ctxnull(d128_fromInt64(1), x, rounding, ctxnull); // one rounding already
+    }
+    if (span > D48_DIGITS) {
+        t = compoundRoundToOdd(x, t);
+    }
+    return compoundZeroResult(x, n, compoundPowerD48(t, span <= D48_DIGITS, n, rounding, ctxnull));
+}
+
 // x = -1 exactly (n != 0): +inf with divideByZero for n < 0, else +0 with the
 // preferred exponent floor(n*min(0, Q(x))).
 static D128 compoundMinusOne(D128 x, int n, Context *ctxnull) {
@@ -52,6 +118,33 @@ static D128 compoundZeroResult(D128 x, int n, D128 result) {
         return d128_zero(false, (int)qp);
     }
     return result;
+}
+
+// t^n (n not in {0, 1}) for t = 1 + x > 0 held in D48, rounded once into
+// decimal128. `tExact`: t is 1 + x exactly (else it is rounded to odd and the
+// result inexact).
+static D128 compoundPowerD48(D48 t, bool tExact, int n, Round rounding, Context *ctxnull) {
+    // The exact rules need t exact and its stripped coefficient in a U128.
+    D48 s = t;
+    bool rulesApply = false;
+    if (tExact) {
+        s = compoundStripToU128(t);
+        rulesApply = (s.coeffDw2 == 0);
+    }
+    U128 sc = fromLoHi_128_64x64(s.coeffDw0, s.coeffDw1);
+    if (n > 0) {
+        bool exact = rulesApply && pown_positiveExactCoeff(sc, n);
+        return pown_d48Positive(t, n, exact, rounding, ctxnull);
+    }
+    int64_t absPow = -(int64_t)n; // INT_MIN safe
+    if (rulesApply) {
+        // The preferred exponent is -absPow*Q(t), from t before stripping.
+        D128 exact;
+        if (pown_negativeExactCoeff(false, sc, d48_qExp(s), d48_qExp(t), absPow, rounding, ctxnull, &exact)) {
+            return exact;
+        }
+    }
+    return pown_d48Negative(t, absPow, rounding, ctxnull);
 }
 
 // The digit span of 1 + x: from 10^max(sciExp(x), 0) down to 10^min(qExp(x), 0).
@@ -109,86 +202,3 @@ static D48 compoundStripToU128(D48 t) {
     }
     return d48_fromSignQExp_64x64x64(false, q, c.dw0, c.dw1, c.dw2);
 }
-
-// t^n (n not in {0, 1}) for t = 1 + x > 0 held in D48, rounded once into
-// decimal128. `tExact`: t is 1 + x exactly (else it is rounded to odd and the
-// result inexact).
-static D128 compoundPowerD48(D48 t, bool tExact, int n, Round rounding, Context *ctxnull) {
-    // The exact rules need t exact and its stripped coefficient in a U128.
-    D48 s = t;
-    bool rulesApply = false;
-    if (tExact) {
-        s = compoundStripToU128(t);
-        rulesApply = (s.coeffDw2 == 0);
-    }
-    U128 sc = fromLoHi_128_64x64(s.coeffDw0, s.coeffDw1);
-    if (n > 0) {
-        bool exact = rulesApply && pown_positiveExactCoeff(sc, n);
-        return pown_d48Positive(t, n, exact, rounding, ctxnull);
-    }
-    int64_t absPow = -(int64_t)n; // INT_MIN safe
-    if (rulesApply) {
-        // The preferred exponent is -absPow*Q(t), from t before stripping.
-        D128 exact;
-        if (pown_negativeExactCoeff(false, sc, d48_qExp(s), d48_qExp(t), absPow, rounding, ctxnull, &exact)) {
-            return exact;
-        }
-    }
-    return pown_d48Negative(t, absPow, rounding, ctxnull);
-}
-
-static D128 compoundFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
-    int span = compoundOnePlusXSpan(x);
-    if (span <= 34) {
-        // 1 + x is an exact D128: the add below never rounds.
-        D128 t = d128_add_rnd_ctxnull(d128_fromInt64(1), x, rounding, ctxnull);
-        if (d128_signFlag(t) && !d128_isZER(t)) {
-            return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_COMPOUND_X_LT_NEG_ONE); // x < -1
-        }
-        if (n == 0) { return d128_fromInt64(1); }
-        if (d128_isZER(t)) { return compoundMinusOne(x, n, ctxnull); }
-        return compoundZeroResult(x, n, d128_pown_rnd_ctxnull(t, n, rounding, ctxnull));
-    }
-    // t = 1 + x in D48. Rounding to 48 digits never changes the sign or makes a
-    // non-zero sum zero, so the sign and zero tests below are exact.
-    D48 t = d48_add(d48_fromInt32(1), d48_fromD128(x, d128_signFlag(x)));
-    if (d48_signFlag(t) && !d48_isZero(t)) {
-        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_COMPOUND_X_LT_NEG_ONE); // x < -1
-    }
-    if (n == 0) { return d128_fromInt64(1); }
-    if (d48_isZero(t)) { return compoundMinusOne(x, n, ctxnull); }
-    if (n == 1) {
-        return d128_add_rnd_ctxnull(d128_fromInt64(1), x, rounding, ctxnull); // one rounding already
-    }
-    if (span > D48_DIGITS) {
-        t = compoundRoundToOdd(x, t);
-    }
-    return compoundZeroResult(x, n, compoundPowerD48(t, span <= D48_DIGITS, n, rounding, ctxnull));
-}
-
-D128 d128_compound_rnd_ctxnull(D128 x, int n, Round rounding, Context *ctxnull) {
-    if (d128_isFIN(x)) {
-        if (d128_isZER(x)) {
-            return d128_fromInt64(1); // (1 +- 0)^n = 1
-        }
-        return compoundFNZ(x, n, rounding, ctxnull);
-    }
-    if (d128_isNAN(x)) {
-        // compound(x, 0) is 1 for a quiet NaN (IEEE 754-2019 §9.2).
-        if (n == 0 && d128_isQNAN(x)) {
-            return d128_fromInt64(1);
-        }
-        return ctxNanOperand1_ctxnull(ctxnull, x);
-    }
-    verify("", d128_isINF(x));
-    if (d128_signFlag(x)) {
-        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_COMPOUND_X_LT_NEG_ONE); // -inf < -1
-    }
-    if (n > 0) { return D128_POS_INFINITY; } // (1 + inf)^(n>0) = +inf
-    if (n == 0) { return d128_fromInt64(1); }  // compound(+inf, 0) = 1
-    return d128_zero(false, 0);              // n < 0 -> +0
-}
-
-D128 d128_compound_tte(D128 x, int n) { return d128_compound_rnd_ctxnull(x, n, ROUND_TIES_TO_EVEN, NULL); }
-D128 d128_compound_rnd(D128 x, int n, Round rnd) { return d128_compound_rnd_ctxnull(x, n, rnd, NULL); }
-D128 d128_compound_ctx(D128 x, int n, Context *ctx) { return d128_compound_rnd_ctxnull(x, n, ctx->round, ctx); }

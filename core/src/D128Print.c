@@ -7,6 +7,16 @@
 #include "U128Arith.h"          // isZero_bool_128, cmp_int_128x128
 #include "Verify.h"
 
+static int toNonFiniteString(D128 x, uint8_t *ascii);
+static int toFiniteString(bool sign, int qExp, U128 u128, int formatStyle, uint8_t *ascii);
+static int toIntegerString(bool sign, U128 u128, uint8_t *ascii);
+static int toDecimalPointString(bool sign, int qExp, U128 u128, int digitLen, uint8_t *ascii);
+static int toExponentialString(bool sign, int qExp, int eExp, U128 u128, int digitLen,
+                               uint8_t *ascii);
+static int toEngineeringString(bool sign, int qExp, int eExp, U128 u128, int digitLen,
+                               uint8_t *ascii);
+static int toCoefficientQExpString(bool sign, int qExp, U128 u128, int digitLen, uint8_t *ascii);
+
 static int imax(int a, int b) { return (a > b) ? a : b; }
 static int imin(int a, int b) { return (a < b) ? a : b; }
 
@@ -37,6 +47,26 @@ static int copyLiteral(uint8_t *ascii, const char *s) {
     return n;
 }
 
+int d128_format(D128 x, int formatStyle, char *out) {
+    uint8_t ascii[64];
+    // A minus sign is always written at index 0; routines overwrite it for
+    // non-negative values.
+    ascii[0] = ascii_minus;
+    int len;
+    if (d128_isFIN(x)) {
+        len = toFiniteString(d128_signFlag(x), d128_qExp(x), d128_u128(x), formatStyle, ascii);
+    } else {
+        len = toNonFiniteString(x, ascii);
+    }
+    int i = 0;
+    while (i < len) {
+        out[i] = (char)ascii[i];
+        i += 1;
+    }
+    out[len] = '\0';
+    return len;
+}
+
 static int toNonFiniteString(D128 x, uint8_t *ascii) {
     int signBit = d128_signBit(x);
     if (d128_isINF(x)) {
@@ -62,6 +92,26 @@ static int toNonFiniteString(D128 x, uint8_t *ascii) {
     int totalLen = i + digitLen;
     u128ToASCII(digitLen, nanPayload, ascii, i);
     return totalLen;
+}
+
+static int toFiniteString(bool sign, int qExp, U128 u128, int formatStyle, uint8_t *ascii) {
+    int digitLen = digitLen_int_128(u128.dw0, u128.dw1);
+    int eExp = qExp + digitLen + adjExp(digitLen);
+    if (formatStyle == FORMAT_COEFFICIENT_QEXP) {
+        return toCoefficientQExpString(sign, qExp, u128, digitLen, ascii);
+    }
+    if (formatStyle != FORMAT_EXPONENTIAL) {
+        if (qExp == 0) {
+            return toIntegerString(sign, u128, ascii);
+        }
+        if (qExp < 0 && eExp >= MIN_PLAIN_EXPONENT) {
+            return toDecimalPointString(sign, qExp, u128, digitLen, ascii);
+        }
+        if (formatStyle == FORMAT_ENGINEERING) {
+            return toEngineeringString(sign, qExp, eExp, u128, digitLen, ascii);
+        }
+    }
+    return toExponentialString(sign, qExp, eExp, u128, digitLen, ascii);
 }
 
 static int toIntegerString(bool sign, U128 u128, uint8_t *ascii) {
@@ -217,44 +267,4 @@ static int toCoefficientQExpString(bool sign, int qExp, U128 u128, int digitLen,
     i += expDigitLen;
     verify("", i == totalLen);
     return totalLen;
-}
-
-static int toFiniteString(bool sign, int qExp, U128 u128, int formatStyle, uint8_t *ascii) {
-    int digitLen = digitLen_int_128(u128.dw0, u128.dw1);
-    int eExp = qExp + digitLen + adjExp(digitLen);
-    if (formatStyle == FORMAT_COEFFICIENT_QEXP) {
-        return toCoefficientQExpString(sign, qExp, u128, digitLen, ascii);
-    }
-    if (formatStyle != FORMAT_EXPONENTIAL) {
-        if (qExp == 0) {
-            return toIntegerString(sign, u128, ascii);
-        }
-        if (qExp < 0 && eExp >= MIN_PLAIN_EXPONENT) {
-            return toDecimalPointString(sign, qExp, u128, digitLen, ascii);
-        }
-        if (formatStyle == FORMAT_ENGINEERING) {
-            return toEngineeringString(sign, qExp, eExp, u128, digitLen, ascii);
-        }
-    }
-    return toExponentialString(sign, qExp, eExp, u128, digitLen, ascii);
-}
-
-int d128_format(D128 x, int formatStyle, char *out) {
-    uint8_t ascii[64];
-    // A minus sign is always written at index 0; routines overwrite it for
-    // non-negative values.
-    ascii[0] = ascii_minus;
-    int len;
-    if (d128_isFIN(x)) {
-        len = toFiniteString(d128_signFlag(x), d128_qExp(x), d128_u128(x), formatStyle, ascii);
-    } else {
-        len = toNonFiniteString(x, ascii);
-    }
-    int i = 0;
-    while (i < len) {
-        out[i] = (char)ascii[i];
-        i += 1;
-    }
-    out[len] = '\0';
-    return len;
 }

@@ -15,16 +15,10 @@
 //   code 4 (TOWARD_NEGATIVE)  0x00
 static const int64_t ULP_BIAS_MAP = INT64_C(0x0E000C08);
 
-// Returns the rounding direction to apply when operating on the magnitude of a
-// signed value with this rounding direction. The two directional rules
-// (towardPositive / towardNegative) swap on a negative sign; the three
-// sign-symmetric rules are unchanged. Branchless via a packed nybble lookup
-// indexed by (sign ? 8 : 0) | code (XPlatformCoreArchitecture Section 6.4).
-Round forMagnitude(Round rounding, bool sign) {
-    const int64_t magnitudeMap = INT64_C(0x0003421000043210);
-    int index = ((sign) ? 8 : 0) | rounding;
-    int shift = index << 2; // index * 4
-    return (Round)((magnitudeMap >> shift) & 0xF);
+static int64_t ulpBias(Round rounding, bool isOdd, Residue residue);
+
+bool needsRoundUp(Round rounding, bool sign, bool isOdd, Residue residue) {
+    return ulpBias(forMagnitude(rounding, sign), isOdd, residue) != 0;
 }
 
 // Bias for the magnitude-mapped rounding direction: 1 if the truncated value
@@ -39,8 +33,16 @@ static int64_t ulpBias(Round rounding, bool isOdd, Residue residue) {
     return bias;
 }
 
-bool needsRoundUp(Round rounding, bool sign, bool isOdd, Residue residue) {
-    return ulpBias(forMagnitude(rounding, sign), isOdd, residue) != 0;
+// Returns the rounding direction to apply when operating on the magnitude of a
+// signed value with this rounding direction. The two directional rules
+// (towardPositive / towardNegative) swap on a negative sign; the three
+// sign-symmetric rules are unchanged. Branchless via a packed nybble lookup
+// indexed by (sign ? 8 : 0) | code (XPlatformCoreArchitecture Section 6.4).
+Round forMagnitude(Round rounding, bool sign) {
+    const int64_t magnitudeMap = INT64_C(0x0003421000043210);
+    int index = ((sign) ? 8 : 0) | rounding;
+    int shift = index << 2; // index * 4
+    return (Round)((magnitudeMap >> shift) & 0xF);
 }
 
 // Branchless via a packed lookup: nybble per code, bit 0 = answer when

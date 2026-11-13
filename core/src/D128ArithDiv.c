@@ -15,24 +15,137 @@
 #include "U256Mul.h"              // mul_256_128x128
 #include "Verify.h"
 
+static D128 divFnzFnz_rnd_ctx(D128 x, D128 y, bool resultSign, Round rounding, Context *ctxnull);
+static D128 divPow10Divisor_rnd_ctx(D128 x, bool resultSign, int qPreferred, int m,
+                                    Round rounding, Context *ctxnull);
+static D128 divIntFnzFnz_rnd_ctx(D128 x, D128 y, Context *ctxnull);
+static D128 remainderTruncFnzFnz(D128 x, D128 y);
+static D128 remainderNearFnzFnz(D128 x, D128 y);
+
 static int imin(int a, int b) { return (a < b) ? a : b; }
 
-// PT fast path: divide by a power of ten (value 10^(m + qExp(y))).
-// The result is exact and keeps the dividend's coefficient: Cx * 10^(qPreferred - m),
-// where qPreferred = qExp(x) - qExp(y). As in the general exact case the natural
-// exponent sits m below the preferred exponent, so strip up to m trailing zeros from
-// Cx back toward it (no-op when Cx has none), then let finalize apply the usual
-// range/clamp/subnormal handling. Never rounds.
-static D128 divPow10Divisor_rnd_ctx(D128 x, bool resultSign, int qPreferred, int m,
-                                    Round rounding, Context *ctxnull) {
-    int qZ = qPreferred - m;
-    U128 coefficient = d128_u128(x);
-    if (m > 0) {  // qZ < qPreferred: trailing zeros in Cx can move us back toward preferred
-        Stripped128StripCount ss = strip_s128sc_128(coefficient.dw0, coefficient.dw1, m);
-        coefficient = fromLoHi_128_64x64(ss.strippedDw0, ss.strippedDw1);
-        qZ += ss.stripCount;
+D128 d128_divide_tte(D128 x, D128 y) {
+    return d128_divide_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
+}
+
+D128 d128_divide_rnd(D128 x, D128 y, Round rnd) {
+    return d128_divide_rnd_ctxnull(x, y, rnd, NULL);
+}
+
+D128 d128_divide_ctx(D128 x, D128 y, Context *ctx) {
+    return d128_divide_rnd_ctxnull(x, y, ctx->round, ctx);
+}
+
+// MARK: - divideInteger
+
+D128 d128_divideInteger(D128 x, D128 y) { return d128_divideInteger_ctxnull(x, y, NULL); }
+D128 d128_divideInteger_ctx(D128 x, D128 y, Context *ctx) {
+    return d128_divideInteger_ctxnull(x, y, ctx);
+}
+
+D128 d128_divide_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
+    bool resultSign = d128_signFlag(x) != d128_signFlag(y);
+    if (bothFinite(x, y)) {
+        if (d128_isNotZER(x) && d128_isNotZER(y)) {
+            return divFnzFnz_rnd_ctx(x, y, resultSign, rounding, ctxnull);
+        }
+        if (d128_isZER(x) && d128_isZER(y)) {
+            return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_DIV_ZERO_BY_ZERO);
+        }
+        if (d128_isZER(x)) {
+            return d128_zero(resultSign, d128_qExp(x) - d128_qExp(y));
+        }
+        return ctxSignalDivByZero_ctxnull(ctxnull, resultSign);
     }
-    return finalize_128_ctxnull(resultSign, qZ, coefficient, RESIDUE_EXACT, rounding, ctxnull);
+    if (d128_isNAN(x) || d128_isNAN(y)) {
+        return ctxNanOperand2_ctxnull(ctxnull, x, y);
+    }
+    verify("", d128_isINF(x) || d128_isINF(y));
+    if (d128_isINF(x) && d128_isINF(y)) {
+        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_DIV_INF_BY_INF);
+    }
+    if (d128_isINF(y)) {
+        return d128_zero(resultSign, -6176);
+    }
+    return d128_infinity(resultSign);
+}
+
+D128 d128_remainderTrunc(D128 x, D128 y) { return d128_remainderTrunc_ctxnull(x, y, NULL); }
+
+D128 d128_remainderTrunc_ctx(D128 x, D128 y, Context *ctx) {
+    return d128_remainderTrunc_ctxnull(x, y, ctx);
+}
+
+D128 d128_remainderTrunc_ctxnull(D128 x, D128 y, Context *ctxnull) {
+    if (bothFinite(x, y)) {
+        if (d128_isNotZER(x) && d128_isNotZER(y)) {
+            return remainderTruncFnzFnz(x, y);
+        }
+        if (d128_isZER(x) && d128_isNotZER(y)) {
+            return d128_zero(d128_signFlag(x), imin(d128_qExp(x), d128_qExp(y)));
+        }
+        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_DIV_BY_ZERO_IN_REMAINDER_OP);
+    }
+    if (d128_isNAN(x) || d128_isNAN(y)) {
+        return ctxNanOperand2_ctxnull(ctxnull, x, y);
+    }
+    if (d128_isINF(x)) {
+        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_INF_NUMERATOR_IN_REMAINDER_OP);
+    }
+    return x;
+}
+
+D128 d128_remainderNear(D128 x, D128 y) { return d128_remainderNear_ctxnull(x, y, NULL); }
+
+D128 d128_remainderNear_ctx(D128 x, D128 y, Context *ctx) {
+    return d128_remainderNear_ctxnull(x, y, ctx);
+}
+
+D128 d128_remainderNear_ctxnull(D128 x, D128 y, Context *ctxnull) {
+    if (bothFinite(x, y)) {
+        if (d128_isNotZER(x) && d128_isNotZER(y)) {
+            return remainderNearFnzFnz(x, y);
+        }
+        if (d128_isZER(x) && d128_isNotZER(y)) {
+            return d128_zero(d128_signFlag(x), imin(d128_qExp(x), d128_qExp(y)));
+        }
+        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_DIV_BY_ZERO_IN_REMAINDER_OP);
+    }
+    if (d128_isNAN(x) || d128_isNAN(y)) {
+        return ctxNanOperand2_ctxnull(ctxnull, x, y);
+    }
+    if (d128_isINF(x)) {
+        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_INF_NUMERATOR_IN_REMAINDER_OP);
+    }
+    return x;
+}
+
+D128 d128_divideInteger_ctxnull(D128 x, D128 y, Context *ctxnull) {
+    if (bothFinite(x, y)) {
+        if (d128_isNotZER(x) && d128_isNotZER(y)) {
+            return divIntFnzFnz_rnd_ctx(x, y, ctxnull);
+        }
+        bool resultSign = d128_signFlag(x) != d128_signFlag(y);
+        if (d128_isZER(x) && d128_isZER(y)) {
+            return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_DIV_ZERO_BY_ZERO);
+        }
+        if (d128_isZER(x)) {
+            return d128_zero(resultSign, 0);
+        }
+        return ctxSignalDivByZero_ctxnull(ctxnull, resultSign);
+    }
+    if (d128_isNAN(x) || d128_isNAN(y)) {
+        return ctxNanOperand2_ctxnull(ctxnull, x, y);
+    }
+    bool resultSign = d128_signFlag(x) != d128_signFlag(y);
+    verify("", d128_isINF(x) || d128_isINF(y));
+    if (d128_isINF(x) && d128_isINF(y)) {
+        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_DIV_INF_BY_INF);
+    }
+    if (d128_isINF(x)) {
+        return d128_infinity(resultSign);
+    }
+    return d128_zero(resultSign, 0);
 }
 
 static D128 divFnzFnz_rnd_ctx(D128 x, D128 y, bool resultSign, Round rounding, Context *ctxnull) {
@@ -107,46 +220,23 @@ static D128 divFnzFnz_rnd_ctx(D128 x, D128 y, bool resultSign, Round rounding, C
     return finalize_128_ctxnull(resultSign, qZ, coefficient, residue, rounding, ctxnull);
 }
 
-D128 d128_divide_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
-    bool resultSign = d128_signFlag(x) != d128_signFlag(y);
-    if (bothFinite(x, y)) {
-        if (d128_isNotZER(x) && d128_isNotZER(y)) {
-            return divFnzFnz_rnd_ctx(x, y, resultSign, rounding, ctxnull);
-        }
-        if (d128_isZER(x) && d128_isZER(y)) {
-            return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_DIV_ZERO_BY_ZERO);
-        }
-        if (d128_isZER(x)) {
-            return d128_zero(resultSign, d128_qExp(x) - d128_qExp(y));
-        }
-        return ctxSignalDivByZero_ctxnull(ctxnull, resultSign);
+// PT fast path: divide by a power of ten (value 10^(m + qExp(y))).
+// The result is exact and keeps the dividend's coefficient: Cx * 10^(qPreferred - m),
+// where qPreferred = qExp(x) - qExp(y). As in the general exact case the natural
+// exponent sits m below the preferred exponent, so strip up to m trailing zeros from
+// Cx back toward it (no-op when Cx has none), then let finalize apply the usual
+// range/clamp/subnormal handling. Never rounds.
+static D128 divPow10Divisor_rnd_ctx(D128 x, bool resultSign, int qPreferred, int m,
+                                    Round rounding, Context *ctxnull) {
+    int qZ = qPreferred - m;
+    U128 coefficient = d128_u128(x);
+    if (m > 0) {  // qZ < qPreferred: trailing zeros in Cx can move us back toward preferred
+        Stripped128StripCount ss = strip_s128sc_128(coefficient.dw0, coefficient.dw1, m);
+        coefficient = fromLoHi_128_64x64(ss.strippedDw0, ss.strippedDw1);
+        qZ += ss.stripCount;
     }
-    if (d128_isNAN(x) || d128_isNAN(y)) {
-        return ctxNanOperand2_ctxnull(ctxnull, x, y);
-    }
-    verify("", d128_isINF(x) || d128_isINF(y));
-    if (d128_isINF(x) && d128_isINF(y)) {
-        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_DIV_INF_BY_INF);
-    }
-    if (d128_isINF(y)) {
-        return d128_zero(resultSign, -6176);
-    }
-    return d128_infinity(resultSign);
+    return finalize_128_ctxnull(resultSign, qZ, coefficient, RESIDUE_EXACT, rounding, ctxnull);
 }
-
-D128 d128_divide_tte(D128 x, D128 y) {
-    return d128_divide_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
-}
-
-D128 d128_divide_rnd(D128 x, D128 y, Round rnd) {
-    return d128_divide_rnd_ctxnull(x, y, rnd, NULL);
-}
-
-D128 d128_divide_ctx(D128 x, D128 y, Context *ctx) {
-    return d128_divide_rnd_ctxnull(x, y, ctx->round, ctx);
-}
-
-// MARK: - divideInteger
 
 static D128 divIntFnzFnz_rnd_ctx(D128 x, D128 y, Context *ctxnull) {
     D128 q1 = d128_divide_rnd_ctxnull(x, y, ROUND_TOWARD_ZERO, NULL); // quiet
@@ -171,39 +261,6 @@ static D128 divIntFnzFnz_rnd_ctx(D128 x, D128 y, Context *ctxnull) {
         return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_DIV_INT_OVERFLOWS_COEFFICIENT);
     }
     return decimalFNZ_128(d128_signFlag(q2), 0, mulPow10_128_128(q2.ubdLo64, d128_hi49(q2), zQ));
-}
-
-D128 d128_divideInteger_ctxnull(D128 x, D128 y, Context *ctxnull) {
-    if (bothFinite(x, y)) {
-        if (d128_isNotZER(x) && d128_isNotZER(y)) {
-            return divIntFnzFnz_rnd_ctx(x, y, ctxnull);
-        }
-        bool resultSign = d128_signFlag(x) != d128_signFlag(y);
-        if (d128_isZER(x) && d128_isZER(y)) {
-            return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_DIV_ZERO_BY_ZERO);
-        }
-        if (d128_isZER(x)) {
-            return d128_zero(resultSign, 0);
-        }
-        return ctxSignalDivByZero_ctxnull(ctxnull, resultSign);
-    }
-    if (d128_isNAN(x) || d128_isNAN(y)) {
-        return ctxNanOperand2_ctxnull(ctxnull, x, y);
-    }
-    bool resultSign = d128_signFlag(x) != d128_signFlag(y);
-    verify("", d128_isINF(x) || d128_isINF(y));
-    if (d128_isINF(x) && d128_isINF(y)) {
-        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_DIV_INF_BY_INF);
-    }
-    if (d128_isINF(x)) {
-        return d128_infinity(resultSign);
-    }
-    return d128_zero(resultSign, 0);
-}
-
-D128 d128_divideInteger(D128 x, D128 y) { return d128_divideInteger_ctxnull(x, y, NULL); }
-D128 d128_divideInteger_ctx(D128 x, D128 y, Context *ctx) {
-    return d128_divideInteger_ctxnull(x, y, ctx);
 }
 
 // MARK: - remainder
@@ -334,52 +391,4 @@ static D128 remainderNearFnzFnz(D128 x, D128 y) {
         return decimalFNZ_128(!d128_signFlag(x), e, sub_128_128x128(h.dw0, h.dw1, r.dw0, r.dw1));
     }
     return remResult(d128_signFlag(x), e, r);
-}
-
-D128 d128_remainderTrunc_ctxnull(D128 x, D128 y, Context *ctxnull) {
-    if (bothFinite(x, y)) {
-        if (d128_isNotZER(x) && d128_isNotZER(y)) {
-            return remainderTruncFnzFnz(x, y);
-        }
-        if (d128_isZER(x) && d128_isNotZER(y)) {
-            return d128_zero(d128_signFlag(x), imin(d128_qExp(x), d128_qExp(y)));
-        }
-        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_DIV_BY_ZERO_IN_REMAINDER_OP);
-    }
-    if (d128_isNAN(x) || d128_isNAN(y)) {
-        return ctxNanOperand2_ctxnull(ctxnull, x, y);
-    }
-    if (d128_isINF(x)) {
-        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_INF_NUMERATOR_IN_REMAINDER_OP);
-    }
-    return x;
-}
-
-D128 d128_remainderTrunc(D128 x, D128 y) { return d128_remainderTrunc_ctxnull(x, y, NULL); }
-D128 d128_remainderTrunc_ctx(D128 x, D128 y, Context *ctx) {
-    return d128_remainderTrunc_ctxnull(x, y, ctx);
-}
-
-D128 d128_remainderNear_ctxnull(D128 x, D128 y, Context *ctxnull) {
-    if (bothFinite(x, y)) {
-        if (d128_isNotZER(x) && d128_isNotZER(y)) {
-            return remainderNearFnzFnz(x, y);
-        }
-        if (d128_isZER(x) && d128_isNotZER(y)) {
-            return d128_zero(d128_signFlag(x), imin(d128_qExp(x), d128_qExp(y)));
-        }
-        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_DIV_BY_ZERO_IN_REMAINDER_OP);
-    }
-    if (d128_isNAN(x) || d128_isNAN(y)) {
-        return ctxNanOperand2_ctxnull(ctxnull, x, y);
-    }
-    if (d128_isINF(x)) {
-        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_INF_NUMERATOR_IN_REMAINDER_OP);
-    }
-    return x;
-}
-
-D128 d128_remainderNear(D128 x, D128 y) { return d128_remainderNear_ctxnull(x, y, NULL); }
-D128 d128_remainderNear_ctx(D128 x, D128 y, Context *ctx) {
-    return d128_remainderNear_ctxnull(x, y, ctx);
 }

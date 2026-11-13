@@ -7,6 +7,14 @@
 
 static int imin(int a, int b) { return (a < b) ? a : b; }
 
+D128 d128_stripTrailingZeros(D128 x, int maxToStrip) {
+    return stripTrailingZerosImpl(x, maxToStrip, NULL);
+}
+
+D128 d128_stripTrailingZeros_ctx(D128 x, int maxToStrip, Context *ctx) {
+    return stripTrailingZerosImpl(x, maxToStrip, ctx);
+}
+
 D128 stripTrailingZerosImpl(D128 x, int maxToStrip, Context *ctxnull) {
     (void)ctxnull;
     if (d128_isNAN(x)) {
@@ -32,12 +40,4 @@ D128 stripTrailingZerosImpl(D128 x, int maxToStrip, Context *ctxnull) {
         return x;
     }
     return decimalFNZ_64x64(d128_signFlag(x), xQ + ss.stripCount, ss.strippedDw0, ss.strippedDw1);
-}
-
-D128 d128_stripTrailingZeros(D128 x, int maxToStrip) {
-    return stripTrailingZerosImpl(x, maxToStrip, NULL);
-}
-
-D128 d128_stripTrailingZeros_ctx(D128 x, int maxToStrip, Context *ctx) {
-    return stripTrailingZerosImpl(x, maxToStrip, ctx);
 }

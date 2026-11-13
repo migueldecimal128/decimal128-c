@@ -17,6 +17,16 @@
 // classify the residue from the product bits. The product's backend split lives
 // in mulWide_640_320x320; everything here is limb code.
 
+PRIM_ALWAYS_INLINE Quot320Residue recipmul320(U320 x, int k);
+
+Quot320Residue divPow10_q320res_320_recipmul(U320 x, int k) { return recipmul320(x, k); }
+
+Quot320Residue divPow10_q320res_320_recipmul_48(U320 x) { return recipmul320(x, 48); }
+
+Quot320Residue divPow10_q320res_320_recipmul_47(U320 x) { return recipmul320(x, 47); }
+
+Quot320Residue divPow10_q320res_320_recipmul_1(U320 x) { return recipmul320(x, 1); }
+
 PRIM_ALWAYS_INLINE Quot320Residue recipmul320(U320 x, int k) {
     verify("", (k >= 1) && (k <= 96));
     verify("x >= 10^96", cmp_int_320_pow10(x, 96) < 0);
@@ -57,14 +67,6 @@ PRIM_ALWAYS_INLINE Quot320Residue recipmul320(U320 x, int k) {
     }
     return quot320Residue_make(q, residue);
 }
-
-Quot320Residue divPow10_q320res_320_recipmul(U320 x, int k) { return recipmul320(x, k); }
-
-Quot320Residue divPow10_q320res_320_recipmul_48(U320 x) { return recipmul320(x, 48); }
-
-Quot320Residue divPow10_q320res_320_recipmul_47(U320 x) { return recipmul320(x, 47); }
-
-Quot320Residue divPow10_q320res_320_recipmul_1(U320 x) { return recipmul320(x, 1); }
 
 Quot320Residue divPow10_q320res(U320 x, int k) {
     if (k == 0) { return quot320Residue_make(x, RESIDUE_EXACT); }

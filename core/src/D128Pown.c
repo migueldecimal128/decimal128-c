@@ -33,6 +33,33 @@ static D128 pownFNZ(D128 x, int n, Round rounding, Context *ctxnull);
 
 // MARK: special classes
 
+static D128 pownINF(D128 x, int n);
+static D128 pownZER(D128 x, int n, Context *ctxnull);
+
+D128 d128_pown_tte(D128 x, int n) { return d128_pown_rnd_ctxnull(x, n, ROUND_TIES_TO_EVEN, NULL); }
+
+D128 d128_pown_rnd(D128 x, int n, Round rnd) { return d128_pown_rnd_ctxnull(x, n, rnd, NULL); }
+
+D128 d128_pown_ctx(D128 x, int n, Context *ctx) { return d128_pown_rnd_ctxnull(x, n, ctx->round, ctx); }
+
+D128 d128_pown_rnd_ctxnull(D128 x, int n, Round rounding, Context *ctxnull) {
+    if (d128_isFIN(x)) {
+        if (d128_isZER(x)) {
+            return pownZER(x, n, ctxnull);
+        }
+        return pownFNZ(x, n, rounding, ctxnull);
+    }
+    if (d128_isNAN(x)) {
+        // pown(x, 0) is 1 unless x is a signaling NaN (IEEE 754-2019 §9.2).
+        if (n == 0 && d128_isQNAN(x)) {
+            return d128_fromInt64(1);
+        }
+        return ctxNanOperand1_ctxnull(ctxnull, x);
+    }
+    verify("", d128_isINF(x));
+    return pownINF(x, n);
+}
+
 static D128 pownINF(D128 x, int n) {
     bool resultSign = d128_signFlag(x) && (n & 1) != 0;
     if (n > 0) {
@@ -286,25 +313,3 @@ static D128 pownFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
 }
 
 // MARK: ladder
-
-D128 d128_pown_rnd_ctxnull(D128 x, int n, Round rounding, Context *ctxnull) {
-    if (d128_isFIN(x)) {
-        if (d128_isZER(x)) {
-            return pownZER(x, n, ctxnull);
-        }
-        return pownFNZ(x, n, rounding, ctxnull);
-    }
-    if (d128_isNAN(x)) {
-        // pown(x, 0) is 1 unless x is a signaling NaN (IEEE 754-2019 §9.2).
-        if (n == 0 && d128_isQNAN(x)) {
-            return d128_fromInt64(1);
-        }
-        return ctxNanOperand1_ctxnull(ctxnull, x);
-    }
-    verify("", d128_isINF(x));
-    return pownINF(x, n);
-}
-
-D128 d128_pown_tte(D128 x, int n) { return d128_pown_rnd_ctxnull(x, n, ROUND_TIES_TO_EVEN, NULL); }
-D128 d128_pown_rnd(D128 x, int n, Round rnd) { return d128_pown_rnd_ctxnull(x, n, rnd, NULL); }
-D128 d128_pown_ctx(D128 x, int n, Context *ctx) { return d128_pown_rnd_ctxnull(x, n, ctx->round, ctx); }
