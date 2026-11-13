@@ -71,6 +71,12 @@ foreach(t test_enums test_flags test_round test_d128 test_codec test_context_sig
     add_test(NAME ${t} COMMAND ${t})
 endforeach()
 
+# Result digests against resources/rosetta/digests.tsv (PortParityCheckWorkOrder.md, C1).
+add_executable(test_result_digest tests/test_result_digest.c)
+target_link_libraries(test_result_digest PRIVATE core)
+target_compile_definitions(test_result_digest PRIVATE VERIFY_ENABLED=1 DIGEST_RESOURCES_DIR="${CMAKE_SOURCE_DIR}/resources")
+add_test(NAME test_result_digest COMMAND test_result_digest)
+
 # The D48 domain against resources/d48/ops.txt (D48CWorkOrder.md Phase 2).
 add_executable(test_d48 tests/test_d48.c)
 target_link_libraries(test_d48 PRIVATE core)
