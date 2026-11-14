@@ -6,7 +6,12 @@
 #include "D128.h"
 
 // IEEE 754-2019 Section 5.3.1 nextUp / nextDown: the immediately larger /
-// smaller representable value. (max/minFiniteMagnitude live in Finalize.)
+// smaller representable value.
+
+// The largest/smallest finite magnitudes (also the overflow/underflow saturation
+// values of Finalize).
+D128 maxFiniteMagnitude(bool sign);
+D128 minFiniteMagnitude(bool sign);
 
 D128 d128_nextUp_ctxnull(D128 x, Context *ctxnull);
 D128 d128_nextDown_ctxnull(D128 x, Context *ctxnull);

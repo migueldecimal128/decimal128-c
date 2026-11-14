@@ -26,6 +26,7 @@ add_library(core
     src/D128StripTrailingZeros.c
     src/D128Sqrt.c
     src/D128TotalOrder.c
+    src/D128CtxMinMax.c
     src/D128MinMax.c
     src/D128NextUpDown.c
     src/IntegerParsePrint.c

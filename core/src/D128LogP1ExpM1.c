@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "D128LogP1ExpM1.h"
 
+#include "D128Pown.h" // d48_log1pSeries
+
 #include <stddef.h> // NULL
 
 #include "D128ArithCompare.h"     // cmpMagFnzFnz
@@ -71,18 +73,6 @@ static D128 minusOnePlusTiny(Round rounding, Context *ctxnull);
 static D128 nudgeD128(D128 x, bool up, Round rounding, Context *ctxnull);
 static bool secondOrder(D128 x, bool isExpm1, Round rounding, Context *ctxnull, D128 *out);
 
-// log1p(e) = e*sum (-1)^(k+1)*e^(k-1)/k, Horner in D48 (10 terms): 48 digits
-// relative to e for |e| < 10^-5.
-static D48 d48_log1pSeries(D48 eps) {
-    D48 acc = D48_LOG1P_WEIGHTS[D48_LOG1P_COUNT - 1];
-    int k = D48_LOG1P_COUNT - 2;
-    while (k >= 0) {
-        acc = d48_fma(acc, eps, D48_LOG1P_WEIGHTS[k]);
-        k -= 1;
-    }
-    return d48_multiply(acc, eps);
-}
-
 // MARK: - Ladders
 
 D128 d128_lnp1_tte(D128 x) { return d128_lnp1_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, NULL); }
@@ -137,7 +127,7 @@ static D128 logP1Dispatch(D128 x, int base, Round rounding, Context *ctxnull) {
         if (d128_signFlag(x)) {
             int cmp = cmpMagFnzFnz(x, d128_fromInt64(1));
             if (cmp == 0) { return ctxSignalDivByZero_ctxnull(ctxnull, true); }
-            if (cmp > 0) { return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_LOG_OF_NEG_NUMBER); }
+            if (cmp > 0) { return ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_LOG_OF_NEG_NUMBER, D128_QNAN0); }
         }
         return logP1FNZ(x, base, rounding, ctxnull);
     }
@@ -146,7 +136,7 @@ static D128 logP1Dispatch(D128 x, int base, Round rounding, Context *ctxnull) {
     }
     verify("", d128_isINF(x));
     if (d128_signFlag(x)) {
-        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_LOG_OF_NEG_NUMBER);
+        return ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_LOG_OF_NEG_NUMBER, D128_QNAN0);
     }
     return D128_POS_INFINITY;
 }

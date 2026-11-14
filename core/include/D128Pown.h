@@ -52,4 +52,7 @@ bool pown_positiveExactCoeff(U128 c, int64_t n);
 bool pown_negativeExactCoeff(bool xSign, U128 c, int qExp, int preferredBaseQExp, int64_t m,
                              Round rounding, Context *ctxnull, D128 *out);
 
+// log1p(eps) by its series in D48, for |eps| < 10^-5 (shared with log1p).
+D48 d48_log1pSeries(D48 eps);
+
 #endif

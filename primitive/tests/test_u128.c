@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "test_util.h"
 #include "U128Arith.h"
+#include "U256AddSub.h"
 
 static int failures = 0;
 

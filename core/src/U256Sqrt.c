@@ -10,7 +10,7 @@
 #include "U256Div.h"    // u256DivRem128
 #include "U256Double.h" // u128FromDouble, u256ToFloorDouble
 #include "U256Mul.h"    // mul_256_256x256
-#include "U256Shift.h"  // shr1_256_256
+#include "U256.h"
 #include "Verify.h"
 
 // MARK: - U256 spellings

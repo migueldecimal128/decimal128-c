@@ -50,7 +50,7 @@ D128 d128_rootn_ctx(D128 x, int n, Context *ctx) { return d128_rootn_rnd_ctxnull
 
 D128 d128_rootn_rnd_ctxnull(D128 x, int n, Round rounding, Context *ctxnull) {
     if (n == 0) {
-        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_ROOTN_BAD_ARGS);
+        return ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_ROOTN_BAD_ARGS, D128_QNAN0);
     }
     bool xSign = d128_signFlag(x);
     bool nIsOdd = (n & 1) != 0;
@@ -66,7 +66,7 @@ D128 d128_rootn_rnd_ctxnull(D128 x, int n, Round rounding, Context *ctxnull) {
             return d128_zero(resultSign, 0);
         }
         if (xSign && !nIsOdd) {
-            return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_ROOTN_BAD_ARGS); // even root of negative
+            return ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_ROOTN_BAD_ARGS, D128_QNAN0); // even root of negative
         }
         return rootnFNZ(x, n, rounding, ctxnull);
     }
@@ -78,7 +78,7 @@ D128 d128_rootn_rnd_ctxnull(D128 x, int n, Round rounding, Context *ctxnull) {
         return (n < 0) ? d128_zero(true, 0) : D128_NEG_INFINITY; // -inf, odd n
     }
     if (xSign) {
-        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_ROOTN_BAD_ARGS); // -inf, even n
+        return ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_ROOTN_BAD_ARGS, D128_QNAN0); // -inf, even n
     }
     return (n < 0) ? d128_zero(false, 0) : D128_POS_INFINITY; // +inf
 }

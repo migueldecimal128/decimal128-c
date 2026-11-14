@@ -21,6 +21,7 @@
 D128 d128_multiply_slow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
 
 PRIM_ALWAYS_INLINE D128 d128_multiply_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
+PRIM_ALWAYS_INLINE D128 d128_square_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull);
 
 PRIM_ALWAYS_INLINE D128 d128_multiply_tte(D128 x, D128 y) {
     return d128_multiply_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
@@ -54,6 +55,18 @@ PRIM_ALWAYS_INLINE D128 d128_multiply_rnd_ctxnull(D128 x, D128 y, Round rounding
     return d128_multiply_slow_rnd_ctxnull(x, y, rounding, ctxnull);
 }
 
+PRIM_ALWAYS_INLINE D128 d128_square_tte(D128 x) {
+    return d128_square_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, NULL);
+}
+
+PRIM_ALWAYS_INLINE D128 d128_square_rnd(D128 x, Round rnd) {
+    return d128_square_rnd_ctxnull(x, rnd, NULL);
+}
+
+PRIM_ALWAYS_INLINE D128 d128_square_ctx(D128 x, Context *ctx) {
+    return d128_square_rnd_ctxnull(x, ctx->round, ctx);
+}
+
 // Square: x*x. The fast entry carries an x^2-specialized compact guard (single
 // operand check, sign always non-negative) and tail-calls the shared multiply
 // cold body for everything else.
@@ -70,18 +83,6 @@ PRIM_ALWAYS_INLINE D128 d128_square_rnd_ctxnull(D128 x, Round rounding, Context 
         }
     }
     return d128_multiply_slow_rnd_ctxnull(x, x, rounding, ctxnull);
-}
-
-PRIM_ALWAYS_INLINE D128 d128_square_tte(D128 x) {
-    return d128_square_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, NULL);
-}
-
-PRIM_ALWAYS_INLINE D128 d128_square_rnd(D128 x, Round rnd) {
-    return d128_square_rnd_ctxnull(x, rnd, NULL);
-}
-
-PRIM_ALWAYS_INLINE D128 d128_square_ctx(D128 x, Context *ctx) {
-    return d128_square_rnd_ctxnull(x, ctx->round, ctx);
 }
 
 #endif

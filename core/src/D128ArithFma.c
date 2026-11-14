@@ -68,20 +68,20 @@ static D128 fmaSlow_rnd_ctxnull(D128 x, D128 y, D128 a, U256 prod, Round roundin
     // a is INF (and not NaN). Result is a unless 0*INF or opposite-signed INF.
     if (d128_isINF(a)) {
         if ((d128_isZER(x) && d128_isINF(y)) || (d128_isINF(x) && d128_isZER(y))) {
-            return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_MUL_ZERO_BY_INFINITY);
+            return ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_MUL_ZERO_BY_INFINITY, D128_QNAN0);
         }
         if (d128_isINF(x) || d128_isINF(y)) {
             bool prodSign = d128_signFlag(x) != d128_signFlag(y);
             if (prodSign != d128_signFlag(a)) {
-                return ctxSignalInvalidOperationQNan(
-                    ctxnull, INVALID_CAUSE_MAGNITUDE_SUBTRACTION_OF_INFINITIES);
+                return ctxSignalInvalidOperation_ctxnull(
+                    ctxnull, INVALID_CAUSE_MAGNITUDE_SUBTRACTION_OF_INFINITIES, D128_QNAN0);
             }
         }
         return a;
     }
     // a is FIN past this point.
     if ((d128_isZER(x) && d128_isINF(y)) || (d128_isINF(x) && d128_isZER(y))) {
-        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_MUL_ZERO_BY_INFINITY);
+        return ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_MUL_ZERO_BY_INFINITY, D128_QNAN0);
     }
     if (d128_isZER(x) || d128_isZER(y)) {
         return fmaZeroProd_ctxnull(x, y, a, rounding, ctxnull);

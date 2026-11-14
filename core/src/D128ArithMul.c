@@ -35,7 +35,7 @@ PRIM_NOINLINE D128 d128_multiply_slow_rnd_ctxnull(D128 x, D128 y, Round rounding
     }
     verify("", d128_isINF(x) || d128_isINF(y));
     if ((d128_isINF(x) && d128_isZER(y)) || (d128_isINF(y) && d128_isZER(x))) {
-        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_MUL_ZERO_BY_INFINITY);
+        return ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_MUL_ZERO_BY_INFINITY, D128_QNAN0);
     }
     return d128_infinity(prodSignFlag);
 }

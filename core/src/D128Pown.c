@@ -10,6 +10,8 @@
 #include "D48.h"              // d48_square, d48_multiply, d48_fromInt32, accessors
 #include "D48Decide.h"        // finalizeD48_ctxnull, d48_forceInexact, d48_exactWithPreferred
 #include "D48Div.h"           // d48_divide
+#include "D48Fma.h"           // d48_fma
+#include "D48LogConstants.h"  // D48_LOG1P_WEIGHTS
 #include "Finalize.h"         // finalize_128_ctxnull, finalizeOverflow_ctxnull, finalizeUnderflowFullySwamped
 #include "PrimitiveTables.h"  // pow10U128
 #include "Tier0.h"            // clz_int_64, ctz_int_64
@@ -29,12 +31,17 @@
 // n is an int: every negation of n, and every product with |n|, is done in
 // int64_t (|INT_MIN| does not fit an int; D48CWorkOrder.md Phase 4).
 
-static D128 pownFNZ(D128 x, int n, Round rounding, Context *ctxnull);
-
-// MARK: special classes
+// Forward declarations of the file-private helpers.
 
 static D128 pownINF(D128 x, int n);
 static D128 pownZER(D128 x, int n, Context *ctxnull);
+static D128 pownFNZ(D128 x, int n, Round rounding, Context *ctxnull);
+static D128 pownFNZ_powGE3(D128 x, int n, Round rounding, Context *ctxnull);
+static bool pownPositiveExact(D128 x, int64_t n);
+static D128 pownFNZ_negative_d48(D128 x, int n, Round rounding, Context *ctxnull);
+static D128 tenPowN(bool sign, int n, int preferredQExp, Round rounding, Context *ctxnull);
+
+// MARK: ladder
 
 D128 d128_pown_tte(D128 x, int n) { return d128_pown_rnd_ctxnull(x, n, ROUND_TIES_TO_EVEN, NULL); }
 
@@ -59,6 +66,8 @@ D128 d128_pown_rnd_ctxnull(D128 x, int n, Round rounding, Context *ctxnull) {
     verify("", d128_isINF(x));
     return pownINF(x, n);
 }
+
+// MARK: special classes
 
 static D128 pownINF(D128 x, int n) {
     bool resultSign = d128_signFlag(x) && (n & 1) != 0;
@@ -85,170 +94,7 @@ static D128 pownZER(D128 x, int n, Context *ctxnull) {
     return d128_fromInt64(1);
 }
 
-// MARK: exact builders
-
-// +-1 carrying quantum exponent qExp (in [-33, 0]); coefficient is 10^(-qExp).
-D128 d128_oneWithQExp(bool sign, int qExp) {
-    return d128_fromSignQExpCoeff(sign, qExp, pow10U128(-qExp));
-}
-
-// +-10^n with the preferred cohort exponent; finalize clamps the exponent into
-// range / overflows in the large-n branch.
-static D128 tenPowN(bool sign, int n, int preferredQExp, Round rounding, Context *ctxnull) {
-    int coeffExp = n - preferredQExp;
-    if (coeffExp <= 0 || coeffExp > 33) {
-        // coefficient 1, qExp = n
-        return finalize_128_ctxnull(sign, n, pow10U128(0), RESIDUE_EXACT, rounding, ctxnull);
-    }
-    return finalize_128_ctxnull(sign, preferredQExp, pow10U128(coeffExp), RESIDUE_EXACT, rounding, ctxnull);
-}
-
 // MARK: finite non-zero magnitude
-
-// Quantum-exponent guard band on the running D48 ladder value. D48 is a bare
-// finite carrier -- it has no infinity -- so the ladder guards qExp instead of
-// relying on saturation. A D48 coefficient is at most 48 digits, so a value with
-// qExp > OVER has magnitude >= 10^6200 and one with qExp < UNDER has magnitude
-// < 10^-6203 -- both unrepresentable in every decimal128 cohort -- hence
-// clamping here never drops a representable result. The ladder magnitude is
-// monotonic, so the first band crossing is terminal -> the correctly-signed
-// overflow / underflow.
-#define POWN_QEXP_OVER 6200
-#define POWN_QEXP_UNDER (-6250)
-
-static bool u128_eq(U128 a, U128 b) { return (a.dw0 == b.dw0) && (a.dw1 == b.dw1); }
-
-// True if x^n (n >= 3) has at most 34 significant digits, i.e. is exact in
-// decimal128 before range limits: c'^n < 10^34 with c' the coefficient of x
-// stripped of trailing zeros (c' not a multiple of 10, so neither is c'^n).
-static bool pownPositiveExact(D128 x, int64_t n) {
-    return pown_positiveExactCoeff(d128_u128(x), n);
-}
-
-bool pown_positiveExactCoeff(U128 cIn, int64_t n) {
-    U128 c = cIn;
-    while (true) {
-        Quot128Rem64 qr = divRem_q128r64_128x64(c.dw0, c.dw1, 10);
-        if (qr.remDw0 != 0) { break; }
-        c = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
-    }
-    if (u128_eq(c, fromLoHi_128_64x64(1, 0))) { return true; }
-    U128 p = fromLoHi_128_64x64(1, 0);
-    int64_t i = 0;
-    while (i < n) { // c >= 2: at most 113 rounds before p >= 10^34
-        U256 t = mul_256_128x128(p.dw0, p.dw1, c.dw0, c.dw1);
-        if (((t.dw2 | t.dw3) != 0) || isGe_pow10_34_bool_128(t.dw0, t.dw1)) { return false; }
-        p = fromLoHi_128_64x64(t.dw0, t.dw1);
-        i += 1;
-    }
-    return true;
-}
-
-static D128 pownFNZ_powGE3(D128 x, int n, Round rounding, Context *ctxnull) {
-    verify("", n >= 3);
-    return pown_d48Positive(d48_fromD128(x, d128_signFlag(x)), n, pownPositiveExact(x, n), rounding, ctxnull);
-}
-
-// MARK: D48-base bodies (shared with compound, CompoundD48OnePlusXWorkOrder.md CX-2)
-
-D48 pown_d48Ladder(D48 m, int64_t n) {
-    if (n == 1) { return m; } // the top-bit shift below needs n >= 2
-    D48 z = m;
-    int64_t bit = (int64_t)1 << (62 - clz_int_64(n));
-    while (bit != 0) {
-        z = d48_square(z);
-        if ((n & bit) != 0) {
-            z = d48_multiply(z, m);
-        }
-        if ((d48_qExp(z) > POWN_QEXP_OVER) || (d48_qExp(z) < POWN_QEXP_UNDER)) { return z; }
-        bit = bit >> 1;
-    }
-    return z;
-}
-
-// No boundary test: pown n >= 2 has no exact rule to gate (an exact power never
-// leaves 48 digits, so the ladder never rounded it), so z is rounded as is (the
-// documented 1-ulp gap near 1). Its tail can still fall below 48 digits and land
-// z on a decimal128 point: Inexact comes from the operands, not z.
-D128 pown_d48Positive(D48 m, int64_t n, bool exact, Round rounding, Context *ctxnull) {
-    verify("", n >= 2);
-    bool resultSign = d48_signFlag(m) && (n & 1) != 0;
-    D48 z = pown_d48Ladder(m, n);
-    if (d48_qExp(z) > POWN_QEXP_OVER) { return finalizeOverflow_ctxnull(resultSign, rounding, ctxnull); }
-    if (d48_qExp(z) < POWN_QEXP_UNDER) { return finalizeUnderflowFullySwamped(resultSign, rounding, ctxnull); }
-    D128 r = finalizeD48_ctxnull(z, rounding, ctxnull);
-    return (exact) ? r : d48_forceInexact(r, ctxnull);
-}
-
-// The guard bands are inverted: a huge z means 1/z fully underflows, a tiny z
-// means 1/z overflows.
-D128 pown_d48Negative(D48 m, int64_t absPow, Round rounding, Context *ctxnull) {
-    verify("", absPow >= 1);
-    bool resultSign = d48_signFlag(m) && (absPow & 1) != 0;
-    D48 z = pown_d48Ladder(m, absPow);
-    if (d48_qExp(z) > POWN_QEXP_OVER) { return finalizeUnderflowFullySwamped(resultSign, rounding, ctxnull); }
-    if (d48_qExp(z) < POWN_QEXP_UNDER) { return finalizeOverflow_ctxnull(resultSign, rounding, ctxnull); }
-    D128 r = finalizeD48_ctxnull(d48_divide(d48_fromInt32(1), z), rounding, ctxnull);
-    return d48_forceInexact(r, ctxnull);
-}
-
-static int saturate(int64_t v) {
-    if (v > 1000000000) { return 1000000000; }
-    if (v < -1000000000) { return -1000000000; }
-    return (int)v;
-}
-
-// Exact 1/x^m (m >= 1) when it exists in decimal128: true and *out set, else
-// false. Strip x's trailing zeros: x = c'*10^e. 1/x^m is a terminating decimal
-// iff c' = 2^a or 5^b (or 1), and fits 34 digits iff a*m <= 48 (5^48 < 10^34) or
-// b*m <= 112 (2^112 < 10^34). The result takes the exponent closest to the
-// preferred n*Q(x).
-static bool pownNegativeExact(D128 x, int64_t m, Round rounding, Context *ctxnull, D128 *out) {
-    return pown_negativeExactCoeff(d128_signFlag(x), d128_u128(x), d128_qExp(x), d128_qExp(x), m, rounding, ctxnull, out);
-}
-
-bool pown_negativeExactCoeff(bool xSign, U128 c, int qExp, int preferredBaseQExp, int64_t m,
-                             Round rounding, Context *ctxnull, D128 *out) {
-    int p2 = (c.dw0 != 0) ? ctz_int_64(c.dw0) : 64 + ctz_int_64(c.dw1);
-    U128 odd = shr_128_128(c.dw0, c.dw1, p2);
-    int q5 = 0;
-    while (true) {
-        Quot128Rem64 qr = divRem_q128r64_128x64(odd.dw0, odd.dw1, 5);
-        if (qr.remDw0 != 0) { break; }
-        odd = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
-        q5 += 1;
-    }
-    if (!u128_eq(odd, fromLoHi_128_64x64(1, 0))) { return false; } // c' has a prime factor other than 2 and 5
-    int t = (p2 < q5) ? p2 : q5;
-    int64_t a = p2 - t;                // power of two left after stripping tens
-    int64_t b = q5 - t;                // power of five left (a and b are not both > 0)
-    int64_t e = (int64_t)qExp + t;
-    U128 coeff = fromLoHi_128_64x64(1, 0);
-    int64_t k = 0;                     // 1/x^m = coeff * 10^(-k - e*m)
-    if (a > 0) {
-        if (a * m > 48) { return false; }
-        int64_t i = 0;
-        while (i < a * m) { coeff = mul_128_128x128(coeff.dw0, coeff.dw1, 5, 0); i += 1; }
-        k = a * m;
-    } else if (b > 0) {
-        if (b * m > 112) { return false; }
-        coeff = shl_128_128(1, 0, (int)(b * m));
-        k = b * m;
-    }
-    bool sign = xSign && ((m & 1) != 0);
-    *out = d48_exactWithPreferred(sign, coeff, saturate(-k - e * m), saturate(-m * (int64_t)preferredBaseQExp),
-                                  rounding, ctxnull);
-    return true;
-}
-
-// pown for n <= -2: the exact rule, else pown_d48Negative.
-static D128 pownFNZ_negative_d48(D128 x, int n, Round rounding, Context *ctxnull) {
-    verify("", n <= -2);
-    int64_t absPow = -(int64_t)n; // INT_MIN safe
-    D128 exact;
-    if (pownNegativeExact(x, absPow, rounding, ctxnull, &exact)) { return exact; }
-    return pown_d48Negative(d48_fromD128(x, d128_signFlag(x)), absPow, rounding, ctxnull);
-}
 
 static D128 pownFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
     if (n == 0) {
@@ -315,4 +161,177 @@ static D128 pownFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
     return pownFNZ_powGE3(x, n, rounding, ctxnull);
 }
 
-// MARK: ladder
+// Quantum-exponent guard band on the running D48 ladder value. D48 is a bare
+// finite carrier -- it has no infinity -- so the ladder guards qExp instead of
+// relying on saturation. A D48 coefficient is at most 48 digits, so a value with
+// qExp > OVER has magnitude >= 10^6200 and one with qExp < UNDER has magnitude
+// < 10^-6203 -- both unrepresentable in every decimal128 cohort -- hence
+// clamping here never drops a representable result. The ladder magnitude is
+// monotonic, so the first band crossing is terminal -> the correctly-signed
+// overflow / underflow.
+#define POWN_QEXP_OVER 6200
+#define POWN_QEXP_UNDER (-6250)
+
+static D128 pownFNZ_powGE3(D128 x, int n, Round rounding, Context *ctxnull) {
+    verify("", n >= 3);
+    return pown_d48Positive(d48_fromD128(x, d128_signFlag(x)), n, pownPositiveExact(x, n), rounding, ctxnull);
+}
+
+// MARK: D48-base bodies (shared with compound, CompoundD48OnePlusXWorkOrder.md CX-2)
+
+D48 pown_d48Ladder(D48 m, int64_t n) {
+    if (n == 1) { return m; } // the top-bit shift below needs n >= 2
+    D48 z = m;
+    int64_t bit = (int64_t)1 << (62 - clz_int_64(n));
+    while (bit != 0) {
+        z = d48_square(z);
+        if ((n & bit) != 0) {
+            z = d48_multiply(z, m);
+        }
+        if ((d48_qExp(z) > POWN_QEXP_OVER) || (d48_qExp(z) < POWN_QEXP_UNDER)) { return z; }
+        bit = bit >> 1;
+    }
+    return z;
+}
+
+// No boundary test: pown n >= 2 has no exact rule to gate (an exact power never
+// leaves 48 digits, so the ladder never rounded it), so z is rounded as is (the
+// documented 1-ulp gap near 1). Its tail can still fall below 48 digits and land
+// z on a decimal128 point: Inexact comes from the operands, not z.
+D128 pown_d48Positive(D48 m, int64_t n, bool exact, Round rounding, Context *ctxnull) {
+    verify("", n >= 2);
+    bool resultSign = d48_signFlag(m) && (n & 1) != 0;
+    D48 z = pown_d48Ladder(m, n);
+    if (d48_qExp(z) > POWN_QEXP_OVER) { return finalizeOverflow_ctxnull(resultSign, rounding, ctxnull); }
+    if (d48_qExp(z) < POWN_QEXP_UNDER) { return finalizeUnderflowFullySwamped(resultSign, rounding, ctxnull); }
+    D128 r = finalizeD48_ctxnull(z, rounding, ctxnull);
+    return (exact) ? r : d48_forceInexact(r, ctxnull);
+}
+
+// The guard bands are inverted: a huge z means 1/z fully underflows, a tiny z
+// means 1/z overflows.
+D128 pown_d48Negative(D48 m, int64_t absPow, Round rounding, Context *ctxnull) {
+    verify("", absPow >= 1);
+    bool resultSign = d48_signFlag(m) && (absPow & 1) != 0;
+    D48 z = pown_d48Ladder(m, absPow);
+    if (d48_qExp(z) > POWN_QEXP_OVER) { return finalizeUnderflowFullySwamped(resultSign, rounding, ctxnull); }
+    if (d48_qExp(z) < POWN_QEXP_UNDER) { return finalizeOverflow_ctxnull(resultSign, rounding, ctxnull); }
+    D128 r = finalizeD48_ctxnull(d48_divide(d48_fromInt32(1), z), rounding, ctxnull);
+    return d48_forceInexact(r, ctxnull);
+}
+
+// log1p(e) = e*sum (-1)^(k+1)*e^(k-1)/k, Horner in D48 (10 terms): 48 digits
+// relative to e for |e| < 10^-5.
+D48 d48_log1pSeries(D48 eps) {
+    D48 acc = D48_LOG1P_WEIGHTS[D48_LOG1P_COUNT - 1];
+    int k = D48_LOG1P_COUNT - 2;
+    while (k >= 0) {
+        acc = d48_fma(acc, eps, D48_LOG1P_WEIGHTS[k]);
+        k -= 1;
+    }
+    return d48_multiply(acc, eps);
+}
+
+static bool u128_eq(U128 a, U128 b) { return (a.dw0 == b.dw0) && (a.dw1 == b.dw1); }
+
+// True if x^n (n >= 3) has at most 34 significant digits, i.e. is exact in
+// decimal128 before range limits: c'^n < 10^34 with c' the coefficient of x
+// stripped of trailing zeros (c' not a multiple of 10, so neither is c'^n).
+static bool pownPositiveExact(D128 x, int64_t n) {
+    return pown_positiveExactCoeff(d128_u128(x), n);
+}
+
+bool pown_positiveExactCoeff(U128 cIn, int64_t n) {
+    U128 c = cIn;
+    while (true) {
+        Quot128Rem64 qr = divRem_q128r64_128x64(c.dw0, c.dw1, 10);
+        if (qr.remDw0 != 0) { break; }
+        c = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
+    }
+    if (u128_eq(c, fromLoHi_128_64x64(1, 0))) { return true; }
+    U128 p = fromLoHi_128_64x64(1, 0);
+    int64_t i = 0;
+    while (i < n) { // c >= 2: at most 113 rounds before p >= 10^34
+        U256 t = mul_256_128x128(p.dw0, p.dw1, c.dw0, c.dw1);
+        if (((t.dw2 | t.dw3) != 0) || isGe_pow10_34_bool_128(t.dw0, t.dw1)) { return false; }
+        p = fromLoHi_128_64x64(t.dw0, t.dw1);
+        i += 1;
+    }
+    return true;
+}
+
+static int saturate(int64_t v) {
+    if (v > 1000000000) { return 1000000000; }
+    if (v < -1000000000) { return -1000000000; }
+    return (int)v;
+}
+
+// Exact 1/x^m (m >= 1) when it exists in decimal128: true and *out set, else
+// false. Strip x's trailing zeros: x = c'*10^e. 1/x^m is a terminating decimal
+// iff c' = 2^a or 5^b (or 1), and fits 34 digits iff a*m <= 48 (5^48 < 10^34) or
+// b*m <= 112 (2^112 < 10^34). The result takes the exponent closest to the
+// preferred n*Q(x).
+static bool pownNegativeExact(D128 x, int64_t m, Round rounding, Context *ctxnull, D128 *out) {
+    return pown_negativeExactCoeff(d128_signFlag(x), d128_u128(x), d128_qExp(x), d128_qExp(x), m, rounding, ctxnull, out);
+}
+
+bool pown_negativeExactCoeff(bool xSign, U128 c, int qExp, int preferredBaseQExp, int64_t m,
+                             Round rounding, Context *ctxnull, D128 *out) {
+    int p2 = (c.dw0 != 0) ? ctz_int_64(c.dw0) : 64 + ctz_int_64(c.dw1);
+    U128 odd = shr_128_128(c.dw0, c.dw1, p2);
+    int q5 = 0;
+    while (true) {
+        Quot128Rem64 qr = divRem_q128r64_128x64(odd.dw0, odd.dw1, 5);
+        if (qr.remDw0 != 0) { break; }
+        odd = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1);
+        q5 += 1;
+    }
+    if (!u128_eq(odd, fromLoHi_128_64x64(1, 0))) { return false; } // c' has a prime factor other than 2 and 5
+    int t = (p2 < q5) ? p2 : q5;
+    int64_t a = p2 - t;                // power of two left after stripping tens
+    int64_t b = q5 - t;                // power of five left (a and b are not both > 0)
+    int64_t e = (int64_t)qExp + t;
+    U128 coeff = fromLoHi_128_64x64(1, 0);
+    int64_t k = 0;                     // 1/x^m = coeff * 10^(-k - e*m)
+    if (a > 0) {
+        if (a * m > 48) { return false; }
+        int64_t i = 0;
+        while (i < a * m) { coeff = mul_128_128x128(coeff.dw0, coeff.dw1, 5, 0); i += 1; }
+        k = a * m;
+    } else if (b > 0) {
+        if (b * m > 112) { return false; }
+        coeff = shl_128_128(1, 0, (int)(b * m));
+        k = b * m;
+    }
+    bool sign = xSign && ((m & 1) != 0);
+    *out = d48_exactWithPreferred(sign, coeff, saturate(-k - e * m), saturate(-m * (int64_t)preferredBaseQExp),
+                                  rounding, ctxnull);
+    return true;
+}
+
+// pown for n <= -2: the exact rule, else pown_d48Negative.
+static D128 pownFNZ_negative_d48(D128 x, int n, Round rounding, Context *ctxnull) {
+    verify("", n <= -2);
+    int64_t absPow = -(int64_t)n; // INT_MIN safe
+    D128 exact;
+    if (pownNegativeExact(x, absPow, rounding, ctxnull, &exact)) { return exact; }
+    return pown_d48Negative(d48_fromD128(x, d128_signFlag(x)), absPow, rounding, ctxnull);
+}
+
+// MARK: exact builders
+
+// +-1 carrying quantum exponent qExp (in [-33, 0]); coefficient is 10^(-qExp).
+D128 d128_oneWithQExp(bool sign, int qExp) {
+    return d128_fromSignQExpCoeff(sign, qExp, pow10U128(-qExp));
+}
+
+// +-10^n with the preferred cohort exponent; finalize clamps the exponent into
+// range / overflows in the large-n branch.
+static D128 tenPowN(bool sign, int n, int preferredQExp, Round rounding, Context *ctxnull) {
+    int coeffExp = n - preferredQExp;
+    if (coeffExp <= 0 || coeffExp > 33) {
+        // coefficient 1, qExp = n
+        return finalize_128_ctxnull(sign, n, pow10U128(0), RESIDUE_EXACT, rounding, ctxnull);
+    }
+    return finalize_128_ctxnull(sign, preferredQExp, pow10U128(coeffExp), RESIDUE_EXACT, rounding, ctxnull);
+}

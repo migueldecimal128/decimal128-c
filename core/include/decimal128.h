@@ -93,6 +93,7 @@
 
 // --- Selection ---------------------------------------------------------------
 #include "D128MinMax.h"       // minimum/maximum {Number,Magnitude} variants
+#include "D128CtxMinMax.h"    // their _ctx forms
 
 // --- Exponent, quantum, and integral operations ------------------------------
 #include "D128NextUpDown.h"       // nextUp / nextDown

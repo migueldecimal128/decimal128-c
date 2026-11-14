@@ -7,7 +7,7 @@
 #include "Native128.h"                  // DECIMAL128_NATIVE_UINT128 + umulFull / addCarry64
 #include "Residue.h"                    // Residue, RESIDUE_*
 #include "U256.h"                       // U256, cmp_int_256x256
-#include "U256Shift.h"                  // shr_256_256, shr1_256_256
+#include "U256.h"
 #include "Verify.h"                     // impossible
 
 // The 192-bit-dividend (3x3) recipmul divPow10 kernel, transliterated from the

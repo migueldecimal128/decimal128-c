@@ -8,6 +8,7 @@
 #include "Context.h"
 #include "D128.h"
 #include "Round.h"
+#include "U256AddSub.h"  // subAbs_d128swap_128x128
 
 // IEEE 754 decimal128 subtract. The same-exponent hot path lives inline in
 // d128_subtract_rnd_ctxnull (below) so it collapses into the caller; every
@@ -18,6 +19,9 @@
 // Cold path: NaN, non-finite, zero, and general (unaligned / equal-magnitude)
 // cases.
 D128 d128_subtract_slow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
+
+D128 subMagUnalignedFnzFnz_rnd_ctxnull(bool zSign, D128 m, D128 s, Round rounding,
+                                       Context *ctxnull);
 
 PRIM_ALWAYS_INLINE D128 d128_subtract_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
 

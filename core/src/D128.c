@@ -10,13 +10,6 @@ static const int64_t D128_NAN_HI64 = INT64_C(15) << 59;
 
 // MARK: - Scientific exponent
 
-int d128_sciExp_withDigitLen(D128 x, int digitLen) {
-    (void)digitLen; // Swift shadows this parameter and recomputes the value.
-    int bitLen = bitLen_int_128(x.ubdLo64, d128_hi49(x));
-    int dl = digitLen_int_128_withBitLen(x.ubdLo64, d128_hi49(x), bitLen);
-    return (int)d128_qExp(x) + dl + (int)((-(int64_t)bitLen) >> 63);
-}
-
 int d128_sciExp(D128 x) {
     int digitLen = d128_digitLen(x);
     return (int)d128_qExp(x) + digitLen + (int)((-(int64_t)digitLen) >> 63);
@@ -25,11 +18,11 @@ int d128_sciExp(D128 x) {
 // MARK: - Range predicates
 
 bool d128_isSubnormal(D128 x) {
-    return d128_isFNZ(x) && d128_sciExp_withDigitLen(x, d128_digitLen(x)) < -6143;
+    return d128_isFNZ(x) && d128_sciExp(x) < -6143;
 }
 
 bool d128_isNormal(D128 x) {
-    return d128_isFNZ(x) && d128_sciExp_withDigitLen(x, d128_digitLen(x)) >= -6143;
+    return d128_isFNZ(x) && d128_sciExp(x) >= -6143;
 }
 
 bool d128_isCanonical(D128 x) {

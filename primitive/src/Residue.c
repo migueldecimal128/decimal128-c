@@ -5,7 +5,7 @@
 #include "Tier0.h"           // ushr_64_64, ucmp_int_64x64
 #include "U128Arith.h"       // shl_128_128, shr_128_128, cmp_int_128x128, isZero_bool_128
 #include "U256.h"            // cmp_int_256x256
-#include "U256Shift.h"       // shl1_256_256, shr1_256_256
+#include "U256.h"
 
 Residue residueMerge(Residue leftResidue, Residue rightResidue) {
     verify("", ((leftResidue | rightResidue) & ~3) == 0);

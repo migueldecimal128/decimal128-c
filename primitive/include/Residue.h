@@ -26,6 +26,21 @@ enum {
     RESIDUE_GT_HALF = 3
 };
 
+// Debug spelling of a residue value.
+static inline const char *residueName(Residue residue) {
+    if (residue == 0) {
+        return "EXACT";
+    } else if (residue == 1) {
+        return "LT_HALF";
+    } else if (residue == 2) {
+        return "HALF";
+    } else if (residue == 3) {
+        return "GT_HALF";
+    } else {
+        return "<<< INVALID RESIDUE >>>";
+    }
+}
+
 // Residue of a single discarded decimal digit, two bits per digit:
 // 0 -> EXACT, 1-4 -> LT_HALF, 5 -> HALF, 6-9 -> GT_HALF.
 // Map = 0b 11 11 11 11 10 01 01 01 01 00 (digit 9 .. digit 0) = 0xFF954.

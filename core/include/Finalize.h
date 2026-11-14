@@ -59,10 +59,6 @@ D128 finalizeUnderflowFullySwamped(bool sign, Round rounding, Context *ctxnull);
 // qExp in range).
 bool isCanonical34_128(int qExp, U128 coeff);
 
-// The largest/smallest finite magnitudes (homed here for the overflow/underflow
-// saturation; D128NextUpDown reuses them in Phase F).
-D128 maxFiniteMagnitude(bool sign);
-D128 minFiniteMagnitude(bool sign);
 
 // Finalize a 256-bit wide product (multiply/fma). Dispatches to the 128-bit
 // finalizer when the high half is zero, else the full-width path.

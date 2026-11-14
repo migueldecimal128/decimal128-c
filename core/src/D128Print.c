@@ -2,18 +2,20 @@
 #include "D128Print.h"
 
 #include "CalcBitLenDigitLen.h" // digitLen_int_128, digitLen_int_32
+#include "Compiler.h"           // PRIM_NOINLINE
 #include "D128Constants.h"      // ascii_*
 #include "IntegerParsePrint.h"  // u128ToASCII, u64ToASCII, uIntToASCII, renderTailDigitsBeforeIndex
 #include "U128Arith.h"          // isZero_bool_128, cmp_int_128x128
 #include "Verify.h"
 
+static int d128ToString(D128 x, int formatStyle, char *out);
 static int toNonFiniteString(D128 x, uint8_t *ascii);
 static int toFiniteString(bool sign, int qExp, U128 u128, int formatStyle, uint8_t *ascii);
 static int toIntegerString(bool sign, U128 u128, uint8_t *ascii);
 static int toDecimalPointString(bool sign, int qExp, U128 u128, int digitLen, uint8_t *ascii);
-static int toExponentialString(bool sign, int qExp, int eExp, U128 u128, int digitLen,
+static int toExponentialString(bool sign, int eExp, U128 u128, int digitLen,
                                uint8_t *ascii);
-static int toEngineeringString(bool sign, int qExp, int eExp, U128 u128, int digitLen,
+static int toEngineeringString(bool sign, int eExp, U128 u128, int digitLen,
                                uint8_t *ascii);
 static int toCoefficientQExpString(bool sign, int qExp, U128 u128, int digitLen, uint8_t *ascii);
 
@@ -48,6 +50,10 @@ static int copyLiteral(uint8_t *ascii, const char *s) {
 }
 
 int d128_format(D128 x, int formatStyle, char *out) {
+    return d128ToString(x, formatStyle, out);
+}
+
+static PRIM_NOINLINE int d128ToString(D128 x, int formatStyle, char *out) {
     uint8_t ascii[64];
     // A minus sign is always written at index 0; routines overwrite it for
     // non-negative values.
@@ -108,10 +114,10 @@ static int toFiniteString(bool sign, int qExp, U128 u128, int formatStyle, uint8
             return toDecimalPointString(sign, qExp, u128, digitLen, ascii);
         }
         if (formatStyle == FORMAT_ENGINEERING) {
-            return toEngineeringString(sign, qExp, eExp, u128, digitLen, ascii);
+            return toEngineeringString(sign, eExp, u128, digitLen, ascii);
         }
     }
-    return toExponentialString(sign, qExp, eExp, u128, digitLen, ascii);
+    return toExponentialString(sign, eExp, u128, digitLen, ascii);
 }
 
 static int toIntegerString(bool sign, U128 u128, uint8_t *ascii) {
@@ -159,9 +165,8 @@ static int toDecimalPointString(bool sign, int qExp, U128 u128, int digitLen, ui
     return totalLen;
 }
 
-static int toExponentialString(bool sign, int qExp, int eExp, U128 u128, int digitLen,
+static int toExponentialString(bool sign, int eExp, U128 u128, int digitLen,
                                uint8_t *ascii) {
-    (void)qExp;
     int eExpMask = eExp >> 31;
     int eExpAbs = (eExp ^ eExpMask) - eExpMask;
     int signLen = (sign) ? 1 : 0;
@@ -185,9 +190,8 @@ static int toExponentialString(bool sign, int qExp, int eExp, U128 u128, int dig
     return totalLen;
 }
 
-static int toEngineeringString(bool sign, int qExp, int eExp, U128 u128, int digitLen,
+static int toEngineeringString(bool sign, int eExp, U128 u128, int digitLen,
                                uint8_t *ascii) {
-    (void)qExp;
     int signLen = (sign) ? 1 : 0;
     bool isZero = digitLen == 0;
     int zerExpAdjustment = 0;

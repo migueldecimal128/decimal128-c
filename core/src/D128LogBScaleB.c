@@ -83,8 +83,8 @@ D128 d128_quantize_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull)
         if (xInf && yInf) {
             return d128_infinity(d128_signFlag(x));
         }
-        return ctxSignalInvalidOperationQNan(ctxnull,
-                                             INVALID_CAUSE_QUANTIZE_EXACTLY_ONE_OPERAND_IS_INFINITE);
+        return ctxSignalInvalidOperation_ctxnull(ctxnull,
+                                             INVALID_CAUSE_QUANTIZE_EXACTLY_ONE_OPERAND_IS_INFINITE, D128_QNAN0);
     }
 
     // Both finite. Result takes x's sign and y's exponent.
@@ -103,8 +103,8 @@ D128 d128_quantize_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull)
     if (delta > 0) {
         // Finer quantum: append delta zeros (exact unless > 34 digits).
         if (digitLen_int_128(coeff.dw0, coeff.dw1) + delta > 34) {
-            return ctxSignalInvalidOperationQNan(
-                ctxnull, INVALID_CAUSE_QUANTIZE_RESULT_WOULD_EXCEED_PRECISION);
+            return ctxSignalInvalidOperation_ctxnull(
+                ctxnull, INVALID_CAUSE_QUANTIZE_RESULT_WOULD_EXCEED_PRECISION, D128_QNAN0);
         }
         U128 scaled = mulPow10_128_128(coeff.dw0, coeff.dw1, delta);
         return finalize_128_ctxnull(sign, qTarget, scaled, RESIDUE_EXACT, rounding, ctxnull);

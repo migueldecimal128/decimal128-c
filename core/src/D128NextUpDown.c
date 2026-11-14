@@ -3,7 +3,7 @@
 
 #include <stddef.h> // NULL
 
-#include "Finalize.h"        // max/minFiniteMagnitude
+#include "Finalize.h"
 #include "MulPow10.h"           // mulPow10_128_128
 #include "PrimitiveTables.h"    // pow10_128_dw0/Dw1, fromLoHi, cmp_int_128x128_pow10
 #include "U128Arith.h"          // add/sub/isZero
@@ -14,6 +14,15 @@ static D128 nextFnzAwayFromZero(D128 x);
 static D128 nextFnzTowardZero(D128 x);
 
 static int imin(int a, int b) { return (a < b) ? a : b; }
+
+D128 maxFiniteMagnitude(bool sign) {
+    U128 coeff = sub_128_128x128(pow10_128_dw0(34), pow10_128_dw1(34), 1, 0);
+    return decimalFNZ_128(sign, 6111, coeff);
+}
+
+D128 minFiniteMagnitude(bool sign) {
+    return decimalFNZ_64x64(sign, -6176, 1, 0);
+}
 
 D128 d128_nextUp_ctxnull(D128 x, Context *ctxnull) { return nextUpOrDown_ctxnull(x, true, ctxnull); }
 

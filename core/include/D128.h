@@ -111,9 +111,6 @@ static inline int d128_bitLen(D128 x) { return bitLen_int_128(x.ubdLo64, d128_hi
 
 static inline int d128_digitLen(D128 x) { return digitLen_int_128(x.ubdLo64, d128_hi49(x)); }
 
-// The scientific exponent. The two-arg form mirrors the Swift overload whose
-// digitLen parameter is shadowed and recomputed.
-int d128_sciExp_withDigitLen(D128 x, int digitLen);
 int d128_sciExp(D128 x);
 
 // MARK: - Predicates

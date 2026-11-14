@@ -34,17 +34,17 @@ typedef struct {
     Residue residue;
 } FiniteParseResult;
 
-static D128ParseResult parseSuccess(D128 value) {
+static D128ParseResult D128ParseResult_success(D128 value) {
     D128ParseResult r = {.status = PARSE_STATUS_SUCCESS, .value = value};
     return r;
 }
 
-static D128ParseResult parseFailure(ParseStatus status) {
+static D128ParseResult D128ParseResult_failure(ParseStatus status) {
     D128ParseResult r = {.status = status, .value = D128_QNAN0};
     return r;
 }
 
-static FiniteParseResult finiteFailure(ParseStatus status) {
+static FiniteParseResult FiniteParseResult_failure(ParseStatus status) {
     U128 zero = {.dw0 = 0, .dw1 = 0};
     FiniteParseResult r = {.status = status, .sign = false, .qExp = 0,
                            .coeff = zero, .residue = RESIDUE_EXACT};
@@ -100,7 +100,7 @@ bool d128_parse_ctxnull(const char *s, Context *ctxnull, D128 *out) {
         return true;
     }
     verify("", d128_isNAN(r.value));
-    (void)ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_PARSE_MALFORMED);
+    (void)ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_PARSE_MALFORMED, D128_QNAN0);
     return false;
 }
 
@@ -187,9 +187,9 @@ static D128ParseResult parseDec34_ctxnull(Txt *txt, Context *ctxnull) {
         if (r.status == PARSE_STATUS_SUCCESS) {
             Round rounding = (ctxnull != NULL) ? ctxnull->round : ROUND_TIES_TO_EVEN;
             D128 value = finalize_128_ctxnull(r.sign, r.qExp, r.coeff, r.residue, rounding, ctxnull);
-            return parseSuccess(value);
+            return D128ParseResult_success(value);
         }
-        return parseFailure(r.status);
+        return D128ParseResult_failure(r.status);
     }
     uint8_t chLower = (uint8_t)(ch | 0x20);
     if (chLower == ascii_i) {
@@ -199,9 +199,9 @@ static D128ParseResult parseDec34_ctxnull(Txt *txt, Context *ctxnull) {
         return parseNanText(sign, ch, txt);
     }
     if (chFirst == 0) {
-        return parseFailure(PARSE_STATUS_EMPTY_STRING);
+        return D128ParseResult_failure(PARSE_STATUS_EMPTY_STRING);
     }
-    return parseFailure(PARSE_STATUS_INVALID_FORMAT);
+    return D128ParseResult_failure(PARSE_STATUS_INVALID_FORMAT);
 }
 
 static D128ParseResult parseInfinityText(bool sign, uint8_t chFirst, Txt *txt) {
@@ -214,7 +214,7 @@ static D128ParseResult parseInfinityText(bool sign, uint8_t chFirst, Txt *txt) {
             if (ch == 0) {
                 break;
             } else {
-                return parseFailure(PARSE_STATUS_FAILURE_PARSING_INFINITY);
+                return D128ParseResult_failure(PARSE_STATUS_FAILURE_PARSING_INFINITY);
             }
         }
         chPrev = ch;
@@ -222,9 +222,9 @@ static D128ParseResult parseInfinityText(bool sign, uint8_t chFirst, Txt *txt) {
         i += 1;
     }
     if (ch != 0 || (chPrev != ascii_f && chPrev != ascii_y)) {
-        return parseFailure(PARSE_STATUS_FAILURE_PARSING_INFINITY);
+        return D128ParseResult_failure(PARSE_STATUS_FAILURE_PARSING_INFINITY);
     }
-    return parseSuccess(d128_infinity(sign));
+    return D128ParseResult_success(d128_infinity(sign));
 }
 
 // Parse "NaN", "qNaN" or "sNaN" (case-insensitive) with an optional decimal
@@ -251,7 +251,7 @@ static D128ParseResult parseNanText(bool sign, uint8_t chFirst, Txt *txt) {
         ch = txt_nextCharLowercase(txt);
     }
     if (ch != ascii_n || txt_nextCharLowercase(txt) != ascii_a || txt_nextCharLowercase(txt) != ascii_n) {
-        return parseFailure(PARSE_STATUS_FAILURE_PARSING_NAN);
+        return D128ParseResult_failure(PARSE_STATUS_FAILURE_PARSING_NAN);
     }
     int64_t accumulator = 0;
     int64_t first19accumulator = 0;
@@ -288,11 +288,11 @@ static D128ParseResult parseNanText(bool sign, uint8_t chFirst, Txt *txt) {
     if (hasParen) {
         // at least one digit, and the ')' must be the last character of the input
         if (payloadDigitCount == 0 || ch != ascii_rParen || txt_nextChar(txt) != 0) {
-            return parseFailure(PARSE_STATUS_FAILURE_PARSING_NAN);
+            return D128ParseResult_failure(PARSE_STATUS_FAILURE_PARSING_NAN);
         }
     } else if (ch != 0) {
         // unchanged: a bare payload runs to end of input
-        return parseFailure(PARSE_STATUS_FAILURE_PARSING_NAN);
+        return D128ParseResult_failure(PARSE_STATUS_FAILURE_PARSING_NAN);
     }
     U128 payload = {0};
     if (first19accumulator == 0) {
@@ -302,7 +302,7 @@ static D128ParseResult parseNanText(bool sign, uint8_t chFirst, Txt *txt) {
         payload = mulPow10_128_128(first19accumulator, 0, remainingDigitCount);
         payload = add_128_128x128(payload.dw0, payload.dw1, accumulator, 0);
     }
-    return parseSuccess(d128_nan_64x64(sign, hasS, payload.dw0, payload.dw1));
+    return D128ParseResult_success(d128_nan_64x64(sign, hasS, payload.dw0, payload.dw1));
 }
 
 static FiniteParseResult parseFiniteValueText(bool sign, uint8_t chFirst, Txt *txt,
@@ -350,17 +350,17 @@ static FiniteParseResult parseFiniteValueText(bool sign, uint8_t chFirst, Txt *t
 
         } else if (ch == ascii_dot) {
             if (hasDot) {
-                return finiteFailure(PARSE_STATUS_DOUBLE_DOT);
+                return FiniteParseResult_failure(PARSE_STATUS_DOUBLE_DOT);
             }
             if (chPrev == ascii_underbar) {
-                return finiteFailure(PARSE_STATUS_INVALID_UNDERSCORE_LOCATION);
+                return FiniteParseResult_failure(PARSE_STATUS_INVALID_UNDERSCORE_LOCATION);
             }
             hasDot = true;
 
         } else if (ch == ascii_underbar) {
             // valid only as a digit separator
             if (chPrev < ascii_0 || chPrev > ascii_9) {
-                return finiteFailure(PARSE_STATUS_INVALID_UNDERSCORE_LOCATION);
+                return FiniteParseResult_failure(PARSE_STATUS_INVALID_UNDERSCORE_LOCATION);
             }
 
         } else {
@@ -371,15 +371,15 @@ static FiniteParseResult parseFiniteValueText(bool sign, uint8_t chFirst, Txt *t
     }
     // finished with coefficient chars, if any
     if (!hasCoefficientDigit) {
-        return finiteFailure(PARSE_STATUS_NO_COEFFICIENT_DIGIT);
+        return FiniteParseResult_failure(PARSE_STATUS_NO_COEFFICIENT_DIGIT);
     }
     if (chPrev == ascii_underbar) {
-        return finiteFailure(PARSE_STATUS_INVALID_UNDERSCORE_LOCATION);
+        return FiniteParseResult_failure(PARSE_STATUS_INVALID_UNDERSCORE_LOCATION);
     }
     // we have at least one coefficient digit
     if ((ch | 0x20) == ascii_e) {
         // 'E' or 'e' found
-        if (chPrev == ascii_underbar) { return finiteFailure(PARSE_STATUS_INVALID_UNDERSCORE_LOCATION); }
+        if (chPrev == ascii_underbar) { return FiniteParseResult_failure(PARSE_STATUS_INVALID_UNDERSCORE_LOCATION); }
         chPrev = ch;
         ch = txt_nextChar(txt);
         if (ch == ascii_minus || ch == ascii_plus) {
@@ -396,15 +396,15 @@ static FiniteParseResult parseFiniteValueText(bool sign, uint8_t chFirst, Txt *t
                 exp = exp * 10 + (int)(ch - ascii_0);
             } else {
                 if (chPrev < ascii_0 || chPrev > ascii_9) {
-                    return finiteFailure(PARSE_STATUS_INVALID_UNDERSCORE_LOCATION);
+                    return FiniteParseResult_failure(PARSE_STATUS_INVALID_UNDERSCORE_LOCATION);
                 }
             }
             chPrev = ch;
             ch = txt_nextChar(txt);
         }
-        if (chPrev == ascii_underbar) { return finiteFailure(PARSE_STATUS_INVALID_UNDERSCORE_LOCATION); }
+        if (chPrev == ascii_underbar) { return FiniteParseResult_failure(PARSE_STATUS_INVALID_UNDERSCORE_LOCATION); }
         if (!hasExpDigit) {
-            return finiteFailure(PARSE_STATUS_NO_EXPONENT_DIGIT);
+            return FiniteParseResult_failure(PARSE_STATUS_NO_EXPONENT_DIGIT);
         }
         // clamp exp to 9999 once after the loop
         if (expSignificantDigitCount > 4) {
@@ -412,7 +412,7 @@ static FiniteParseResult parseFiniteValueText(bool sign, uint8_t chFirst, Txt *t
         }
     }
     if (ch != 0) {
-        return finiteFailure(PARSE_STATUS_UNEXPECTED_CHAR);
+        return FiniteParseResult_failure(PARSE_STATUS_UNEXPECTED_CHAR);
     }
 
     int signedExp = (expSign) ? -exp : exp;

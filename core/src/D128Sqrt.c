@@ -24,8 +24,8 @@ D128 d128_sqrt_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
             return d128_zero(d128_signFlag(x), d128_qExp(x) >> 1);
         }
         if (d128_signFlag(x)) {
-            return ctxSignalInvalidOperationQNan(ctxnull,
-                                                 INVALID_CAUSE_SQUARE_ROOT_OF_NEG_FINITE_NON_ZERO);
+            return ctxSignalInvalidOperation_ctxnull(ctxnull,
+                                                 INVALID_CAUSE_SQUARE_ROOT_OF_NEG_FINITE_NON_ZERO, D128_QNAN0);
         }
         return sqrtMagnitudeFnz_ctxnull(x, rounding, ctxnull);
     }
@@ -34,7 +34,7 @@ D128 d128_sqrt_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
     }
     verify("", d128_isINF(x));
     if (d128_signFlag(x)) {
-        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_SQUARE_ROOT_OF_NEG_INFINITY);
+        return ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_SQUARE_ROOT_OF_NEG_INFINITY, D128_QNAN0);
     }
     return D128_POS_INFINITY;
 }

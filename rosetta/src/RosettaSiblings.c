@@ -9,6 +9,7 @@
 #include "D128ArithDiv.h"
 #include "D128ArithFma.h"
 #include "D128ArithMul.h"
+#include "D128CtxMinMax.h"
 #include "D128MinMax.h"
 #include "Flags.h"
 #include "RosettaCanonicalOp.h"

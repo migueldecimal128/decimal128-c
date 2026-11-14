@@ -26,6 +26,7 @@
 #include "D128Exp.h"
 #include "D128Log.h"
 #include "D128LogBScaleB.h"
+#include "D128CtxMinMax.h"
 #include "D128MinMax.h"
 #include "D128NextUpDown.h"
 #include "D128NonComputational.h"

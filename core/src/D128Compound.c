@@ -60,7 +60,7 @@ D128 d128_compound_rnd_ctxnull(D128 x, int n, Round rounding, Context *ctxnull) 
     }
     verify("", d128_isINF(x));
     if (d128_signFlag(x)) {
-        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_COMPOUND_X_LT_NEG_ONE); // -inf < -1
+        return ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_COMPOUND_X_LT_NEG_ONE, D128_QNAN0); // -inf < -1
     }
     if (n > 0) { return D128_POS_INFINITY; } // (1 + inf)^(n>0) = +inf
     if (n == 0) { return d128_fromInt64(1); }  // compound(+inf, 0) = 1
@@ -73,7 +73,7 @@ static D128 compoundFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
         // 1 + x is an exact D128: the add below never rounds.
         D128 t = d128_add_rnd_ctxnull(d128_fromInt64(1), x, rounding, ctxnull);
         if (d128_signFlag(t) && !d128_isZER(t)) {
-            return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_COMPOUND_X_LT_NEG_ONE); // x < -1
+            return ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_COMPOUND_X_LT_NEG_ONE, D128_QNAN0); // x < -1
         }
         if (n == 0) { return d128_fromInt64(1); }
         if (d128_isZER(t)) { return compoundMinusOne(x, n, ctxnull); }
@@ -83,7 +83,7 @@ static D128 compoundFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
     // non-zero sum zero, so the sign and zero tests below are exact.
     D48 t = d48_add(d48_fromInt32(1), d48_fromD128(x, d128_signFlag(x)));
     if (d48_signFlag(t) && !d48_isZero(t)) {
-        return ctxSignalInvalidOperationQNan(ctxnull, INVALID_CAUSE_COMPOUND_X_LT_NEG_ONE); // x < -1
+        return ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_COMPOUND_X_LT_NEG_ONE, D128_QNAN0); // x < -1
     }
     if (n == 0) { return d128_fromInt64(1); }
     if (d48_isZero(t)) { return compoundMinusOne(x, n, ctxnull); }

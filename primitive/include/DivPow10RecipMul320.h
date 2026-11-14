@@ -2,7 +2,7 @@
 #ifndef DECIMAL128C_PRIMITIVE_DIVPOW10RECIPMUL320_H
 #define DECIMAL128C_PRIMITIVE_DIVPOW10RECIPMUL320_H
 
-#include "Quot320Residue.h"
+#include "Quot320.h"
 #include "U320.h"
 
 // The 320-bit-dividend recipmul divPow10 kernel for the D48 domain

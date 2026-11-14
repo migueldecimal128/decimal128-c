@@ -8,7 +8,7 @@
 #include "Residue.h"                    // Residue, RESIDUE_*
 #include "U128.h"                       // u128_pack / u128_unpack, U128
 #include "U256.h"                       // U256, cmp_int_256x256
-#include "U256Shift.h"                  // shr_256_256
+#include "U256.h"
 #include "Verify.h"                     // impossible
 
 // The 256-bit-dividend recipmul divPow10 kernel (PrimitiveLayer.md D47),

@@ -71,6 +71,14 @@ static inline int context_exceptionLetters(const Context *ctx, char *out) {
     return flags_exceptionLetters(ctx->flags, out);
 }
 
+// The raised exception flags as the raw `Int` bit word, bit positions per
+// `Exception754` (`INVALID_OPERATION=0 … INEXACT=4`). This is the Int-typed
+// boundary the wrapper reads to build its public `DecimalFlags` OptionSet
+// (CrossPlatformArchitecture.md §6.4); only the low 5 bits are ever set.
+static inline int context_exceptionFlagsInt(const Context *ctx) {
+    return (int)flags_raw(ctx->flags);
+}
+
 // Whether this context's rounding direction is towardNegative.
 static inline bool isRoundTowardNegative(const Context *ctx) {
     return ctx->round == ROUND_TOWARD_NEGATIVE;
@@ -109,22 +117,7 @@ D128 ctxSignalSNanOperandFound_ctxnull(Context *ctxnull, D128 nan);
 D128 ctxNanOperand1_ctxnull(Context *ctxnull, D128 x);
 D128 ctxNanOperand2_ctxnull(Context *ctxnull, D128 x, D128 y);
 
-// Convenience: signal INVALID_OPERATION yielding a default quiet NaN.
-static inline D128 ctxSignalInvalidOperationQNan(Context *ctxnull, InvalidCause cause) {
-    return ctxSignalInvalidOperation_ctxnull(ctxnull, cause, D128_QNAN0);
-}
-
 // MARK: - Quiet-path counterparts (no context, no flags)
-
-static inline D128 signalInvalidOperation_quiet(InvalidCause invalidCause) {
-    (void)invalidCause;
-    return D128_QNAN0;
-}
-
-static inline D128 signalInvalidOperationWithNaN_quiet(InvalidCause invalidCause, D128 theNaN) {
-    (void)invalidCause;
-    return theNaN;
-}
 
 static inline D128 signalDivByZero_quiet(bool resultSign) {
     return (resultSign) ? D128_NEG_INFINITY : D128_POS_INFINITY;

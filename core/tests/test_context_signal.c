@@ -51,7 +51,7 @@ int main(void) {
 
     // Invalid operation.
     flags_clearAll(&sink);
-    D128 q = ctxSignalInvalidOperationQNan(&ctx, INVALID_CAUSE_PARSE_MALFORMED);
+    D128 q = ctxSignalInvalidOperation_ctxnull(&ctx, INVALID_CAUSE_PARSE_MALFORMED, D128_QNAN0);
     CHECK(d128_bitwiseEQ(q, D128_QNAN0), "invalidOp default qNaN");
     CHECK(context_isSet(&ctx, EXC754_INVALID_OPERATION), "invalidOp flag");
 
@@ -86,8 +86,6 @@ int main(void) {
 
     // Quiet-path counterparts never touch flags.
     CHECK(d128_bitwiseEQ(signalDivByZero_quiet(true), D128_NEG_INFINITY), "quiet divByZero");
-    CHECK(d128_bitwiseEQ(signalInvalidOperation_quiet(INVALID_CAUSE_OTHER), D128_QNAN0),
-          "quiet invalidOp");
     CHECK(d128_isQNAN(signalSNanOperandFound_quiet(D128_SNAN0)), "quiet sNaN -> qNaN");
 
     if (failures == 0) {

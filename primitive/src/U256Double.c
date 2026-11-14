@@ -5,7 +5,7 @@
 
 #include "CalcBitLenDigitLen.h"   // bitLen_int_256
 #include "U128Arith.h" // fromLoHi_128_64x64, shl_128_128
-#include "U256Shift.h" // shr_256_256
+#include "U256.h"
 
 // x * 2^n built by constructing the power of two directly -- no libm
 // dependency. n must keep n + 1023 inside the double exponent field

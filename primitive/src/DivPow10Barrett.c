@@ -10,7 +10,6 @@
 #include "Tier0.h"  // lo32_64, hi32_64, ushr_64_64
 #include "U128Arith.h"   // shr_128_128, isZero_bool_128
 #include "U256.h"
-#include "U256Shift.h"   // shr_256_256
 #include "Verify.h"
 
 static Quot128Rem64 barrett_128_32_mu_q128r64(int64_t xDw0, int64_t xDw1, int64_t denom, int64_t mu);

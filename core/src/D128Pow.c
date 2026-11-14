@@ -147,8 +147,8 @@ static D128 powFnzInf(D128 x, D128 y) {
 static D128 powFnzFnz(D128 x, D128 y, Round rounding, Context *ctxnull) {
     // Negative base with non-integer exponent -> invalid.
     if (d128_signFlag(x)) {
-        return ctxSignalInvalidOperationQNan(ctxnull,
-                                             INVALID_CAUSE_POWER_OF_NEG_BASE_NON_INTEGER_EXPONENT);
+        return ctxSignalInvalidOperation_ctxnull(ctxnull,
+                                             INVALID_CAUSE_POWER_OF_NEG_BASE_NON_INTEGER_EXPONENT, D128_QNAN0);
     }
     // GDAS preferred exponent floor(y * Q(x)), taken by exact results only.
     int preferred = powPreferredQExp(x, y);
