@@ -22,6 +22,9 @@
 #include "U320Mul.h"            // mulPow10_320
 #include "Verify.h"
 
+// Swift's Int << wraps; a C left shift of a negative or overflowing int64_t is undefined.
+static int64_t shl(int64_t v, int n) { return (int64_t)((uint64_t)v << n); }
+
 // Ported from the Swift reference (D128Rootn.swift): rootn(x, n) = x^(1/n) for
 // integer n != 0. When |n| is a power of two, take sqrt repeatedly (then the
 // reciprocal for n < 0): in D48 with one final round when that is two or more
@@ -268,7 +271,11 @@ static bool rootnExact(D128 x, int shifts, bool invert, D128 candidate, Round ro
     U128 xc = d128_u128(x);
     int64_t xq = d128_qExp(x);
     stripTens(&xc, &xq);
-    int64_t qPow = yq * ((int64_t)1 << shifts);
+    // ys.q * 2^shifts, shifts <= 63 (|n| <= 2^63). An exact root has |ys.q * 2^shifts|
+    // within a few thousand, so a product that doesn't fit int64_t is not exact: `<<` would
+    // drop its high bits silently, hence the round-trip check.
+    int64_t qPow = shl(yq, shifts);
+    if ((qPow >> shifts) != yq) { return false; }
     if (!invert) {
         U128 p = yc;
         int j = 0;
@@ -281,11 +288,23 @@ static bool rootnExact(D128 x, int shifts, bool invert, D128 candidate, Round ro
         if ((p.dw0 != xc.dw0) || (p.dw1 != xc.dw1) || (qPow != xq)) { return false; }
     } else {
         // y^(2^s) * x = P*c_x * 10^(qPow + q_x) must equal 1.
-        int64_t k = -(qPow + xq);
+        int64_t qSum;
+        bool qSumOverflow = __builtin_add_overflow(qPow, xq, &qSum);
+        if (qSumOverflow) { return false; }
+        int64_t k;
+        bool kOverflow = __builtin_sub_overflow((int64_t)0, qSum, &k);
+        if (kOverflow) { return false; }
         if ((k < 0) || (k > 231)) { return false; }
-        int64_t ya, yb, xa, xb;
-        if (!twoFive(yc, &ya, &yb) || !twoFive(xc, &xa, &xb)) { return false; }
-        if (((ya << shifts) + xa != k) || ((yb << shifts) + xb != k)) { return false; }
+        int64_t fyA, fyB, fxA, fxB;
+        if (!twoFive(yc, &fyA, &fyB) || !twoFive(xc, &fxA, &fxB)) { return false; }
+        // fy.a, fy.b <= 113 (cy < 2^113): past k <= 231 once shifted, unless they are 0.
+        int64_t ya = shl(fyA, shifts);
+        int64_t yb = shl(fyB, shifts);
+        if (((ya >> shifts) != fyA) || ((yb >> shifts) != fyB)) { return false; }
+        int64_t a, b;
+        bool aOverflow = __builtin_add_overflow(ya, fxA, &a);
+        bool bOverflow = __builtin_add_overflow(yb, fxB, &b);
+        if (aOverflow || bOverflow || (a != k) || (b != k)) { return false; }
     }
     int preferred = d128_qExp(x);
     int j = 0;

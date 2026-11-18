@@ -16,6 +16,9 @@
 #include "U320Pow10.h"            // digitLen_320
 #include "Verify.h"
 
+static int64_t imin(int64_t a, int64_t b) { return (a < b) ? a : b; }
+static int64_t imax(int64_t a, int64_t b) { return (a > b) ? a : b; }
+
 // IEEE 754-2019 §9.2 compound(x, n) = (1+x)^n, ported from the Swift reference
 // (D128Compound.swift): form t = 1+x, reject x < -1, then raise t to the n --
 // never from a t rounded to 34 digits, whose error the power multiplies by |n|
@@ -102,20 +105,17 @@ static D128 compoundMinusOne(D128 x, int n, Context *ctxnull) {
     if (n < 0) {
         return ctxSignalDivByZero_ctxnull(ctxnull, false); // +inf
     }
-    int nCapped = (n < 10000) ? n : 10000; // keep the product inside int
-    int qx = d128_qExp(x);
-    return d128_zero(false, nCapped * ((qx < 0) ? qx : 0));
+    int nCapped = (int)imin(n, 10000); // keep the product inside int
+    return d128_zero(false, nCapped * (int)imin(0, d128_qExp(x)));
 }
 
 // A zero power takes the preferred exponent floor(|n|*min(0, Q(x))).
 static D128 compoundZeroResult(D128 x, int n, D128 result) {
     if (d128_isZER(result)) {
-        int64_t absN = ((int64_t)n < 0) ? -(int64_t)n : (int64_t)n;
-        int qx = d128_qExp(x);
-        int64_t qp = absN * (int64_t)((qx < 0) ? qx : 0);
-        if (qp > 6111) { qp = 6111; }
-        if (qp < -6176) { qp = -6176; }
-        return d128_zero(false, (int)qp);
+        // |n| capped so the product stays in range; Q(x) <= -1 already gives <= -10^4.
+        int64_t absN = imin((n < 0) ? -(int64_t)n : (int64_t)n, 10000);
+        int qPreferred = (int)imax(imin(absN * imin(0, d128_qExp(x)), 6111), -6176);
+        return d128_zero(false, qPreferred);
     }
     return result;
 }
@@ -152,9 +152,7 @@ static D128 compoundPowerD48(D48 t, bool tExact, int n, Round rounding, Context 
 // that needs |x| < 10^-14 or x >= 10^48, where nothing cancels. (Cancellation only
 // shortens span-35 sums, x in (-1, -0.1] with qExp -34; they take the D48 path.)
 static int compoundOnePlusXSpan(D128 x) {
-    int se = d128_sciExp(x);
-    int q = d128_qExp(x);
-    return ((se > 0) ? se : 0) - ((q < 0) ? q : 0) + 1;
+    return (int)(imax(d128_sciExp(x), 0) - imin(d128_qExp(x), 0) + 1);
 }
 
 // 1 + x rounded to odd at 48 digits, from t = 1 + x rounded ties-to-even (span >

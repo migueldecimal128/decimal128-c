@@ -83,7 +83,15 @@ static int toNonFiniteString(D128 x, uint8_t *ascii) {
     if (isZero_bool_128(nanPayload.dw0, nanPayload.dw1)) {
         return copyLiteral(ascii, nanStr);
     }
-    // mixed-case 's'(opt) 'N' 'a' 'N' then the payload digits.
+
+    int nanPrefLen = snanBit == (1) ? 4 : 3;
+    int prefLen = signBit + nanPrefLen;
+    int digitLen = digitLen_int_128(nanPayload.dw0, nanPayload.dw1);
+    int totalLen = prefLen + digitLen;
+
+    if (signBit == 1) {
+        ascii[0] = ascii_minus;
+    }
     int i = signBit;
     if (snanBit == 1) {
         ascii[i] = ascii_s;
@@ -92,8 +100,7 @@ static int toNonFiniteString(D128 x, uint8_t *ascii) {
     ascii[i] = ascii_N; i += 1;
     ascii[i] = ascii_a; i += 1;
     ascii[i] = ascii_N; i += 1;
-    int digitLen = digitLen_int_128(nanPayload.dw0, nanPayload.dw1);
-    int totalLen = i + digitLen;
+
     u128ToASCII(digitLen, nanPayload, ascii, i);
     return totalLen;
 }
@@ -125,9 +132,11 @@ static int toIntegerString(bool sign, U128 u128, uint8_t *ascii) {
         int i = (int)(raw & (int64_t)SMALL_INTEGER_BCE);
         return copyLiteral(ascii, SMALL_INTEGER_STRINGS[i]);
     }
-    verify("", ascii[0] == ascii_minus);
     int digitLen = digitLen_int_128(u128.dw0, u128.dw1);
     int signLen = (int)signBit;
+    if (sign) {
+        ascii[0] = ascii_minus;
+    }
     u128ToASCII(digitLen, u128, ascii, signLen);
     return signLen + digitLen;
 }
@@ -138,7 +147,9 @@ static int toDecimalPointString(bool sign, int qExp, U128 u128, int digitLen, ui
     int signLen = (sign) ? 1 : 0;
     int decimalPointLen = 1;
     int totalLen = signLen + leadingZeroCount + decimalPointLen + digitLen;
-    verify("", ascii[0] == ascii_minus);
+    if (sign) {
+        ascii[0] = ascii_minus;
+    }
     
     if (leadingZeroCount > 0) {
         ascii[signLen] = ascii_0;
@@ -175,7 +186,9 @@ static int toExponentialString(bool sign, int eExp, U128 u128, int digitLen,
     uint8_t expSignByte = (eExp < 0) ? ascii_minus : ascii_plus;
     int expDigitLen = imax(digitLen_int_32(eExpAbs), 1);
     int totalLen = signLen + decimalPointLen + printedDigitLen + expELen + expSignLen + expDigitLen;
-    verify("", ascii[0] == ascii_minus);
+    if (sign) {
+        ascii[0] = ascii_minus;
+    }
     u128ToASCII(printedDigitLen, u128, ascii, signLen + decimalPointLen);
     if (decimalPointLen > 0) {
         ascii[signLen] = ascii[signLen + 1];
@@ -259,7 +272,9 @@ static int toCoefficientQExpString(bool sign, int qExp, U128 u128, int digitLen,
     uint8_t expSignByte = (qExp < 0) ? ascii_minus : ascii_plus;
     int expDigitLen = imax(digitLen_int_32(qExpAbs), 1);
     int totalLen = signLen + printedDigitLen + expELen + expSignLen + expDigitLen;
-    verify("", ascii[0] == ascii_minus);
+    if (sign) {
+        ascii[0] = ascii_minus;
+    }
     int i = signLen;
     u128ToASCII(printedDigitLen, u128, ascii, signLen);
     i += printedDigitLen;
