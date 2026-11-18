@@ -107,7 +107,7 @@ static int digitLen(uint64_t c0, uint64_t c1) {
     return n;
 }
 
-int main(void) {
+static void test_div192(void) {
     const uint64_t M = ~(uint64_t)0;
     const uint64_t ys[] = {1, 2, 3, 10, 0xFFFF, 0x10000, 0xFFFFFFFFull, 0x100000000ull,
                            1ull << 62, 1ull << 63, M, 999999999999999999ull,
@@ -153,6 +153,10 @@ int main(void) {
         }
         checkDifferential((uint64_t)x.dw0, (uint64_t)x.dw1, (uint64_t)x.dw2, y);
     }
+}
+
+int main(void) {
+    test_div192();
     printf("test_div192: %d failures\n", failures);
     return failures == 0 ? 0 : 1;
 }

@@ -24,7 +24,7 @@ static void check(bool ok, const char *what) {
     }
 }
 
-int main(void) {
+static void test_everyLiteralEqualsTheDecimalItEncodes(void) {
     check(PADE_EXP_COUNT == 13, "padeExpPWeights count");
     check(same(padeExpPWeights[0], d48_parse("1")), "padeExpPWeights[0]");
     check(same(padeExpPWeights[1], d48_parse("0.5")), "padeExpPWeights[1]");
@@ -168,14 +168,20 @@ int main(void) {
     check(same(D48_ONE, d48_parse("1")), "D48_ONE");
     check(same(D48_LN10, d48_parse("2.30258509299404568401799145468436420760110148863")), "D48_LN10");
     check(same(D48_Z_THRESHOLD, d48_parse("0.02")), "D48_Z_THRESHOLD");
+}
 
-    // The 90-digit ln10 rounds (half-even residue >= HALF up) to D48_LN10.
+// The 90-digit ln10 rounds (half-even residue >= HALF up) to D48_LN10.
+static void test_wideLn10RoundsToD48Ln10(void) {
     Quot320Residue q = divPow10_q320res(U320_LN10_WIDE_COEFF, 42);
     U320 rounded = quot320Residue_quot(q);
     if (q.residue >= RESIDUE_HALF) { rounded = add_320_320x64(rounded, 1); }
     check(cmp_int_320x320(rounded, d48_u320(D48_LN10)) == 0, "wide ln10 rounds to D48_LN10");
     check(LN10_WIDE_QEXP + 42 == d48_qExp(D48_LN10), "wide ln10 exponent");
+}
 
+int main(void) {
+    test_everyLiteralEqualsTheDecimalItEncodes();
+    test_wideLn10RoundsToD48Ln10();
     if (failures != 0) {
         fprintf(stderr, "test_d48_constants: %d failures\n", failures);
     } else {

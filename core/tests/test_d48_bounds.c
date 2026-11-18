@@ -90,12 +90,13 @@ static const char *const FN_NAMES[FN_COUNT] = {"exp", "exp10", "ln", "log10", "p
 static const int ZIG_N[FN_COUNT] = {400, 378, 400, 400, 400};
 static const long ZIG_MAX[FN_COUNT] = {42, 41, 93, 42, 3764};
 
-int main(void) {
+static void test_kernelErrorsAtOrBelowZigMaxima(void) {
     const char *path = D48_RESOURCES_DIR "/d48/transc_truth.txt";
     FILE *f = fopen(path, "r");
     if (f == NULL) {
         fprintf(stderr, "cannot open %s\n", path);
-        return 2;
+        failures++;
+        return;
     }
     int n[FN_COUNT] = {0};
     mpz_t maxErr[FN_COUNT], err, limit, bound, t;
@@ -115,18 +116,21 @@ int main(void) {
         while ((fn < FN_COUNT) && (strcmp(tok[0], FN_NAMES[fn]) != 0)) { fn++; }
         if (fn == FN_COUNT) {
             fprintf(stderr, "unknown fn %s\n", tok[0]);
-            return 2;
+            failures++;
+        return;
         }
         D128 x, y;
         if (!d128_parse(tok[1], &x)) {
             fprintf(stderr, "bad operand %s\n", tok[1]);
-            return 2;
+            failures++;
+        return;
         }
         int arrow = 2;
         if (strcmp(tok[2], "->") != 0) {
             if (!d128_parse(tok[2], &y)) {
                 fprintf(stderr, "bad operand %s\n", tok[2]);
-                return 2;
+                failures++;
+        return;
             }
             arrow = 3;
         }
@@ -193,6 +197,10 @@ int main(void) {
     }
     for (int i = 0; i < FN_COUNT; i++) { mpz_clear(maxErr[i]); }
     mpz_clears(err, limit, bound, t, NULL);
+}
+
+int main(void) {
+    test_kernelErrorsAtOrBelowZigMaxima();
     if (failures != 0) {
         fprintf(stderr, "test_d48_bounds: %d failures\n", failures);
     } else {

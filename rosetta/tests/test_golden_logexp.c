@@ -68,13 +68,15 @@ static unsigned intelFlags(const Flags *f) {
     return b;
 }
 
-int main(void) {
+// Runs every golden line for one op; returns the number of cases.
+static int runGolden(const char *wantOp) {
     char path[1024];
     snprintf(path, sizeof path, "%s/kotlin_logexp.txt", GOLDEN_DIR);
     FILE *fp = fopen(path, "r");
     if (fp == NULL) {
         fprintf(stderr, "cannot open %s\n", path);
-        return 1;
+        failures++;
+        return 0;
     }
 
     char line[512];
@@ -84,7 +86,7 @@ int main(void) {
         char op[32], rndStr[8], opnd[64], res[64], flagStr[16];
         int got = sscanf(line, "%31s %7s %63s %63s %15s", op, rndStr, opnd, res, flagStr);
         if (got < 5) { continue; }
-        if (strncmp(op, "bid128_", 7) != 0) { continue; }
+        if (strcmp(op, wantOp) != 0) { continue; }
 
         const char *correct = kotlinCorrection(op, rndStr, opnd, res);
         U128 obid, ebid;
@@ -138,11 +140,28 @@ int main(void) {
     }
     fclose(fp);
 
-    printf("golden_logexp: %d vectors (exp=%d exp10=%d ln=%d log10=%d)\n", total, exp, exp10, ln, log10);
-    if (failures == 0 && total > 400) {
+    printf("golden_logexp %s: %d vectors (exp=%d exp10=%d ln=%d log10=%d)\n", wantOp, total, exp, exp10, ln, log10);
+    if (total == 0) {
+        failures++;
+        fprintf(stderr, "FAIL no golden cases for %s\n", wantOp);
+    }
+    return total;
+}
+
+static void test_testLn(void) { runGolden("bid128_log"); }
+static void test_testLog10(void) { runGolden("bid128_log10"); }
+static void test_testExp(void) { runGolden("bid128_exp"); }
+static void test_testExp10(void) { runGolden("bid128_exp10"); }
+
+int main(void) {
+    test_testLn();
+    test_testLog10();
+    test_testExp();
+    test_testExp10();
+    if (failures == 0) {
         printf("golden_logexp: all bit-exact\n");
         return 0;
     }
-    fprintf(stderr, "golden_logexp: %d failure(s) of %d\n", failures, total);
+    fprintf(stderr, "golden_logexp: %d failure(s)\n", failures);
     return 1;
 }

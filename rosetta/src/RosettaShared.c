@@ -363,6 +363,20 @@ int rshared_includeCount(const char *source) {
     return n;
 }
 
+int rshared_includeValue(const char *source, int i) {
+    load();
+    int n = 0;
+    int k = 0;
+    while (k < gNMap) {
+        if (strcmp(gMap[k].source, source) == 0 && strcmp(gMap[k].kind, "include") == 0) {
+            if (n == i) { return gMap[k].op; }
+            n += 1;
+        }
+        k += 1;
+    }
+    return -1;
+}
+
 bool rshared_runnerExcludes(const char *runner, const char *source, const char *token) {
     load();
     int i = 0;

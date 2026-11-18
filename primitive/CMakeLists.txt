@@ -86,10 +86,11 @@ if(GMP_LIBRARY)
 # MSVC-backend local-test lever. Concerns not yet converted pass via the
 # __int128 fallback; each lands real synth coverage as its body is converted.
 set(GMP_ORACLE_TESTS
-    test_tier0 test_u128 test_u256add test_u256mul test_tables test_mulpow10
-    test_shift test_length test_div128 test_u256divrem64 test_divpow10 test_strip
-    test_divpow10_recipmul test_divpow10_recipmul192 test_divpow10_recipmul256 test_primitive_mg
-    test_pow10_accessors test_calcdigitlen test_cmp256 test_u256double test_div192 test_u320)
+    test_tier0 test_u128_arith test_primitive_tables test_u128_div10 test_u128_div_rem
+    test_u256_add_sub test_u256_mul test_u256_shift test_u256_div_rem64 test_calc_bit_len_digit_len
+    test_mul_pow10 test_u128_strip_trailing_zero_digits test_div_pow10_recip_mul128
+    test_barrett_div_rem_pow10 test_u256_div test_u256_div_mg test_reciprocal_div_mg
+    test_div_pow10_recip_mul256 test_div192 test_u320)
 foreach(t ${GMP_ORACLE_TESTS})
     add_executable(${t} tests/${t}.c)
     target_link_libraries(${t} PRIVATE primitive ${GMP_LIBRARY})
@@ -112,13 +113,3 @@ target_link_libraries(test_residue PRIVATE primitive)
 target_compile_definitions(test_residue PRIVATE VERIFY_ENABLED=1)
 add_test(NAME test_residue COMMAND test_residue)
 
-# Fork-based death tests: each trap runs in a child checked for abnormal exit.
-# POSIX fork() -- skipped on Windows (the MSVC CI relies on the Rosetta suite).
-if(NOT WIN32)
-foreach(t test_u256add_trap test_u256mul_trap test_mulpow10_trap test_div_trap)
-    add_executable(${t} tests/${t}.c)
-    target_link_libraries(${t} PRIVATE primitive)
-    target_compile_definitions(${t} PRIVATE VERIFY_ENABLED=1)
-    add_test(NAME ${t} COMMAND ${t})
-endforeach()
-endif() # NOT WIN32

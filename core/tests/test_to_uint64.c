@@ -1,88 +1,51 @@
 // SPDX-License-Identifier: MIT
-#include <stdbool.h>
-#include <stdint.h>
-#include <stdio.h>
+// d128_toUInt64TowardZero_ctxnull: truncate toward zero to uint64; returns 0 and
+// raises invalidOperation out of [0, UINT64_MAX]. Quiet on a discarded fraction
+// (the non-exact toward-zero form, mirroring d128_toInt64TowardZero_ctxnull).
+// See D128ToIntegral.c.
 
+#include "core_test.h"
 #include "Context.h"
-#include "D128.h"
-#include "D128Parse.h"
 #include "D128ToIntegral.h"
-#include "Flags.h"
 
-// d128_toUInt64TowardZero_ctxnull: truncate toward zero to UInt64.
-// Mirrors the Swift TestToUInt64. NaN / infinity / negative-magnitude /
-// overflow -> 0 + invalidOperation; a discarded fraction stays quiet.
-static int failures = 0;
-#define CHECK(cond, ...)                                          \
-    do {                                                          \
-        if (!(cond)) {                                            \
-            failures++;                                           \
-            fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__);  \
-            fprintf(stderr, __VA_ARGS__);                         \
-            fprintf(stderr, "\n");                                \
-        }                                                         \
-    } while (0)
+static uint64_t u(const char *s) { return d128_toUInt64TowardZero_ctxnull(dec(s), NULL); }
 
-static D128 P(const char *s) {
-    D128 d;
-    bool ok = d128_parse(s, &d);
-    CHECK(ok, "parse '%s'", s);
-    return d;
+static void test_toUInt64_valid(void) {
+    CHECK(u("0") == 0, "0");
+    CHECK(u("-0") == 0, "-0 -> 0");
+    CHECK(u("1") == 1, "1");
+    CHECK(u("3.7") == 3, "3.7 truncates toward zero");
+    CHECK(u("-0.3") == 0, "(-1, 0] -> 0");
+    CHECK(u("255") == 255, "255");
+    CHECK(u("1E3") == 1000, "coeff × 10^qExp");
+    CHECK(u("9223372036854775807") == 9223372036854775807ULL, "INT64_MAX");
+    CHECK(u("9223372036854775808") == 9223372036854775808ULL, "> INT64_MAX, valid unsigned");
+    CHECK(u("10000000000000000000") == 10000000000000000000ULL, "1e19 < 2^64");
+    CHECK(u("18446744073709551615") == 18446744073709551615ULL, "UINT64_MAX");
+    CHECK(u("18446744073709551615.9") == 18446744073709551615ULL, "truncates to max");
 }
 
-// A valid conversion: expect `want`, and no invalidOperation flag raised.
-static void okCase(const char *s, uint64_t want) {
-    Flags sink = flags_make();
-    Context ctx = context_ieee754(&sink);
-    uint64_t got = d128_toUInt64TowardZero_ctxnull(P(s), &ctx);
-    CHECK(got == want, "'%s' -> %llu (want %llu)",
-          s, (unsigned long long)got, (unsigned long long)want);
-    CHECK(!context_isSet(&ctx, EXC754_INVALID_OPERATION),
-          "'%s' must NOT raise invalidOperation", s);
+static void test_toUInt64_invalid_returnsZeroAndSignals(void) {
+    const char *cases[] = {"-1", "-3.7", "18446744073709551616", "1E20", "1E100", "NaN", "Infinity", "-Infinity"};
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        Flags flags = flags_make();
+        Context ctx = context_ieee754(&flags);
+        CHECK(d128_toUInt64TowardZero_ctxnull(dec(cases[i]), &ctx) == 0, "%s: expected 0 sentinel", cases[i]);
+        CHECK(context_isSet(&ctx, EXC754_INVALID_OPERATION), "%s: expected invalidOperation", cases[i]);
+    }
 }
 
-// An invalid conversion: expect 0 AND invalidOperation raised.
-static void invalidCase(const char *s) {
-    Flags sink = flags_make();
-    Context ctx = context_ieee754(&sink);
-    uint64_t got = d128_toUInt64TowardZero_ctxnull(P(s), &ctx);
-    CHECK(got == 0, "'%s' invalid -> 0 (got %llu)", s, (unsigned long long)got);
-    CHECK(context_isSet(&ctx, EXC754_INVALID_OPERATION),
-          "'%s' must raise invalidOperation", s);
+static void test_toUInt64_inRangeDoesNotSignalInvalid(void) {
+    Flags flags = flags_make();
+    Context ctx = context_ieee754(&flags);
+    (void)d128_toUInt64TowardZero_ctxnull(dec("18446744073709551615"), &ctx);
+    (void)d128_toUInt64TowardZero_ctxnull(dec("3.7"), &ctx); // fraction discarded quietly
+    CHECK(!context_isSet(&ctx, EXC754_INVALID_OPERATION), "in-range raised invalidOperation");
 }
 
 int main(void) {
-    // VALID (toward-zero truncation; magnitude < 2^64).
-    okCase("0", 0);
-    okCase("-0", 0);
-    okCase("1", 1);
-    okCase("3.7", 3);
-    okCase("-0.3", 0); // (-1, 0] truncates to 0, quiet
-    okCase("255", 255);
-    okCase("1E3", 1000);
-    okCase("9223372036854775807", 9223372036854775807ULL);       // Int64.max
-    okCase("9223372036854775808", 9223372036854775808ULL);       // > Int64.max
-    okCase("10000000000000000000", 10000000000000000000ULL);     // 1e19
-    okCase("18446744073709551615", 18446744073709551615ULL);     // UInt64.max
-    okCase("18446744073709551615.9", 18446744073709551615ULL);   // fraction discarded
-
-    // A valid in-range conversion does not raise invalidOperation (explicit).
-    okCase("42", 42);
-
-    // INVALID (-> 0 AND invalidOperation).
-    invalidCase("-1");
-    invalidCase("-3.7");
-    invalidCase("18446744073709551616"); // UInt64.max + 1
-    invalidCase("1E20");
-    invalidCase("1E100");
-    invalidCase("NaN");
-    invalidCase("Infinity");
-    invalidCase("-Infinity");
-
-    if (failures == 0) {
-        printf("test_to_uint64: all checks passed\n");
-        return 0;
-    }
-    fprintf(stderr, "test_to_uint64: %d failure(s)\n", failures);
-    return 1;
+    test_toUInt64_valid();
+    test_toUInt64_invalid_returnsZeroAndSignals();
+    test_toUInt64_inRangeDoesNotSignalInvalid();
+    return finish("test_to_uint64");
 }

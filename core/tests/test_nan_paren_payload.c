@@ -69,12 +69,9 @@ static void checkRendersBare(const char *input, const char *expected) {
           expected);
 }
 
-int main(void) {
+// The parenthesised form encodes identically to the bare form.
+static void test_parenFormEqualsBareForm(void) {
     const size_t pairCount = sizeof(equivalentPairs) / sizeof(equivalentPairs[0]);
-    const size_t rejectCount = sizeof(rejects) / sizeof(rejects[0]);
-    const size_t bareCount = sizeof(bareStillAccepted) / sizeof(bareStillAccepted[0]);
-
-    // --- The parenthesised form encodes identically to the bare form. ---
     for (size_t i = 0; i < pairCount; i++) {
         const char *paren = equivalentPairs[i][0];
         const char *bare = equivalentPairs[i][1];
@@ -87,30 +84,40 @@ int main(void) {
             CHECK(d128_bitwiseEQ(p, b), "\"%s\" and \"%s\" must encode identically", paren, bare);
         }
     }
+}
 
-    // --- The malformed spellings are rejected. ---
+// The malformed spellings are rejected.
+static void test_rejectsMalformedParenPayload(void) {
+    const size_t rejectCount = sizeof(rejects) / sizeof(rejects[0]);
     for (size_t i = 0; i < rejectCount; i++) {
         D128 d;
         CHECK(!d128_parse(rejects[i], &d), "d128_parse(\"%s\") expected to fail, but succeeded",
               rejects[i]);
     }
+}
 
-    // --- Restructuring the digit loop must not regress the bare spellings. ---
+// Restructuring the digit loop must not regress the bare spellings.
+static void test_bareSpellingsStillParse(void) {
+    const size_t bareCount = sizeof(bareStillAccepted) / sizeof(bareStillAccepted[0]);
     for (size_t i = 0; i < bareCount; i++) {
         D128 d;
         CHECK(d128_parse(bareStillAccepted[i], &d), "d128_parse(\"%s\") expected to succeed",
               bareStillAccepted[i]);
     }
+}
 
-    // --- Rendering never emits parentheses. ---
+// Rendering never emits parentheses.
+static void test_rendersBare(void) {
     checkRendersBare("NaN(123)", "NaN123");
     checkRendersBare("-sNaN(45)", "-sNaN45");
     checkRendersBare("NaN(0001)", "NaN1");
     checkRendersBare("NaN(0)", "NaN");
+}
 
-    // --- The 33-digit limit counts digits AS WRITTEN, inside the parentheses
-    // exactly as it counts bare ones: 34 digits is non-canonical and reads as
-    // payload zero (IEEE 754-2019 §3.5.2). ---
+// The 33-digit limit counts digits AS WRITTEN, inside the parentheses exactly
+// as it counts bare ones: 34 digits is non-canonical and reads as payload zero
+// (IEEE 754-2019 §3.5.2).
+static void test_digitLimitCountsAsWritten(void) {
     {
         char paren33[64], bare33[64], paren34[64];
         int n = 0;
@@ -145,7 +152,14 @@ int main(void) {
                   "34-digit payload is non-canonical and reads as zero");
         }
     }
+}
 
+int main(void) {
+    test_parenFormEqualsBareForm();
+    test_rejectsMalformedParenPayload();
+    test_bareSpellingsStillParse();
+    test_rendersBare();
+    test_digitLimitCountsAsWritten();
     if (failures == 0) {
         printf("nan_paren_payload: all checks passed\n");
         return 0;

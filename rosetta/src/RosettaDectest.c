@@ -233,7 +233,7 @@ bool dt_parseLine(DectestEnv *env, const char *line, RosettaCase *out) {
     // Parse-time vector filters + stage-1 operator partition, from the shared
     // data (resources/rosetta/dectest.map): the `precision` scope rule, then the
     // include map, matched lower-cased. (This parser applies the `rounding` and
-    // `null-operand` scope rules itself; test_rosetta_shared checks they agree
+    // `null-operand` scope rules itself; test_rosetta_coverage checks they agree
     // with the data.) A token runner.exclude lists for this runner is dropped.
     const char *precision = rshared_scope("dectest", "precision");
     if (precision == NULL || env->precision != atoi(precision)) { return false; }

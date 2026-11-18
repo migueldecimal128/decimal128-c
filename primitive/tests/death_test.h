@@ -11,6 +11,7 @@
 // and checks it did NOT exit cleanly. POSIX-only (macOS/Linux); MSVC is out of
 // scope. Each test .c defines `static int failures = 0;`.
 
+#ifndef CHECK
 #define CHECK(cond, ...)                                          \
     do {                                                          \
         if (!(cond)) {                                            \
@@ -20,6 +21,7 @@
             fprintf(stderr, "\n");                                \
         }                                                         \
     } while (0)
+#endif
 
 #define EXPECT_TRAP(label, stmt)                                       \
     do {                                                               \

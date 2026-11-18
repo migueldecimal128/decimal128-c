@@ -42,6 +42,8 @@ const char *rshared_scope(const char *source, const char *rule);
 int rshared_includeOp(const char *source, const char *token);
 bool rshared_isExcluded(const char *source, const char *token);
 int rshared_includeCount(const char *source);
+// The CanonicalOp of the i-th include entry of source (0 <= i < includeCount).
+int rshared_includeValue(const char *source, int i);
 
 // runner.exclude: true iff this port's `runner` does not run `token` of `source`.
 bool rshared_runnerExcludes(const char *runner, const char *source, const char *token);

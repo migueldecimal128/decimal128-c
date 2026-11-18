@@ -1,75 +1,60 @@
 // SPDX-License-Identifier: MIT
-#include <stdbool.h>
-#include <stdio.h>
+// Range predicates d128_fitsInt64 / d128_fitsUInt64 (rounding-independent,
+// conservative closed-interval semantics). See D128ToIntegral.c.
 
-#include "D128.h"
-#include "D128Parse.h"
+#include "core_test.h"
 #include "D128ToIntegral.h"
 
-// Range predicates d128_fitsInt64 / d128_fitsUInt64 (rounding-independent,
-// conservative closed-interval semantics). Mirrors the Swift TestFitsInt64.
-static int failures = 0;
-#define CHECK(cond, ...)                                          \
-    do {                                                          \
-        if (!(cond)) {                                            \
-            failures++;                                           \
-            fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__);  \
-            fprintf(stderr, __VA_ARGS__);                         \
-            fprintf(stderr, "\n");                                \
-        }                                                         \
+static void expectAll(bool (*f)(D128), bool want, const char *const *inputs, size_t n) {
+    for (size_t i = 0; i < n; i++) { CHECK(f(dec(inputs[i])) == want, "%s: want %d", inputs[i], want); }
+}
+
+#define EXPECT_ALL(f, want, ...)                                                     \
+    do {                                                                             \
+        const char *const in[] = {__VA_ARGS__};                                      \
+        expectAll(f, want, in, sizeof in / sizeof in[0]);                            \
     } while (0)
 
-static D128 P(const char *s) {
-    D128 d;
-    bool ok = d128_parse(s, &d);
-    CHECK(ok, "parse '%s'", s);
-    return d;
+static void test_fitsInt64_inRange(void) {
+    EXPECT_ALL(d128_fitsInt64, true, "0", "1", "-1",
+               "3.7", "-3.7",           // range only, not integrality
+               "1E-10",                 // tiny nonzero
+               "9223372036854775807",   // INT64_MAX exactly
+               "-9223372036854775808"); // INT64_MIN exactly
+}
+
+static void test_fitsInt64_outOfRange(void) {
+    EXPECT_ALL(d128_fitsInt64, false,
+               "9223372036854775808",   // INT64_MAX + 1
+               "-9223372036854775809",  // INT64_MIN - 1
+               "9223372036854775807.5", // conservative: real value > max
+               "18446744073709551615",  // UINT64_MAX (> INT64_MAX)
+               "1E100");
+}
+
+static void test_fitsInt64_nonFinite(void) { EXPECT_ALL(d128_fitsInt64, false, "NaN", "Infinity", "-Infinity"); }
+
+static void test_fitsUInt64_inRange(void) {
+    EXPECT_ALL(d128_fitsUInt64, true, "0",
+               "-0", // negative zero converts to 0
+               "1", "3.7",
+               "9223372036854775808",   // > INT64_MAX, fits UInt64
+               "18446744073709551615"); // UINT64_MAX exactly
+}
+
+static void test_fitsUInt64_rejectsNegativeAndOverflow(void) {
+    EXPECT_ALL(d128_fitsUInt64, false, "-1",
+               "-0.3",                   // negative nonzero, even though trunc -> 0
+               "18446744073709551616",   // UINT64_MAX + 1
+               "18446744073709551615.5", // conservative
+               "NaN", "Infinity");
 }
 
 int main(void) {
-    // fitsInt64 in-range (range only, not integrality).
-    CHECK(d128_fitsInt64(P("0")), "0 fits Int64");
-    CHECK(d128_fitsInt64(P("-0")), "-0 fits Int64");
-    CHECK(d128_fitsInt64(P("1")), "1 fits Int64");
-    CHECK(d128_fitsInt64(P("-1")), "-1 fits Int64");
-    CHECK(d128_fitsInt64(P("3.7")), "3.7 fits Int64");
-    CHECK(d128_fitsInt64(P("-3.7")), "-3.7 fits Int64");
-    CHECK(d128_fitsInt64(P("1E-10")), "1E-10 fits Int64");
-    CHECK(d128_fitsInt64(P("9223372036854775807")), "Int64.max fits");
-    CHECK(d128_fitsInt64(P("-9223372036854775808")), "Int64.min fits");
-
-    // fitsInt64 out-of-range.
-    CHECK(!d128_fitsInt64(P("9223372036854775808")), "Int64.max+1 does not fit");
-    CHECK(!d128_fitsInt64(P("-9223372036854775809")), "Int64.min-1 does not fit");
-    CHECK(!d128_fitsInt64(P("9223372036854775807.5")), "max+.5 conservative");
-    CHECK(!d128_fitsInt64(P("18446744073709551615")), "UInt64.max does not fit Int64");
-    CHECK(!d128_fitsInt64(P("1E100")), "1E100 does not fit");
-
-    // fitsInt64 non-finite.
-    CHECK(!d128_fitsInt64(P("NaN")), "NaN does not fit Int64");
-    CHECK(!d128_fitsInt64(P("Infinity")), "Inf does not fit Int64");
-    CHECK(!d128_fitsInt64(P("-Infinity")), "-Inf does not fit Int64");
-
-    // fitsUInt64 in-range.
-    CHECK(d128_fitsUInt64(P("0")), "0 fits UInt64");
-    CHECK(d128_fitsUInt64(P("-0")), "-0 fits UInt64"); // negative zero converts to 0
-    CHECK(d128_fitsUInt64(P("1")), "1 fits UInt64");
-    CHECK(d128_fitsUInt64(P("3.7")), "3.7 fits UInt64");
-    CHECK(d128_fitsUInt64(P("9223372036854775808")), ">Int64.max fits UInt64");
-    CHECK(d128_fitsUInt64(P("18446744073709551615")), "UInt64.max fits");
-
-    // fitsUInt64 rejects negatives and overflow.
-    CHECK(!d128_fitsUInt64(P("-1")), "-1 does not fit UInt64");
-    CHECK(!d128_fitsUInt64(P("-0.3")), "-0.3 does not fit UInt64"); // negative nonzero
-    CHECK(!d128_fitsUInt64(P("18446744073709551616")), "UInt64.max+1 does not fit");
-    CHECK(!d128_fitsUInt64(P("18446744073709551615.5")), "UInt64.max+.5 conservative");
-    CHECK(!d128_fitsUInt64(P("NaN")), "NaN does not fit UInt64");
-    CHECK(!d128_fitsUInt64(P("Infinity")), "Inf does not fit UInt64");
-
-    if (failures == 0) {
-        printf("test_fits_int64: all checks passed\n");
-        return 0;
-    }
-    fprintf(stderr, "test_fits_int64: %d failure(s)\n", failures);
-    return 1;
+    test_fitsInt64_inRange();
+    test_fitsInt64_outOfRange();
+    test_fitsInt64_nonFinite();
+    test_fitsUInt64_inRange();
+    test_fitsUInt64_rejectsNegativeAndOverflow();
+    return finish("test_fits_int64");
 }

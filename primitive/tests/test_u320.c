@@ -350,6 +350,27 @@ static void test_recipmulBoundaryAndRandomEveryK(void) {
     mpz_clears(xHi, d, half, x, b, t, NULL);
 }
 
+// A remainder of 2^j, j < k - 1, lies wholly in the bits the kernel strips, so
+// only the sticky bit distinguishes it from an exact quotient.
+static void test_recipmulStrippedBitsSticky(void) {
+    mpz_t d, base, x;
+    mpz_inits(d, base, x, NULL);
+    const unsigned long cfs[] = {0, 1, 7, 12345};
+    for (int k = 2; k <= 96; k++) {
+        ten(d, k);
+        for (int c = 0; c < 4; c++) {
+            mpz_mul_ui(base, d, cfs[c]);
+            for (int j = 0; j < k - 1; j++) {
+                mpz_set_ui(x, 1);
+                mpz_mul_2exp(x, x, (unsigned long)j);
+                mpz_add(x, x, base);
+                checkDivPow10(x, k); // skips x >= 10^96
+            }
+        }
+    }
+    mpz_clears(d, base, x, NULL);
+}
+
 static void test_divPow10Wrappers(void) {
     mpz_t t;
     mpz_init(t);
@@ -573,6 +594,7 @@ int main(void) {
     RUN(test_digitLenAndComparesEveryK);
     RUN(test_residuesAgainstPow10AndDivisor);
     RUN(test_recipmulBoundaryAndRandomEveryK);
+    RUN(test_recipmulStrippedBitsSticky);
     RUN(test_divPow10Wrappers);
     RUN(test_divRem320_160Random);
     RUN(test_divRem320_160AddBackAndAllOnesLimb);
