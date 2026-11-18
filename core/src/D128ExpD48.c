@@ -68,20 +68,15 @@ bool ambiguousScaled(Scaled s, U320 e) { return d48_ambiguous(d48_u320(s.z), d48
 bool exp10Trivial(bool sign, D48 xd, Round rounding, Context *ctxnull, D128 *out) {
     int64_t l = d48_toLongOrMin(xd);
     if (l != INT64_MIN) {
-        if (l > 6144) {
-            *out = finalizeOverflow_ctxnull(sign, rounding, ctxnull);
-        } else if (l < -6176) {
-            *out = finalizeUnderflowFullySwamped(sign, rounding, ctxnull);
-        } else {
-            U128 one = {.dw0 = 1, .dw1 = 0};
-            *out = finalize_128_ctxnull(sign, (int)l, one, RESIDUE_EXACT, rounding, ctxnull);
-        }
+        if (l > 6144) { *out = finalizeOverflow_ctxnull(sign, rounding, ctxnull); return true; }
+        if (l < -6176) { *out = finalizeUnderflowFullySwamped(sign, rounding, ctxnull); return true; }
+        *out = finalize_128_ctxnull(sign, (int)l, fromLoHi_128_64x64(1, 0), RESIDUE_EXACT, rounding, ctxnull);
         return true;
     }
     int64_t nLong = d48_toLongOrMin(d48_roundToIntegralTiesToAway(xd));
     if (nLong == INT64_MIN) {
-        *out = (d48_signFlag(xd)) ? finalizeUnderflowFullySwamped(sign, rounding, ctxnull)
-                                  : finalizeOverflow_ctxnull(sign, rounding, ctxnull);
+        if (d48_signFlag(xd)) { *out = finalizeUnderflowFullySwamped(sign, rounding, ctxnull); return true; }
+        *out = finalizeOverflow_ctxnull(sign, rounding, ctxnull);
         return true;
     }
     if (nLong > 6200) {

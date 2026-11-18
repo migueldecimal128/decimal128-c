@@ -290,8 +290,10 @@ static D128 expM1Kernel(Scaled s, bool isExp10m1, D48 xd, Round rounding, Contex
     U320 e = add_320_320x320(mulPow10_320(E_EXP_D48, shift), u320_fromDw0(1));
     if (d48_ambiguous48(r, e)) {
         if (d48_sciExp(bigS) < TINY_SCI_EXP) { return minusOnePlusTiny(rounding, ctxnull); }
-        D128 v;
-        if (isExp10m1 && nearNegativeInteger(xd, rounding, ctxnull, &v)) { return v; }
+        if (isExp10m1) {
+            D128 v;
+            if (nearNegativeInteger(xd, rounding, ctxnull, &v)) { return v; }
+        }
     }
     return d48_forceInexact(finalizeD48_ctxnull(r, rounding, ctxnull), ctxnull);
 }
