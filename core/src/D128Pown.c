@@ -20,6 +20,10 @@
 #include "U256Mul.h"          // mul_256_128x128
 #include "Verify.h"
 
+static const D128 D128_TEN = {.ubdLo64 = 10, .ubdHi64 = 0};
+
+static const D128 D128_ONE = {.ubdLo64 = 1, .ubdHi64 = 0};
+
 // IEEE 754-2019 §9.2 pown -- ported from the Swift reference (D128Pown.swift):
 // left-to-right binary exponentiation in the 48-digit D48 domain with a single
 // final round (n >= 3 and n <= -2; n <= -2 first tries the exact 2^a / 5^b
@@ -115,7 +119,7 @@ static D128 pownFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
     bool negative = d128_signFlag(x) && (n & 1) != 0;
 
     // |x| == 1: result is +-1 carrying the preferred exponent n*Q(x), clamped to [-33, 0].
-    if (cmpMagFnzFnz(x, d128_fromInt64(1)) == 0) {
+    if (cmpMagFnzFnz(x, D128_ONE) == 0) {
         int64_t q = d128_qExp(x);
         int64_t nq = (int64_t)n * q; // |n| < 2^31: cannot overflow
         int resultQExp = (int)imax(imin(nq, 0), -33);
@@ -123,7 +127,7 @@ static D128 pownFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
     }
 
     // |x| == 10: an exact power of ten, carrying the preferred cohort exponent.
-    if (cmpMagFnzFnz(x, d128_fromInt64(10)) == 0) {
+    if (cmpMagFnzFnz(x, D128_TEN) == 0) {
         if (n > 6144) {
             return finalizeOverflow_ctxnull(negative, rounding, ctxnull);
         }
@@ -149,9 +153,9 @@ static D128 pownFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
         int64_t estimatedResultExp = (int64_t)d128_sciExp(x) * (int64_t)absPow;
         if (estimatedResultExp < 6100) {
             D128 raised = pownFNZ(x, absPow, rounding, ctxnull);
-            return d128_divide_rnd_ctxnull(d128_fromInt64(1), raised, rounding, ctxnull);
+            return d128_divide_rnd_ctxnull(D128_ONE, raised, rounding, ctxnull);
         }
-        D128 reciprocal = d128_divide_rnd_ctxnull(d128_fromInt64(1), x, rounding, ctxnull);
+        D128 reciprocal = d128_divide_rnd_ctxnull(D128_ONE, x, rounding, ctxnull);
         return pownFNZ(reciprocal, absPow, rounding, ctxnull);
     }
 

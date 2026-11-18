@@ -30,6 +30,12 @@
 #include "U320Mul.h"              // mulPow10_320
 #include "Verify.h"
 
+static const D48 D48_EXP10M1_MINUS_ONE = {.coeffDw0 = 50, .coeffDw1 = 0, .coeffDw2 = 0, .qExpAndSignBit = 0};
+
+static const D48 D48_EXP10M1_OVERFLOW = {.coeffDw0 = 6200, .coeffDw1 = 0, .coeffDw2 = 0, .qExpAndSignBit = 0};
+
+static const D128 D128_LOGP1_ONE = {.ubdLo64 = 1, .ubdHi64 = 0};
+
 // Log family, L = ln(1 + x): |x| < 10^-5 runs the log1p series on x (exact in
 // D48, accurate relative to x however small); otherwise t = 1 + x is formed in
 // D48 -- exact for 10^-5 <= |x| < 10^48 -- and d48_logMagnitude(t) sees t - 1 = x
@@ -128,7 +134,7 @@ static D128 logP1Dispatch(D128 x, int base, Round rounding, Context *ctxnull) {
     if (d128_isFIN(x)) {
         if (d128_isZER(x)) { return x; }
         if (d128_signFlag(x)) {
-            int cmp = cmpMagFnzFnz(x, d128_fromInt64(1));
+            int cmp = cmpMagFnzFnz(x, D128_LOGP1_ONE);
             if (cmp == 0) { return ctxSignalDivByZero_ctxnull(ctxnull, true); }
             if (cmp > 0) { return ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_LOG_OF_NEG_NUMBER, D128_QNAN0); }
         }
@@ -252,7 +258,7 @@ static D128 expM1FNZ(D128 x, Round rounding, Context *ctxnull) {
         }
         return d48_forceInexact(finalizeD48_ctxnull(r, rounding, ctxnull), ctxnull);
     }
-    return expM1Kernel(expScaled_d48(x), false, d48_fromInt32(0), rounding, ctxnull);
+    return expM1Kernel(expScaled_d48(x), false, D48_ZERO, rounding, ctxnull);
 }
 
 // 10^x - 1 for a finite non-zero x.
@@ -260,10 +266,10 @@ static D128 exp10M1FNZ(D128 x, Round rounding, Context *ctxnull) {
     if (d128_isExactIntegral(x)) { return exp10M1Integer(x, rounding, ctxnull); }
     bool neg = d128_signFlag(x);
     D48 xd = d48_fromD128(x, neg);
-    if (!neg && (d48_cmpMag(xd, d48_fromInt32(6200)) > 0)) {
+    if (!neg && (d48_cmpMag(xd, D48_EXP10M1_OVERFLOW) > 0)) {
         return finalizeOverflow_ctxnull(false, rounding, ctxnull); // x > 6200
     }
-    if (neg && (d48_cmpMag(xd, d48_fromInt32(50)) > 0)) {
+    if (neg && (d48_cmpMag(xd, D48_EXP10M1_MINUS_ONE) > 0)) {
         return minusOnePlusTiny(rounding, ctxnull); // x < -50
     }
     if (d128_sciExp(x) < SERIES_SCI_EXP) {

@@ -23,6 +23,8 @@
 #include "U320Mul.h"            // mulPow10_320
 #include "Verify.h"
 
+static const D128 D128_ROOTN_ONE = {.ubdLo64 = 1, .ubdHi64 = 0};
+
 // Swift's Int << wraps; a C left shift of a negative or overflowing int64_t is undefined.
 static int64_t shl(int64_t v, int n) { return (int64_t)((uint64_t)v << n); }
 
@@ -111,7 +113,7 @@ static D128 rootnFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
             i += 1;
         }
         if (n < 0) {
-            z = d128_divide_rnd_ctxnull(d128_fromInt64(1), z, rounding, ctxnull);
+            z = d128_divide_rnd_ctxnull(D128_ROOTN_ONE, z, rounding, ctxnull);
         }
         return z;
     }

@@ -22,6 +22,8 @@
 #include "U320Isqrt.h"              // isqrt_320
 #include "U320Mul.h"                // mulPow10_320
 
+static const D128 D128_POW_ONE = {.ubdLo64 = 1, .ubdHi64 = 0};
+
 // Ported from the Swift reference (D128Pow.swift). Integer exponents in int32
 // delegate to d128_pown; a larger integer y keeps x's sign iff y is odd
 // (powHugeIntegerY). The finite-nonzero transcendental core computes
@@ -78,7 +80,7 @@ D128 d128_pow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
     if (d128_isNAN(x) || d128_isNAN(y)) {
         // pow(1, qNaN) = 1 with no exception (IEEE 754-2019 §9.2).
         if (d128_isFNZ(x) && !d128_signFlag(x) && d128_isQNAN(y) &&
-            cmpMagFnzFnz(x, d128_fromInt64(1)) == 0) {
+            cmpMagFnzFnz(x, D128_POW_ONE) == 0) {
             return d128_fromInt64(1);
         }
         return ctxNanOperand2_ctxnull(ctxnull, x, y);
@@ -122,7 +124,7 @@ static D128 powHugeIntegerY(D128 x, D128 y, Round rounding, Context *ctxnull) {
         return (yNeg) ? d128_zero(neg, 0) : d128_infinity(neg);
     }
     // |x| == 1: pown's cohort, clamp(y*Q(x), -33, 0); |y| >= 2^31 and Q(x) <= 0.
-    if (cmpMagFnzFnz(x, d128_fromInt64(1)) == 0) {
+    if (cmpMagFnzFnz(x, D128_POW_ONE) == 0) {
         int q = (d128_qExp(x) < 0 && !yNeg) ? -33 : 0;
         return d128_oneWithQExp(neg, q);
     }
@@ -140,7 +142,7 @@ static D128 powInfFnz(D128 y) {
 }
 
 static D128 powFnzInf(D128 x, D128 y) {
-    if (d128_isFNZ(x) && cmpMagFnzFnz(x, d128_fromInt64(1)) == 0) { return d128_fromInt64(1); }
+    if (d128_isFNZ(x) && cmpMagFnzFnz(x, D128_POW_ONE) == 0) { return d128_fromInt64(1); }
     bool xLessThanOne = d128_isFNZ(x) && d128_sciExp(x) < 0;
     bool yNeg = d128_signFlag(y);
     return (xLessThanOne != yNeg) ? d128_zero(false, 0) : D128_POS_INFINITY;

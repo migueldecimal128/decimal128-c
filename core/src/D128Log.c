@@ -42,7 +42,7 @@ static D128 logDispatch(D128 x, bool isLog10, Round rounding, Context *ctxnull) 
             return ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_LOG_OF_NEG_NUMBER, D128_QNAN0);
         }
         if (isLog10 && isExactPowerOf10(x)) {
-            return d128_fromInt64Value(d128_sciExp(x)); // log10(10^n) = n exactly
+            return d128_fromInt64(d128_sciExp(x)); // log10(10^n) = n exactly
         }
         return logImplFNZ(x, isLog10, rounding, ctxnull);
     }

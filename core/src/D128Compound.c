@@ -16,6 +16,10 @@
 #include "U320Pow10.h"            // digitLen_320
 #include "Verify.h"
 
+static const D48 D48_COMPOUND_ONE = {.coeffDw0 = 1, .coeffDw1 = 0, .coeffDw2 = 0, .qExpAndSignBit = 0};
+
+static const D128 D128_COMPOUND_ONE = {.ubdLo64 = 1, .ubdHi64 = 0};
+
 static int64_t imin(int64_t a, int64_t b) { return (a < b) ? a : b; }
 static int64_t imax(int64_t a, int64_t b) { return (a > b) ? a : b; }
 
@@ -74,7 +78,7 @@ static D128 compoundFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
     int span = compoundOnePlusXSpan(x);
     if (span <= 34) {
         // 1 + x is an exact D128: the add below never rounds.
-        D128 t = d128_add_rnd_ctxnull(d128_fromInt64(1), x, rounding, ctxnull);
+        D128 t = d128_add_rnd_ctxnull(D128_COMPOUND_ONE, x, rounding, ctxnull);
         if (d128_signFlag(t) && !d128_isZER(t)) {
             return ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_COMPOUND_X_LT_NEG_ONE, D128_QNAN0); // x < -1
         }
@@ -84,14 +88,14 @@ static D128 compoundFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
     }
     // t = 1 + x in D48. Rounding to 48 digits never changes the sign or makes a
     // non-zero sum zero, so the sign and zero tests below are exact.
-    D48 t = d48_add(d48_fromInt32(1), d48_fromD128(x, d128_signFlag(x)));
+    D48 t = d48_add(D48_COMPOUND_ONE, d48_fromD128(x, d128_signFlag(x)));
     if (d48_signFlag(t) && !d48_isZero(t)) {
         return ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_COMPOUND_X_LT_NEG_ONE, D128_QNAN0); // x < -1
     }
     if (n == 0) { return d128_fromInt64(1); }
     if (d48_isZero(t)) { return compoundMinusOne(x, n, ctxnull); }
     if (n == 1) {
-        return d128_add_rnd_ctxnull(d128_fromInt64(1), x, rounding, ctxnull); // one rounding already
+        return d128_add_rnd_ctxnull(D128_COMPOUND_ONE, x, rounding, ctxnull); // one rounding already
     }
     if (span > D48_DIGITS) {
         t = compoundRoundToOdd(x, t);
@@ -163,7 +167,7 @@ static int compoundOnePlusXSpan(D128 x) {
 // (t - 1 has at most 34 digits); the outer one only needs its sign, which
 // rounding keeps.
 static D48 compoundRoundToOdd(D128 x, D48 t48) {
-    D48 one = d48_fromInt32(1);
+    D48 one = D48_COMPOUND_ONE;
     D48 x48 = d48_fromD128(x, d128_signFlag(x));
     D48 r = (d128_sciExp(x) >= D48_DIGITS)
         ? d48_subtract(one, d48_subtract(t48, x48))
