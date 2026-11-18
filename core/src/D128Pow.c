@@ -52,6 +52,8 @@ static U128 divSmall(U128 c, int64_t d, int64_t *rem);
 static int ctz128(U128 c);
 static bool mulBelow10e34(U128 a, U128 b, U128 *out);
 static bool iroot5(U128 v, U128 *out);
+static int64_t imin(int64_t a, int64_t b) { return (a < b) ? a : b; }
+static int64_t imax(int64_t a, int64_t b) { return (a > b) ? a : b; }
 static U128 isqrt_u128(U128 v);
 static bool d128_isOddIntegral(D128 x);
 
@@ -165,9 +167,7 @@ static int powPreferredQExp(D128 x, D128 y) {
     D48 prod = d48_multiply(d48_fromD128(y, d128_signFlag(y)), d48_fromInt32(qX));
     D48 floored = d48_roundToIntegralTowardNegative(prod);
     int64_t l = d48_toLongOrMin(floored);
-    if (l > Q_MAX) { l = Q_MAX; }
-    if (l < Q_TINY) { l = Q_TINY; }
-    return (int)l;
+    return (int)imax(imin(l, Q_MAX), Q_TINY);
 }
 
 // pow(x, y) = 10^u, u = y*log10(x), over D48, rounded once. The D48 bound grows
@@ -199,8 +199,7 @@ static D128 powFromD48(D128 x, D128 y, int preferred, Round rounding, Context *c
     }
     if (exp10Trivial(sign, u, rounding, ctxnull, &t)) { return t; }
     Scaled s = exp10Scaled_d48(u);
-    int uDigits = d48_sciExp(u) + 1;
-    U320 uMag = mulPow10_320(u320_fromDw0(1000), (uDigits > 0) ? uDigits : 0);
+    U320 uMag = mulPow10_320(u320_fromDw0(1000), (int)imax(0, d48_sciExp(u) + 1));
     if (ambiguousScaled(s, add_320_320x320(E_EXP_D48, uMag))) {
         D128 r;
         if (powExact(x, y, preferred, rounding, ctxnull, &r)) { return r; }
@@ -315,7 +314,7 @@ static bool powExact(D128 x, D128 y, int preferred, Round rounding, Context *ctx
     }
     int64_t dd = ap - bp;
     if ((dd > 112) || (dd < -48)) { return false; } // 2^dd or 5^-dd alone is over 34 digits
-    int64_t e = (ap < bp) ? ap : bp;
+    int64_t e = imin(ap, bp);
     if ((e < -6176 - 40) || (e > 6144 + 40)) { return false; } // fully out of range: the D48 path decides
     U128 f = u128_of(1);
     if (dd >= 0) {

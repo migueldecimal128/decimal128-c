@@ -99,8 +99,11 @@ const D128 D128_NEG_INFINITY = {.ubdLo64 = 0, .ubdHi64 = INT64_C(0x7003F00000000
 
 // MARK: - Finite factories
 
+static int64_t imin(int64_t a, int64_t b) { return (a < b) ? a : b; }
+static int64_t imax(int64_t a, int64_t b) { return (a > b) ? a : b; }
+
 D128 d128_zero(bool sign, int32_t qExp) {
-    int32_t qClamped = (qExp < -6176) ? -6176 : ((qExp > 6111) ? 6111 : qExp);
+    int32_t qClamped = (int32_t)imin(imax(qExp, -6176), 6111);
     U128 zero = {.dw0 = 0, .dw1 = 0};
     return d128_fromSignQExpCoeff(sign, qClamped, zero);
 }

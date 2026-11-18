@@ -21,8 +21,9 @@ int d128_compareTotal(D128 x, D128 y) {
     int xSignMask = d128_signMask(x); // 0 or -1
     int ySignMask = d128_signMask(y);
     if (xSignMask != ySignMask) {
-        // x negative (mask -1) -> x first (-1); x non-negative (0) -> y first (+1).
-        return (xSignMask == 0) ? 1 : -1;
+        // x negative, y non-negative -> x first (-1)
+        // x non-negative, y negative -> y first (+1)
+        return (xSignMask << 1) + 1;
     }
     int cmpMag = d128_compareTotalMag(x, y);
     return negateForSign(cmpMag, xSignMask);
@@ -79,7 +80,11 @@ static int compareTotalMagNaN(D128 x, D128 y, bool xNaN, bool yNaN) {
     return cmp_int_128x128(xPayload.dw0, xPayload.dw1, yPayload.dw0, yPayload.dw1);
 }
 
-static int cmpInt(int a, int b) { return (a < b) ? -1 : ((a > b) ? 1 : 0); }
+static int cmpInt(int a, int b) {
+    if (a < b) { return -1; }
+    if (a > b) { return 1; }
+    return 0;
+}
 
 // (cmp ^ signMask) - signMask: cmp when signMask == 0, -cmp when signMask == -1.
-static int negateForSign(int cmp, int signMask) { return signMask == (0) ? cmp : -cmp; }
+static int negateForSign(int cmp, int signMask) { return (cmp ^ signMask) - signMask; }

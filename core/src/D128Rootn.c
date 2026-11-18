@@ -43,6 +43,7 @@ static bool rootnExactGeneral(D128 x, int n, U128 cy, int64_t qy, Round rounding
 static D128 rootnChain_d48(D128 x, int shifts, bool invert, Round rounding, Context *ctxnull);
 static void stripTens(U128 *c, int64_t *q);
 static int ctz128(U128 c);
+static int64_t imax(int64_t a, int64_t b) { return (a > b) ? a : b; }
 static bool twoFive(U128 cIn, int64_t *a, int64_t *b);
 static bool rootnExact(D128 x, int shifts, bool invert, D128 candidate, Round rounding, Context *ctxnull,
                        D128 *out);
@@ -138,8 +139,7 @@ static D128 rootnGeneral_d48(D128 x, int n, Round rounding, Context *ctxnull) {
         return d48_forceInexact(r, ctxnull);
     }
     Scaled s = exp10Scaled_d48(u);
-    int uDigits = d48_sciExp(u) + 1;
-    U320 uMag = mulPow10_320(u320_fromDw0(1000), (uDigits > 0) ? uDigits : 0);
+    U320 uMag = mulPow10_320(u320_fromDw0(1000), (int)imax(0, d48_sciExp(u) + 1));
     if (ambiguousScaled(s, add_320_320x320(E_EXP_D48, uMag))) {
         // An exact root lands on a 34-digit point: test the ties-to-even candidate.
         U256 c = {.dw0 = s.z.coeffDw0, .dw1 = s.z.coeffDw1, .dw2 = s.z.coeffDw2, .dw3 = 0};

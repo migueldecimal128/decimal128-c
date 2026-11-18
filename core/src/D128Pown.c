@@ -90,7 +90,7 @@ static D128 pownZER(D128 x, int n, Context *ctxnull) {
     if (n > 0) {
         // +-0, exponent scaled by n; clamp the multiplier so the product stays
         // well inside int (d128_zero clamps the exponent into range).
-        int pClamp = (n < 9999) ? n : 9999;
+        int pClamp = (int)imin(n, 9999);
         return d128_zero(resultSign, d128_qExp(x) * pClamp);
     }
     if (n < 0) {
@@ -258,9 +258,7 @@ bool pown_positiveExactCoeff(U128 cIn, int64_t n) {
 }
 
 static int saturate(int64_t v) {
-    if (v > 1000000000) { return 1000000000; }
-    if (v < -1000000000) { return -1000000000; }
-    return (int)v;
+    return (int)imax(-1000000000, imin(1000000000, v));
 }
 
 // Exact 1/x^m (m >= 1) when it exists in decimal128: true and *out set, else
