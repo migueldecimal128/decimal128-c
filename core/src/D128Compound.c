@@ -131,16 +131,15 @@ static D128 compoundPowerD48(D48 t, bool tExact, int n, Round rounding, Context 
         s = compoundStripToU128(t);
         rulesApply = (s.coeffDw2 == 0);
     }
-    U128 sc = fromLoHi_128_64x64(s.coeffDw0, s.coeffDw1);
     if (n > 0) {
-        bool exact = rulesApply && pown_positiveExactCoeff(sc, n);
+        bool exact = rulesApply && pown_positiveExactCoeff(fromLoHi_128_64x64(s.coeffDw0, s.coeffDw1), n);
         return pown_d48Positive(t, n, exact, rounding, ctxnull);
     }
     int64_t absPow = -(int64_t)n; // INT_MIN safe
     if (rulesApply) {
         // The preferred exponent is -absPow*Q(t), from t before stripping.
         D128 exact;
-        if (pown_negativeExactCoeff(false, sc, d48_qExp(s), d48_qExp(t), absPow, rounding, ctxnull, &exact)) {
+        if (pown_negativeExactCoeff(false, fromLoHi_128_64x64(s.coeffDw0, s.coeffDw1), d48_qExp(s), d48_qExp(t), absPow, rounding, ctxnull, &exact)) {
             return exact;
         }
     }

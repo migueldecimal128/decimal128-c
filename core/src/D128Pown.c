@@ -13,7 +13,7 @@
 #include "D48Fma.h"           // d48_fma
 #include "D48LogConstants.h"  // D48_LOG1P_WEIGHTS
 #include "Finalize.h"         // finalize_128_ctxnull, finalizeOverflow_ctxnull, finalizeUnderflowFullySwamped
-#include "PrimitiveTables.h"  // pow10U128
+#include "PrimitiveTables.h"  // pow10_128_dw0/dw1
 #include "Tier0.h"            // clz_int_64, ctz_int_64
 #include "U128Arith.h"        // shl/shr/mul_128, cmp_int_128x128
 #include "U128DivRem.h"       // divRem_q128r64_128x64
@@ -32,6 +32,11 @@
 // int64_t (|INT_MIN| does not fit an int; D48CWorkOrder.md Phase 4).
 
 // Forward declarations of the file-private helpers.
+
+static int64_t imin(int64_t a, int64_t b) { return (a < b) ? a : b; }
+static int64_t imax(int64_t a, int64_t b) { return (a > b) ? a : b; }
+// Trailing zero bits of a nonzero c.
+static int ctz128(U128 c) { return (c.dw0 != 0) ? ctz_int_64(c.dw0) : 64 + ctz_int_64(c.dw1); }
 
 static D128 pownINF(D128 x, int n);
 static D128 pownZER(D128 x, int n, Context *ctxnull);
@@ -111,12 +116,10 @@ static D128 pownFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
 
     // |x| == 1: result is +-1 carrying the preferred exponent n*Q(x), clamped to [-33, 0].
     if (cmpMagFnzFnz(x, d128_fromInt64(1)) == 0) {
-        int64_t prod = (int64_t)n * (int64_t)d128_qExp(x);
-        int64_t clamped = (prod < 0) ? prod : 0;
-        if (clamped < -33) {
-            clamped = -33;
-        }
-        return d128_oneWithQExp(negative, (int)clamped);
+        int64_t q = d128_qExp(x);
+        int64_t nq = (int64_t)n * q; // |n| < 2^31: cannot overflow
+        int resultQExp = (int)imax(imin(nq, 0), -33);
+        return d128_oneWithQExp(negative, resultQExp);
     }
 
     // |x| == 10: an exact power of ten, carrying the preferred cohort exponent.
@@ -128,15 +131,9 @@ static D128 pownFNZ(D128 x, int n, Round rounding, Context *ctxnull) {
             return finalizeUnderflowFullySwamped(negative, rounding, ctxnull);
         }
         int64_t preferredQExpLong = (int64_t)n * (int64_t)d128_qExp(x);
-        int64_t minPreferredQExp = (int64_t)n - 33;
-        if (minPreferredQExp < -32) {
-            minPreferredQExp = -32;
-        }
-        if (minPreferredQExp > 0) {
-            minPreferredQExp = 0;
-        }
-        int64_t preferredQExp = (preferredQExpLong > minPreferredQExp) ? preferredQExpLong : minPreferredQExp;
-        return tenPowN(negative, n, (int)preferredQExp, rounding, ctxnull);
+        int64_t minPreferredQExp = imin(imax((int64_t)n - 33, -32), 0);
+        int preferredQExp = (int)imax(preferredQExpLong, minPreferredQExp);
+        return tenPowN(negative, n, preferredQExp, rounding, ctxnull);
     }
 
     // n <= -2: |x|^|n| and the reciprocal in D48, rounded once (pownFNZ_negative_d48).
@@ -277,7 +274,7 @@ static bool pownNegativeExact(D128 x, int64_t m, Round rounding, Context *ctxnul
 
 bool pown_negativeExactCoeff(bool xSign, U128 c, int qExp, int preferredBaseQExp, int64_t m,
                              Round rounding, Context *ctxnull, D128 *out) {
-    int p2 = (c.dw0 != 0) ? ctz_int_64(c.dw0) : 64 + ctz_int_64(c.dw1);
+    int p2 = ctz128(c);
     U128 odd = shr_128_128(c.dw0, c.dw1, p2);
     int q5 = 0;
     while (true) {
@@ -287,7 +284,7 @@ bool pown_negativeExactCoeff(bool xSign, U128 c, int qExp, int preferredBaseQExp
         q5 += 1;
     }
     if (!u128_eq(odd, fromLoHi_128_64x64(1, 0))) { return false; } // c' has a prime factor other than 2 and 5
-    int t = (p2 < q5) ? p2 : q5;
+    int t = (int)imin(p2, q5);
     int64_t a = p2 - t;                // power of two left after stripping tens
     int64_t b = q5 - t;                // power of five left (a and b are not both > 0)
     int64_t e = (int64_t)qExp + t;
@@ -322,7 +319,9 @@ static D128 pownFNZ_negative_d48(D128 x, int n, Round rounding, Context *ctxnull
 
 // +-1 carrying quantum exponent qExp (in [-33, 0]); coefficient is 10^(-qExp).
 D128 d128_oneWithQExp(bool sign, int qExp) {
-    return d128_fromSignQExpCoeff(sign, qExp, pow10U128(-qExp));
+    int p = -qExp;
+    U128 coeff = fromLoHi_128_64x64(pow10_128_dw0(p), pow10_128_dw1(p));
+    return d128_fromSignQExpCoeff(sign, qExp, coeff);
 }
 
 // +-10^n with the preferred cohort exponent; finalize clamps the exponent into
@@ -331,7 +330,8 @@ static D128 tenPowN(bool sign, int n, int preferredQExp, Round rounding, Context
     int coeffExp = n - preferredQExp;
     if (coeffExp <= 0 || coeffExp > 33) {
         // coefficient 1, qExp = n
-        return finalize_128_ctxnull(sign, n, pow10U128(0), RESIDUE_EXACT, rounding, ctxnull);
+        return finalize_128_ctxnull(sign, n, fromLoHi_128_64x64(1, 0), RESIDUE_EXACT, rounding, ctxnull);
     }
-    return finalize_128_ctxnull(sign, preferredQExp, pow10U128(coeffExp), RESIDUE_EXACT, rounding, ctxnull);
+    U128 coeff = fromLoHi_128_64x64(pow10_128_dw0(coeffExp), pow10_128_dw1(coeffExp));
+    return finalize_128_ctxnull(sign, preferredQExp, coeff, RESIDUE_EXACT, rounding, ctxnull);
 }

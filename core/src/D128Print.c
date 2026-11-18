@@ -220,7 +220,21 @@ static int toEngineeringString(bool sign, int eExp, U128 u128, int digitLen,
     int expDigitLen = imax(digitLen_int_32(adjustedExpAbs), 1);
     int i;
     if (isZero) {
-        ascii[signLen + 0] = ascii_0;
+        i = signLen + 1 + ((zerExpAdjustment == 0) ? 0 : 1 + zerExpAdjustment);
+    } else {
+        int leftOfRadixPointCount = 1 + fnzExpAdjustment;
+        int decimalPointLen = (digitLen > leftOfRadixPointCount) ? 1 : 0;
+        int expAlignZeroCount = imin(imax(0, 1 + fnzExpAdjustment - digitLen), 2);
+        i = signLen + decimalPointLen + digitLen + expAlignZeroCount;
+    }
+
+    int totalLen = i + ((adjustedExp == 0) ? 0 : 1 + expSignLen + expDigitLen);
+
+    if (sign) {
+        ascii[0] = ascii_minus;
+    }
+    if (isZero) {
+        ascii[signLen] = ascii_0;
         if (zerExpAdjustment > 0) {
             ascii[signLen + 1] = ascii_dot;
             ascii[signLen + 2] = ascii_0;
@@ -228,23 +242,21 @@ static int toEngineeringString(bool sign, int eExp, U128 u128, int digitLen,
                 ascii[signLen + 3] = ascii_0;
             }
         }
-        i = signLen + 1 + ((zerExpAdjustment == 0) ? 0 : 1 + zerExpAdjustment);
     } else {
-        int expAlignZeroCount = imin(imax(0, 1 + fnzExpAdjustment - digitLen), 2);
         int leftOfRadixPointCount = 1 + fnzExpAdjustment;
         int decimalPointLen = (digitLen > leftOfRadixPointCount) ? 1 : 0;
-        int printedDigitLen = digitLen;
+        int expAlignZeroCount = imin(imax(0, 1 + fnzExpAdjustment - digitLen), 2);
 
-        u128ToASCII(printedDigitLen, u128, ascii, signLen + decimalPointLen);
-        i = signLen + decimalPointLen + printedDigitLen;
+        u128ToASCII(digitLen, u128, ascii, signLen + decimalPointLen);
 
         if (expAlignZeroCount >= 1) {
+            int startZeroIdx = signLen + decimalPointLen + digitLen;
             if (expAlignZeroCount > 1) {
-                ascii[i] = ascii_0;
-                i += 1;
+                ascii[startZeroIdx] = ascii_0;
+                ascii[startZeroIdx + 1] = ascii_0;
+            } else {
+                ascii[startZeroIdx] = ascii_0;
             }
-            ascii[i] = ascii_0;
-            i += 1;
         } else if (digitLen > leftOfRadixPointCount) {
             int j = 0;
             while (j < leftOfRadixPointCount) {
@@ -254,13 +266,13 @@ static int toEngineeringString(bool sign, int eExp, U128 u128, int digitLen,
             ascii[signLen + leftOfRadixPointCount] = ascii_dot;
         }
     }
-    if (adjustedExp == 0) {
-        return i;
+
+    if (adjustedExp != 0) {
+        ascii[i] = ascii_E;
+        ascii[i + 1] = expSign;
+        uIntToASCII(expDigitLen, adjustedExpAbs, ascii, i + 1 + expSignLen);
     }
-    ascii[i] = ascii_E; i += 1;
-    ascii[i] = expSign; i += expSignLen;
-    uIntToASCII(expDigitLen, adjustedExpAbs, ascii, i);
-    return i + expDigitLen;
+    return totalLen;
 }
 
 static int toCoefficientQExpString(bool sign, int qExp, U128 u128, int digitLen, uint8_t *ascii) {

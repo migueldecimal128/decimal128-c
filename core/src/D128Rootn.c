@@ -2,6 +2,7 @@
 #include "D128Rootn.h"
 
 #include <stddef.h> // NULL
+#include <stdlib.h> // llabs
 
 #include "D128ArithDiv.h"       // d128_divide_rnd_ctxnull
 #include "D128ExpD48.h"         // exp10Scaled_d48, ambiguousScaled, finalizeScaled, E_EXP_D48
@@ -41,6 +42,7 @@ static bool rootnExactGeneral(D128 x, int n, U128 cy, int64_t qy, Round rounding
                               D128 *out);
 static D128 rootnChain_d48(D128 x, int shifts, bool invert, Round rounding, Context *ctxnull);
 static void stripTens(U128 *c, int64_t *q);
+static int ctz128(U128 c);
 static bool twoFive(U128 cIn, int64_t *a, int64_t *b);
 static bool rootnExact(D128 x, int shifts, bool invert, D128 candidate, Round rounding, Context *ctxnull,
                        D128 *out);
@@ -193,7 +195,7 @@ static bool rootnExactGeneral(D128 x, int n, U128 cy, int64_t qy, Round rounding
         int64_t ya, yb, xa, xb;
         if (!twoFive(yc, &ya, &yb) || !twoFive(xc, &xa, &xb)) { return false; }
         // cx*cy^m = 2^(xa + m*ya) * 5^(xb + m*yb); both exponents must be k.
-        int64_t m = -(int64_t)n;
+        int64_t m = llabs((int64_t)n);
         int64_t a = xa;
         int64_t b = xb;
         if (!yIsOne) {
@@ -240,7 +242,7 @@ static void stripTens(U128 *cIn, int64_t *qIn) {
 
 // c = 2^a * 5^b exactly: true and *a, *b set, else false.
 static bool twoFive(U128 cIn, int64_t *a, int64_t *b) {
-    int p2 = (cIn.dw0 != 0) ? ctz_int_64(cIn.dw0) : 64 + ctz_int_64(cIn.dw1);
+    int p2 = ctz128(cIn);
     U128 c = shr_128_128(cIn.dw0, cIn.dw1, p2);
     int64_t q5 = 0;
     while (true) {
@@ -318,3 +320,6 @@ static bool rootnExact(D128 x, int shifts, bool invert, D128 candidate, Round ro
 }
 
 // MARK: D48 route for general n (RootnGeneralNWorkOrder.md)
+
+// Trailing zero bits of a nonzero c.
+static int ctz128(U128 c) { return (c.dw0 != 0) ? ctz_int_64(c.dw0) : 64 + ctz_int_64(c.dw1); }

@@ -4,6 +4,7 @@
 #include "D128Pown.h" // d48_log1pSeries
 
 #include <stddef.h> // NULL
+#include <stdlib.h> // llabs
 
 #include "D128ArithCompare.h"     // cmpMagFnzFnz
 #include "D128ExpD48.h"           // Scaled, expScaled_d48, exp10Scaled_d48, E_EXP_D48
@@ -64,6 +65,8 @@ static D128 logP1Dispatch(D128 x, int base, Round rounding, Context *ctxnull);
 static D128 expM1NonFinite(D128 x, Context *ctxnull);
 static D128 logP1FNZ(D128 x, int base, Round rounding, Context *ctxnull);
 static bool logP1ExactPower(D48 t, int base, int *k);
+static int ctz128(U128 c);
+static int imax(int a, int b) { return (a > b) ? a : b; }
 static D128 expM1FNZ(D128 x, Round rounding, Context *ctxnull);
 static D128 exp10M1FNZ(D128 x, Round rounding, Context *ctxnull);
 static D128 expM1Kernel(Scaled s, bool isExp10m1, D48 xd, Round rounding, Context *ctxnull);
@@ -154,7 +157,7 @@ static D128 expM1NonFinite(D128 x, Context *ctxnull) {
 static D128 logP1FNZ(D128 x, int base, Round rounding, Context *ctxnull) {
     D48 xd = d48_fromD128(x, d128_signFlag(x));
     bool series = d128_sciExp(x) < SERIES_SCI_EXP;
-    D48 t = (series) ? d48_fromInt32(0) : d48_add(D48_ONE, xd); // 1 + x, kernel path only
+    D48 t = (series) ? D48_ZERO : d48_add(D48_ONE, xd); // 1 + x, kernel path only
     D48 l = (series) ? d48_log1pSeries(xd) : d48_logMagnitude(t, false);
     if (base == LOGP1_BASE_E) {
         // The kernel path has no rule after it, so (as ln) it skips the test.
@@ -170,11 +173,11 @@ static D128 logP1FNZ(D128 x, int base, Round rounding, Context *ctxnull) {
     D48 r = d48_divide(l, (base == LOGP1_BASE_10) ? D48_LN10 : D48_LN_TABLE[2]);
     // The series path has no rule (x/ln2, x/ln10 are irrational): only the kernel
     // path runs the test.
-    if (!series && d48_ambiguous48(r, u320_fromDw0(E_LOG_D48 + 1))) {
+    if (!series && d48_ambiguous48(r, add_320_320x320(u320_fromDw0(E_LOG_D48), u320_fromDw0(1)))) {
         if (d128_sciExp(x) < 34) {
             // 1 + x is exact (t); every exact case is below 10^34.
             int k;
-            if (logP1ExactPower(t, base, &k)) { return d128_fromInt64Value(k); }
+            if (logP1ExactPower(t, base, &k)) { return d128_fromInt64(k); }
         } else if ((base == LOGP1_BASE_10) && isExactPowerOf10(x)) {
             // RP: log10(10^k + 1) = k + 1/(10^k*ln10) - ...: k nudged up.
             return d48_nudge_320(false, 0, u320_fromDw0(d128_sciExp(x)), true, rounding, ctxnull);
@@ -195,30 +198,30 @@ static bool logP1ExactPower(D48 t, int base, int *k) {
     }
     // c' >= 2^128: neither 1, 2^k (k <= 112) nor 5^k (k <= 34)
     if ((c.dw2 | c.dw3 | c.dw4) != 0) { return false; }
+    U128 u = fromLoHi_128_64x64(c.dw0, c.dw1);
     if (base == LOGP1_BASE_10) {
-        if ((c.dw0 == 1) && (c.dw1 == 0) && (q != 0)) { *k = q; return true; }
+        if ((u.dw0 == 1) && (u.dw1 == 0) && (q != 0)) { *k = q; return true; }
         return false;
     }
     if (q == 0) {
         // t = c': a power of two other than 1
-        uint64_t lo = (uint64_t)c.dw0;
-        uint64_t hi = (uint64_t)c.dw1;
-        if ((hi == 0) && (lo <= 1)) { return false; }
-        if ((hi != 0) && (lo != 0)) { return false; }
-        uint64_t w = (hi != 0) ? hi : lo;
-        if ((w & (w - 1)) != 0) { return false; }
-        int bit = 0;
-        while ((w >> bit) != 1) { bit += 1; }
-        *k = bit + ((hi != 0) ? 64 : 0);
-        return true;
+        U128 uMinus1 = sub_128_128x128(u.dw0, u.dw1, 1, 0);
+        if (!((u.dw0 == 1) && (u.dw1 == 0)) && (((u.dw0 & uMinus1.dw0) | (u.dw1 & uMinus1.dw1)) == 0)) {
+            *k = ctz128(u);
+            return true;
+        }
+        return false;
     }
     if ((q > 0) || (q < -34)) { return false; } // c'*10^q has a factor 5; 2^k needs k >= -34
     U128 p = fromLoHi_128_64x64(1, 0);          // t = 2^q = 5^-q * 10^q
     int i = 0;
     while (i < -q) { p = mul_128_128x128(p.dw0, p.dw1, 5, 0); i += 1; } // 5^34 < 2^80
-    if ((p.dw0 == c.dw0) && (p.dw1 == c.dw1)) { *k = q; return true; }
+    if ((u.dw0 == p.dw0) && (u.dw1 == p.dw1)) { *k = q; return true; }
     return false;
 }
+
+// Trailing zero bits of a nonzero c.
+static int ctz128(U128 c) { return (c.dw0 != 0) ? ctz_int_64(c.dw0) : 64 + ctz_int_64(c.dw1); }
 
 // expm1(x) = x*sum x^(k-1)/k!, Horner in D48 (9 terms): 48 digits relative to x
 // for |x| < 10^-5.
@@ -277,8 +280,7 @@ static D128 exp10M1FNZ(D128 x, Round rounding, Context *ctxnull) {
 static D128 expM1Kernel(Scaled s, bool isExp10m1, D48 xd, Round rounding, Context *ctxnull) {
     D48 bigS = d48_fromSignQExp_64x64x64(false, d48_qExp(s.z) + s.n, s.z.coeffDw0, s.z.coeffDw1, s.z.coeffDw2);
     D48 r = d48_subtract(bigS, D48_ONE);
-    int shift = d48_sciExp(bigS) - d48_sciExp(r);
-    if (shift < 0) { shift = 0; }
+    int shift = imax(0, d48_sciExp(bigS) - d48_sciExp(r));
     U320 e = add_320_320x320(mulPow10_320(E_EXP_D48, shift), u320_fromDw0(1));
     if (d48_ambiguous48(r, e)) {
         if (d48_sciExp(bigS) < TINY_SCI_EXP) { return minusOnePlusTiny(rounding, ctxnull); }
@@ -298,8 +300,7 @@ static D128 exp10M1Integer(D128 x, Round rounding, Context *ctxnull) {
     if (k > 6145) { return finalizeOverflow_ctxnull(false, rounding, ctxnull); }
     if (k > 34) { return d48_nudge_320(false, (int)k, u320_fromDw0(1), false, rounding, ctxnull); }
     if (k < -34) { return minusOnePlusTiny(rounding, ctxnull); }
-    int absK = (int)((k < 0) ? -k : k);
-    U128 p = pow10U128(absK);
+    U128 p = fromLoHi_128_64x64(pow10_128_dw0((int)llabs(k)), pow10_128_dw1((int)llabs(k)));
     U128 nines = sub_128_128x128(p.dw0, p.dw1, 1, 0);
     return (k > 0) ? d128_fromSignQExpCoeff(false, 0, nines) : d128_fromSignQExpCoeff(true, (int32_t)k, nines);
 }
