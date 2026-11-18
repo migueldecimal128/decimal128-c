@@ -11,13 +11,15 @@
 // RRMP10), selected by pow10 and dividend digit length. Returns the 128-bit
 // quotient and the residue of the digits shifted out to the right.
 
-// Requires 1 <= pow10 < digitLen(x).
+// x / 10^pow10 with the residue of the discarded digits. Requires 1 <= pow10 <
+// digitLen(x).
 Quot128Residue div_128_pow10_q128res(U128 x, int pow10);
 
-// Tolerant entry point: pow10 in 0..13000, any relation to digitLen.
+// x / 10^pow10 with the residue of the discarded digits. Tolerant entry point:
+// pow10 in 0...13000, in any relation to digitLen(x).
 Quot128Residue div_128_pow10_checked_q128res(U128 x, int pow10);
 
-// 256-bit dispatch (serves wide arithmetic products via finalize_256).
+// currently only used by AddWide
 Quot256Residue div_256_pow10_q256res(U256 x, int pow10);
 Quot128Residue div_256_pow10_q128res(U256 x, int pow10);
 Quot256Residue div_256_pow10_checked_q256res(U256 x, int pow10);

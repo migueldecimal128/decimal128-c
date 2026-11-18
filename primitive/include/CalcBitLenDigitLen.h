@@ -17,9 +17,8 @@ int bitLen_int_256(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3);
 int digitLen_int_256(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3);
 int digitLen_int_256_withBitLen(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3, int bitLen);
 
-// Decimal digit length of a small non-negative scalar (qExp etc.). Same
-// (bitLen*1233)>>12 estimate + one POW10 compare as the 128-bit form; D6
-// platform-local decomposition. Used by D128Print.
+// Decimal digit length of a small non-negative scalar (qExp etc.): the same
+// (bitLen * 1233) >> 12 estimate plus one POW10 compare as the 128-bit form.
 int digitLen_int_32(int x);
 
 #endif

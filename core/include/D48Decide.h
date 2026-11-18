@@ -26,7 +26,7 @@ bool d48_ambiguous(U320 coeff, int qExp, U320 e);
 
 // Emit an exact result c*10^q (c with trailing zeros stripped) at the exponent
 // closest to `preferred`: pad zeros toward it, at most to 34 digits and not
-// below Etiny (IEEE 754-2019 §5.2 / the D128 ops' preferred-exponent rule).
+// below Etiny (IEEE 754-2019 Section 5.2 / the D128 ops' preferred-exponent rule).
 D128 d48_exactWithPreferred(bool sign, U128 cIn, int qIn, int preferred, Round rounding, Context *ctxnull);
 
 // Signal Inexact on a result whose D48 value happened to land on a decimal128
@@ -47,9 +47,9 @@ D128 d48_forceInexact(D128 d, Context *ctxnull);
 // Rounds 1+ (just above one) or 1- (just below) into decimal128.
 D128 d48_onePlusTiny(bool positive, Round rounding, Context *ctxnull);
 
-// round(v +- tiny) for an exact value v = +-coeff*10^qExp (coeff != 0, below
-// 10^77): v moved toward +inf (`up`) or -inf by less than any ulp, rounded once
-// into decimal128, Inexact (LogP1ExpM1WorkOrder.md §3, the nudge helper;
+// round(v +/- tiny) for an exact value v = +/-coeff*10^qExp (coeff != 0, below
+// 10^77): v moved toward +inf (`up`) or -inf by less than any ulp, rounded once into
+// decimal128, Inexact (LogP1ExpM1WorkOrder.md Section 3, the nudge helper;
 // d48_onePlusTiny is v = 1). v may be a decimal128 point, a midpoint, or any
 // other value. coeff is first scaled to at least 35 digits, so the final round
 // always drops a digit; the tiny is then a residue below coeff's last digit:

@@ -104,8 +104,8 @@ D128 d128_pow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
     return powFnzFnz(x, y, rounding, ctxnull);
 }
 
-// pow(x, y) for an integer y outside pown's int32 window (|y| >= 2^31): x's sign
-// survives iff y is odd (IEEE 754-2019 §9.2.1); +-0 and +-1 take pown's cohorts.
+// pow(x, y) for an integer y outside pown's int32_t window (|y| >= 2^31): x's sign
+// survives iff y is odd (IEEE 754-2019 Section 9.2.1); +/-0 and +/-1 take pown's cohorts.
 // A finite non-zero |x| != 1 goes through powFromD48 with the result's sign; the
 // result is never an exact decimal128 (PowHugeIntegerExponentWorkOrder.md HY-3).
 static D128 powHugeIntegerY(D128 x, D128 y, Round rounding, Context *ctxnull) {
@@ -131,16 +131,19 @@ static D128 powHugeIntegerY(D128 x, D128 y, Round rounding, Context *ctxnull) {
     return powFromD48(x, y, 0, rounding, ctxnull, neg, true);
 }
 
+// pow(+/-0, y), y finite non-integer. Sign is always positive (y can't be odd).
 static D128 powZerFnz(D128 y, Context *ctxnull) {
     if (d128_signFlag(y)) { return ctxSignalDivByZero_ctxnull(ctxnull, false); } // y < 0 -> +inf
     return d128_zero(false, 0);                                          // y > 0 -> +0
 }
 
+// pow(+/-inf, y), y finite non-integer.
 static D128 powInfFnz(D128 y) {
     if (d128_signFlag(y)) { return d128_zero(false, 0); } // y < 0 -> +0
     return D128_POS_INFINITY;                             // y > 0 -> +inf
 }
 
+// pow(x, +/-inf), x finite non-zero or +/-inf.
 static D128 powFnzInf(D128 x, D128 y) {
     if (d128_isFNZ(x) && cmpMagFnzFnz(x, D128_POW_ONE) == 0) { return d128_fromInt64(1); }
     bool xLessThanOne = d128_isFNZ(x) && d128_sciExp(x) < 0;
@@ -174,8 +177,8 @@ static int powPreferredQExp(D128 x, D128 y) {
 
 // pow(x, y) = 10^u, u = y*log10(x), over D48, rounded once. The D48 bound grows
 // with |u|: log10(x)'s relative error ~E_LOG_D48 units becomes an absolute error
-// |u|*1e-44 in u, a relative error ~2.3*|u|*1e-44 of 10^u: < 1000*|u| units. An
-// ambiguous result goes to the exact rules (powExact, then the tiny-argument
+// |u|*1e-44 in u, a relative error ~= 2.3*|u|*1e-44 of 10^u: < 1000*|u| units.
+// An ambiguous result goes to the exact rules (powExact, then the tiny-argument
 // rule); one they don't decide is rounded as is (the documented 1-ulp gap).
 // `sign` is the result's sign (true only for a negative base to an odd huge
 // integer y). `integerY`: y is an integer with |y| >= 2^31, so x^y is never an
@@ -212,14 +215,13 @@ static D128 powFromD48(D128 x, D128 y, int preferred, Round rounding, Context *c
     return finalizeScaled(sign, s.z, s.n, rounding, ctxnull);
 }
 
-// x^y when it is exactly a decimal128 value (D48ZigPrototypeWorkOrder.md §6.7),
-// for x > 0 and y not an integer; true and *out set, else false. Write y = m/n in
-// lowest terms (n = 2^a2*5^a5 >= 2) and x = 2^A*5^B*w with w coprime to 10. x^y
-// is a finite decimal iff n | A, n | B and w = r^n; then
-// x^y = 2^(A*m/n)*5^(B*m/n)*r^m. For w > 1, r >= 3 and r^m < 10^34 bound n and m
-// by 71, and m must be positive (a negative power of r doesn't terminate).
-// Integer operations only; the result takes the exponent closest to `preferred`
-// (pow's preferred exponent).
+// x^y when it is exactly a decimal128 value (D48ZigPrototypeWorkOrder.md Section 6.7),
+// for x > 0 and y not an integer; false (no result) otherwise. Write y = m/n in lowest terms
+// (n = 2^a2*5^a5 >= 2) and x = 2^A*5^B*w with w coprime to 10. x^y is a finite
+// decimal iff n | A, n | B and w = r^n; then x^y = 2^(A*m/n)*5^(B*m/n)*r^m. For
+// w > 1, r >= 3 and r^m < 10^34 bound n and m by 71, and m must be positive (a
+// negative power of r doesn't terminate). Integer operations only; the result
+// takes the exponent closest to `preferred` (pow's preferred exponent).
 static bool powExact(D128 x, D128 y, int preferred, Round rounding, Context *ctxnull, D128 *out) {
     // y = +-cy*10^-k with cy free of trailing zeros, then reduced to m/n.
     U128 cy = d128_u128(y);
@@ -356,8 +358,8 @@ static bool mulBelow10e34(U128 a, U128 b, U128 *out) {
     return true;
 }
 
-// The exact integer fifth root of v into *out, or false: binary search over
-// r < 7*10^6 (r^5 < 10^34), so no floating point and at most 23 steps.
+// The exact integer fifth root of v, or false (no result): binary search over r < 7*10^6
+// (r^5 < 10^34), so no floating point and at most 23 steps.
 static bool iroot5(U128 v, U128 *out) {
     if (isGe_pow10_34_bool_128(v.dw0, v.dw1)) { return false; }
     int64_t lo = 0;
@@ -382,8 +384,7 @@ static bool iroot5(U128 v, U128 *out) {
     return true;
 }
 
-// floor(sqrt(v)) for a U128 (the 320-bit isqrt takes <= 128-bit radicands on a
-// 64-bit Newton path).
+// floor(sqrt(v)) for a U128, Newton from above.
 static U128 isqrt_u128(U128 v) {
     U192 s = isqrt_320(u320_fromU192((U192){.dw0 = v.dw0, .dw1 = v.dw1, .dw2 = 0}));
     return fromLoHi_128_64x64(s.dw0, s.dw1);
@@ -401,6 +402,7 @@ bool d128_isExactIntegral(D128 x) {
     return qr.residue == RESIDUE_EXACT;
 }
 
+// True iff x is an odd integer. The caller guarantees x is an exact integer.
 static bool d128_isOddIntegral(D128 x) {
     int q = d128_qExp(x);
     if (q > 0) { return false; } // a multiple of 10

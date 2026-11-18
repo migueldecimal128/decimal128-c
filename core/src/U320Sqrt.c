@@ -5,8 +5,8 @@
 #include "U320Mul.h"   // mulPow10_320, mul_320_192x192
 #include "Verify.h"
 
-// Scales the coefficient into a 95-96 digit integer R whose exact floor root is
-// 48 digits, then classifies the exact remainder. The root is the Newton
+// Scales the coefficient into a 95-96 digit integer R whose exact floor root
+// has 48 digits, then classifies the exact remainder. The root is the Newton
 // isqrt_320 kernel.
 SqrtFloor48 sqrtFloorScaled48(U192 coeff, int qExp, int digitLen) {
     verify("", !isZero_bool_192(coeff));

@@ -6,7 +6,9 @@
 
 #include "D48.h"
 
-// D48 add/subtract (round-half-even, no flags).
+// D48 add/subtract (ties-to-even, no flags). Mirrors D38AddSub: aligns
+// operands by exponent, folding the smaller operand's shifted-out digits into a
+// residue, then routes through d48_finalize_320. Intermediates are U320.
 D48 d48_add(D48 x, D48 y);
 D48 d48_subtract(D48 x, D48 y);
 

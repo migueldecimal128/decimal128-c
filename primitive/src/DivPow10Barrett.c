@@ -29,9 +29,10 @@ static Quot256Rem64 barrett_256_54_mu_q256r64(U256 x, int64_t denom, int64_t mu)
 // would be undefined. The barrettStep treats its dividend as unsigned.
 static int64_t shl(int64_t v, int n) { return (int64_t)((uint64_t)v << n); }
 
-// Computes x / 10^pow10 with the exact remainder. The 2^k factor is peeled off
-// as a shift (its discarded low bits fold back into the final remainder); the
-// 5^k factor goes through the Barrett kernel.
+// Computes `x / 10^pow10` and returns the exact remainder.
+//
+// Strategy: `10 = 2 * 5`, so dividing by `10^k` = dividing by `2^k` then by `5^k`.
+// The `2^k` part is a shift; the `5^k` part uses Barrett reduction.
 Quot128Rem64 divPow10_q128r64_128_barrett(int64_t xDw0, int64_t xDw1, int pow10) {
     uint64_t dw0 = (uint64_t)xDw0;
     verify("", pow10 >= 1);
@@ -57,8 +58,10 @@ static inline Quot128Rem64 barrett_128_pow5_q128r64(U128 x, int pow5) {
     return barrett_128_32_mu_q128r64(x.dw0, x.dw1, denom, mu);
 }
 
-// Divides a 128-bit dividend by 5^pow5 over 32-bit chunks: three Barrett steps
-// fold the high dword and the two 32-bit halves of the low dword, high to low.
+// 32-bit chunk kernel: divides a 128-bit dividend by denom (a tabulated 5^k,
+// with its reciprocal mu), three Barrett steps folding the high dword and the
+// two 32-bit halves of the low dword, high to low. Shared with the 256-bit
+// chunk ladder.
 static Quot128Rem64 barrett_128_32_mu_q128r64(int64_t xDw0, int64_t xDw1, int64_t denom, int64_t mu) {
     uint64_t dwA = (uint64_t)lo32_64(xDw0); // low 32 of dw0
     uint64_t dwB = (uint64_t)hi32_64(xDw0); // high 32 of dw0
@@ -98,8 +101,10 @@ Quot256Residue divPow10_q256res_256_barrett(
     return r;
 }
 
-// Computes x / 10^pow10 (256-bit dividend) and the exact remainder: 10^k =
-// 2^k * 5^k, so divide by 2^k (a shift) then by 5^k (Barrett).
+// Computes `x / 10^pow10` (256-bit dividend) and returns the exact remainder.
+//
+// Strategy: `10 = 2 * 5`, so dividing by `10^k` = dividing by `2^k` then by `5^k`.
+// The `2^k` part is a shift; the `5^k` part uses Barrett reduction.
 Quot256Rem64 divPow10_q256r64_256_barrett(
         int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3, int pow10) {
     verify("", (pow10 >= 1) && (pow10 <= BARRETT_POW10_MAX));
@@ -111,7 +116,8 @@ Quot256Rem64 divPow10_q256r64_256_barrett(
     return quot256Rem64_make(qr.quotDw0, qr.quotDw1, qr.quotDw2, qr.quotDw3, remainder10);
 }
 
-// Computes x / 5^pow5 by Barrett reduction, specialized by pow5 and bit length.
+// Computes `x / 5^pow5` using Barrett reduction. Specialized by `pow5` and
+// dividend bit length.
 static Quot256Rem64 barrett_256_pow5_q256r64(U256 x, int pow5) {
     verify("", (pow5 >= 1) && (pow5 <= BARRETT_POW10_MAX));
     int64_t denom = pow5_64(pow5);

@@ -162,12 +162,12 @@ static D128 rootnGeneral_d48(D128 x, int n, Round rounding, Context *ctxnull) {
     return finalizeScaled(sign, s.z, s.n, rounding, ctxnull);
 }
 
-// If y = cy*10^qy is exactly |x|^(1/n), set *out to +-y at the exponent nearest
-// the preferred floor(Q(x)/n) (RN-3) and return true. Integers only, with x and
-// y stripped of trailing zeros: n > 0 needs qx = n*qy and cy^n = cx (cx < 10^34,
-// so the power is abandoned once it passes cx); n < 0 needs cx*cy^|n| = 10^k
-// with k = n*qy - qx, so both coefficients are 2^a*5^b and it reduces to
-// exponent arithmetic.
+// If y = cy*10^qy is exactly |x|^(1/n), return +/-y at the exponent nearest the
+// preferred floor(Q(x)/n) (RootnGeneralNWorkOrder.md RN-3); false (no result) otherwise. Integers
+// only, with x and y stripped of trailing zeros: n > 0 needs qx = n*qy and
+// cy^n = cx (cx < 10^34, so the power is abandoned once it passes cx); n < 0
+// needs cx*cy^|n| = 10^k with k = n*qy - qx, so both coefficients are 2^a*5^b
+// and it reduces to exponent arithmetic.
 static bool rootnExactGeneral(D128 x, int n, U128 cy, int64_t qy, Round rounding, Context *ctxnull,
                               D128 *out) {
     U128 yc = cy;
@@ -214,10 +214,10 @@ static bool rootnExactGeneral(D128 x, int n, U128 cy, int64_t qy, Round rounding
     return true;
 }
 
-// x^(+-1/2^shifts) for x > 0 over D48, rounded once. The boundary test gates the
+// x^(+/-1/2^shifts) for x > 0 over D48, rounded once. The boundary test gates the
 // exactness check (rootnExact); a result it doesn't decide is rounded as is, and
-// is inexact. Error bound: each sqrt halves the error so far and adds 1/2 ulp
-// (< 1 ulp in total), 1/z adds 1/2: under 1.5 units; 40 leaves wide slack.
+// is inexact. Error bound: each sqrt halves the error so far and adds 1/2 ulp (< 1
+// ulp in total), 1/z adds 1/2: under 1.5 units; 40 leaves wide slack.
 static D128 rootnChain_d48(D128 x, int shifts, bool invert, Round rounding, Context *ctxnull) {
     D48 z = d48_fromD128(x, false);
     int j = 0;
@@ -242,7 +242,7 @@ static void stripTens(U128 *cIn, int64_t *qIn) {
     }
 }
 
-// c = 2^a * 5^b exactly: true and *a, *b set, else false.
+// c = 2^a * 5^b exactly, or false (no result).
 static bool twoFive(U128 cIn, int64_t *a, int64_t *b) {
     int p2 = ctz128(cIn);
     U128 c = shr_128_128(cIn.dw0, cIn.dw1, p2);
@@ -259,13 +259,13 @@ static bool twoFive(U128 cIn, int64_t *a, int64_t *b) {
     return true;
 }
 
-// If y = candidate is exactly x^(+-1/2^shifts), set *out to it at the exponent
-// closest to the preferred one the D128 chain would give (sqrt: floor(Q/2) per
-// step; 1/z: -Q(z)) and return true. Exact test in integers: y^(2^s) == x, or
-// y^(2^s)*x == 1. y^(2^s) == x needs the power to equal x's coefficient
-// (< 2^113), so it is computed in 128 bits and abandoned on overflow;
-// y^(2^s)*x = 10^k needs both stripped coefficients to be 2^a*5^b, which reduces
-// it to exponent arithmetic. Exponents are int64_t: shifts reaches 31.
+// If y = candidate is exactly x^(+/-1/2^shifts), return it at the exponent
+// closest to the preferred one the D128 chain would give (sqrt: floor(Q/2) per step;
+// 1/z: -Q(z)). Exact test in integers: y^(2^s) == x, or y^(2^s)*x == 1.
+//
+// y^(2^s) == x needs the power to equal x's coefficient (< 2^113), so it is
+// computed in U128 and abandoned on overflow; y^(2^s)*x = 10^k needs both
+// stripped coefficients to be 2^a*5^b, which reduces it to exponent arithmetic.
 static bool rootnExact(D128 x, int shifts, bool invert, D128 candidate, Round rounding, Context *ctxnull,
                        D128 *out) {
     if (!d128_isFNZ(candidate)) { return false; }

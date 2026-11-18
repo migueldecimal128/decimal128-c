@@ -16,8 +16,8 @@ D48 d48_roundToIntegralTiesToAway(D48 x);
 // one more negative (magnitude + 1).
 D48 d48_roundToIntegralTowardNegative(D48 x);
 
-// x's exact integer value when x is an exact integer in int64 range; otherwise
-// the sentinel INT64_MIN.
+// Returns x's exact integer value when x is an exact integer in int64_t range;
+// otherwise the sentinel `INT64_MIN`.
 int64_t d48_toLongOrMin(D48 x);
 
 #endif

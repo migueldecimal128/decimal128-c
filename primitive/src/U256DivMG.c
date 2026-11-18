@@ -11,8 +11,8 @@
 // Java/Kotlin/Go ports already use. Matches U256DivMG.java. (CrossPlatformArchitecture
 // 4.6: native 128-bit stays confined to the primitive arithmetic layer.)
 
-// 256/128 → <=128-bit quotient (the D128 divide hot path): x > 2^128, y > 2^64,
-// quotient <= 2^128. One reciprocal build + two DIV3BY2 steps.
+// M&G 256/128 division for the D128 divide: x > 2^128, y > 2^64,
+// quotient <= 2^128 (divide contract). One reciprocal build + two DIV3BY2 steps.
 Quot128Rem128 div_256_128_q128r128_mg(U256 x, U128 y) {
     verify("", y.dw1 != 0);
 
@@ -70,8 +70,10 @@ Quot128Rem128 div_256_128_q128r128_mg(U256 x, U128 y) {
     return res;
 }
 
-// 256/128 → full quotient (sqrt), up to ~192 bits. Schoolbook over the
-// 5-limb dividend / 2-limb divisor: the top two limbs give the 2^192 digit
+// Full-quotient M&G 256/128 division: x > 2^128, y > 2^64, quotient up to
+// ~192 bits. The sqrt / D38 callers consume the whole U256 quotient (unlike the
+// divide path's <=128-bit `div_256_128_q128r128_mg`). Schoolbook over the 5-limb
+// dividend / 2-limb divisor: the top two limbs give the 2^192 digit
 // (qh in {0,1}, normalized-divisor property), then one DIV3BY2 per lower limb.
 Quot256Rem128 div_256_128_q256r128_mg(U256 x, U128 y) {
     verify("", y.dw1 != 0);

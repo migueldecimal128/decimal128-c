@@ -6,15 +6,12 @@
 #include "D128.h"
 #include "Round.h"
 
-// IEEE 754-2019 exp (e^x) and exp10 (10^x). The finite non-zero magnitude is
-// computed in the 48-digit D48 domain (D128ExpD48.c: range reduction, a [12/12]
-// Padé approximation, three squarings), then rounded once into D128 with the
-// caller's rounding. A non-special result is irrational, hence always INEXACT.
-//
-// Correctly rounded, except that for arguments very close to 1 (for `exp` and
-// `exp10`, very close to 0) the result can be 1 ulp off, almost always in a
-// directed rounding mode (CrossPlatformArchitecture.md, "Transcendental
-// accuracy").
+// IEEE 754-2019 Section 9.2 exp(x) = e^x. The finite nonzero magnitude is
+// computed in the 48-digit D48 domain (range reduction, a [12/12] Pade
+// approximant, three squarings), then rounded once with the caller's rounding.
+// A non-special result is irrational, hence always inexact. Correctly rounded,
+// except within the documented 1-ulp gap (CrossPlatformArchitecture.md,
+// "Transcendental accuracy").
 D128 d128_exp_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull);
 D128 d128_exp_tte(D128 x);
 D128 d128_exp_rnd(D128 x, Round rnd);

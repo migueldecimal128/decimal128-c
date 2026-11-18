@@ -6,9 +6,9 @@
 
 #include "Quot128Residue.h"
 
-// Divide by 10 via a fixed-reciprocal multiply (D19): the barrettStep pattern
-// with a hardcoded constant. Returns the quotient and the residue categorizing
-// the single discarded digit.
+// Divides by 10 via a fixed-reciprocal multiply (the `barrettStep`
+// pattern with a hardcoded constant), returning quotient and the
+// residue of the single discarded digit.
 Quot128Residue div1e1_q128res_128_magic(int64_t xDw0, int64_t xDw1);
 
 #endif

@@ -35,9 +35,10 @@ PRIM_ALWAYS_INLINE D128 d128_multiply_ctx(D128 x, D128 y, Context *ctx) {
     return d128_multiply_rnd_ctxnull(x, y, ctx->round, ctx);
 }
 
-// Fast entry: both coefficients fit in 64 bits, exponent sum in range, and the
-// 64x64 product fits in 112 bits (canonical significand) -> return directly, no
-// rounding, no flags. Otherwise tail-call the cold body.
+// Fast entry: both coefficients fit in 64 bits, the exponent sum is in range,
+// and the 64*64 product fits in 112 bits (a canonical coefficient): returns
+// directly, no rounding, no flags. Every other case tail-calls the out-of-line
+// d128_multiply_slow_rnd_ctxnull.
 PRIM_ALWAYS_INLINE D128 d128_multiply_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
     // ubdHi64 is [ qExp:14 | sign:1 | coeffHi:49 ]; a 15-bit left shift drops
     // sign+qExp, so the OR is zero iff both coeffHi49 fields are zero (both
@@ -67,9 +68,9 @@ PRIM_ALWAYS_INLINE D128 d128_square_ctx(D128 x, Context *ctx) {
     return d128_square_rnd_ctxnull(x, ctx->round, ctx);
 }
 
-// Square: x*x. The fast entry carries an x^2-specialized compact guard (single
-// operand check, sign always non-negative) and tail-calls the shared multiply
-// cold body for everything else.
+// Square: x*x. The fast entry carries a square-specialized compact guard (one
+// operand to check; the sign is always non-negative) and tail-calls the
+// multiply slow entry for everything else.
 PRIM_ALWAYS_INLINE D128 d128_square_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
     // See d128_multiply_rnd_ctxnull: the 15-bit left shift drops sign+qExp, so
     // this is zero iff x's coeffHi49 is zero (x fits in 64 bits).

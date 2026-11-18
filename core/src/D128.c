@@ -115,7 +115,7 @@ D128 decimalFNZ_128(bool sign, int32_t qExp, U128 coeff) {
 }
 
 // Limb-native FNZ: pack the D128 straight from the coefficient dwords, without
-// building a U128 (parity with the JVM-family ports that avoid the heap alloc).
+// building a U128.
 D128 decimalFNZ_64x64(bool sign, int32_t qExp, int64_t dw0, int64_t dw1) {
     verify("", qExp >= -6176 && qExp <= 6111);
     verify("", dw0 != 0 || dw1 != 0);

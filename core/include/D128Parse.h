@@ -17,16 +17,18 @@
 // non-finite words Infinity / NaN / sNaN (case-insensitive, with optional NaN
 // payload digits).
 
-// Parse, observing parse flags on ctxnull when non-NULL (NULL = quiet parse).
+// Parse a `D128`, observing parse flags on `ctx` when non-nil. `ctx == nil`
+// means a quiet parse. Returns `false (no result)` on syntactic failure.
 bool d128_parse_ctxnull(const char *s, Context *ctxnull, D128 *out);
 
-// Parse using the default context (no flag sink).
+// Parse a `D128` using the default decimal128 context (tiesToEven, no flag
+// sink). Returns `false (no result)` on syntactic failure.
 bool d128_parse(const char *s, D128 *out);
 
-// Parse, observing flags on ctx.
+// Parse a `D128`, observing flags raised during parsing on `ctx`.
 bool d128_parse_ctx(const char *s, Context *ctx, D128 *out);
 
-// Parse, or return a quiet NaN on failure (best effort, never fails).
+// Parse, or return a quiet NaN on failure ("best effort", never `nil`).
 D128 d128_parseOrNaN(const char *s);
 
 #endif

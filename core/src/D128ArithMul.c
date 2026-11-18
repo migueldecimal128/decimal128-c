@@ -8,11 +8,13 @@
 #include "U256Mul.h"   // mul_256_128x128
 #include "Verify.h"
 
-// Cold path (declared in D128ArithMul.h; the fast entry + _tte/_rnd/_ctx
-// wrappers and the square fast entry are PRIM_ALWAYS_INLINE there). Wide
-// 128x128->256 product with a fits-in-112 early-out before finalize, plus the
-// FNZ and non-finite cases.
+// Slow entry: the wide 128*128->256 product (with its own fits-in-112
+// early-out before finalize), plus the zero and non-finite cases. Kept out of
+// line so the fast entry stays small; square's fast entry also tail-calls
+// it.
 PRIM_NOINLINE D128 d128_multiply_slow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
+    // Declared in D128ArithMul.h; the fast entry, the _tte/_rnd/_ctx wrappers and the
+    // square fast entry are static inline there.
     int64_t xHi49 = d128_hi49(x);
     int64_t yHi49 = d128_hi49(y);
     U256 prod = mul_256_128x128(x.ubdLo64, xHi49, y.ubdLo64, yHi49);

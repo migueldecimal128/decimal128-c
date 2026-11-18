@@ -128,8 +128,7 @@ D128 d128_exp10m1_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
     return expM1NonFinite(x, ctxnull);
 }
 
-// Log family special values (IEEE 754-2019 §9.2, LP-6): -1 -> -inf with
-// divideByZero; below -1 (and -inf) -> invalid; +inf -> +inf; +-0 -> itself.
+// Log family: -1 -> -inf with divideByZero; below -1 (and -inf) -> invalid; +inf -> +inf.
 static D128 logP1Dispatch(D128 x, int base, Round rounding, Context *ctxnull) {
     if (d128_isFIN(x)) {
         if (d128_isZER(x)) { return x; }
@@ -150,7 +149,7 @@ static D128 logP1Dispatch(D128 x, int base, Round rounding, Context *ctxnull) {
     return D128_POS_INFINITY;
 }
 
-// Exp family special values: +inf -> +inf, -inf -> -1 exactly, NaN propagates.
+// Exp family: +inf -> +inf, -inf -> -1 exactly, NaN propagates.
 static D128 expM1NonFinite(D128 x, Context *ctxnull) {
     if (d128_isNAN(x)) {
         return ctxNanOperand1_ctxnull(ctxnull, x);
@@ -192,7 +191,7 @@ static D128 logP1FNZ(D128 x, int base, Round rounding, Context *ctxnull) {
     return d48_forceInexact(finalizeD48_ctxnull(r, rounding, ctxnull), ctxnull);
 }
 
-// k if the exact t = 1 + x is base^k (base 2 or 10, k != 0): returns true and sets *k.
+// k if the exact t = 1 + x is base^k (base 2 or 10, k != 0), else false (no result).
 static bool logP1ExactPower(D48 t, int base, int *k) {
     U320 c = d48_u320(t);
     int q = d48_qExp(t);
@@ -229,8 +228,8 @@ static bool logP1ExactPower(D48 t, int base, int *k) {
 // Trailing zero bits of a nonzero c.
 static int ctz128(U128 c) { return (c.dw0 != 0) ? ctz_int_64(c.dw0) : 64 + ctz_int_64(c.dw1); }
 
-// expm1(x) = x*sum x^(k-1)/k!, Horner in D48 (9 terms): 48 digits relative to x
-// for |x| < 10^-5.
+// expm1(x) = x*sum x^(k-1)/k!, Horner in D48 (D48_EXPM1_WEIGHTS, 9 terms): 48 digits
+// relative to x for |x| < 10^-5.
 static D48 d48_expm1Series(D48 x) {
     D48 acc = D48_EXPM1_WEIGHTS[D48_EXPM1_COUNT - 1];
     int k = D48_EXPM1_COUNT - 2;
@@ -280,9 +279,9 @@ static D128 exp10M1FNZ(D128 x, Round rounding, Context *ctxnull) {
     return expM1Kernel(exp10Scaled_d48(xd), true, xd, rounding, ctxnull);
 }
 
-// r = S - 1 for the kernel's S = z*10^n, rounded once. The bound scales with the
-// digits the subtraction cancels: E_EXP_D48*10^max(0, sciExp(S) - sciExp(r)) + 1
-// units of r's 48th digit. `isExp10m1` enables RN on `xd`.
+// r = S - 1 for the kernel's S = z*10^n, rounded once. The bound scales with
+// the digits the subtraction cancels: E_EXP_D48*10^max(0, sciExp(S) - sciExp(r))
+// + 1 units of r's 48th digit. `xd` is exp10m1's argument (for RN), nil for expm1.
 static D128 expM1Kernel(Scaled s, bool isExp10m1, D48 xd, Round rounding, Context *ctxnull) {
     D48 bigS = d48_fromSignQExp_64x64x64(false, d48_qExp(s.z) + s.n, s.z.coeffDw0, s.z.coeffDw1, s.z.coeffDw2);
     D48 r = d48_subtract(bigS, D48_ONE);
@@ -313,9 +312,9 @@ static D128 exp10M1Integer(D128 x, Round rounding, Context *ctxnull) {
     return (k > 0) ? d128_fromSignQExpCoeff(false, 0, nines) : d128_fromSignQExpCoeff(true, (int32_t)k, nines);
 }
 
-// RN (§3): exp10m1 at x = k + delta, k = round(x) in [-34, -1], sciExp(delta) + k <
+// RN (Section 3): exp10m1 at x = k + delta, k = round(x) in [-34, -1], sciExp(delta) + k <
 // RN_SCI_EXP: 10^x - 1 = (10^k - 1) + 10^k*(10^delta - 1), whose second term is below
-// D48's resolution; the result is 10^k - 1 nudged by delta's sign.
+// D48's resolution; the result is 10^k - 1 nudged by delta's sign. false (no result) otherwise.
 static bool nearNegativeInteger(D48 xd, Round rounding, Context *ctxnull, D128 *out) {
     if (!d48_signFlag(xd)) { return false; }
     D48 kd = d48_roundToIntegralTiesToAway(xd);
@@ -340,10 +339,10 @@ static D128 nudgeD128(D128 x, bool up, Round rounding, Context *ctxnull) {
     return d48_nudge_320(d128_signFlag(x), d128_qExp(x), c320, up, rounding, ctxnull);
 }
 
-// R2 (§3), lnp1 / expm1 series path, TINY_SCI_EXP <= sciExp(x) < R2_SCI_EXP, x of
-// at most 8 significant digits: v2 = x -+ x^2/2 (lnp1 -, expm1 +), exact, nudged
+// R2 (Section 3), lnp1 / expm1 series path, TINY_SCI_EXP <= sciExp(x) < R2_SCI_EXP, x of
+// at most 8 significant digits: v2 = x -/+ x^2/2 (lnp1 -, expm1 +), exact, nudged
 // toward x's sign (the x^3 term has x's sign in both). Only such x can put v2 on
-// a decimal128 point or midpoint. Returns false when the gate fails.
+// a decimal128 point or midpoint. false (no result) when the gate fails.
 static bool secondOrder(D128 x, bool isExpm1, Round rounding, Context *ctxnull, D128 *out) {
     if (d128_sciExp(x) >= R2_SCI_EXP) { return false; }
     U128 cw = d128_u128(x);

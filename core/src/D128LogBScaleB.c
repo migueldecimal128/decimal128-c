@@ -57,10 +57,30 @@ int64_t d128_quantumInt_ctxnull(D128 x, Context *ctxnull) {
     return INT64_MIN;
 }
 
-// `_rnd_ctxnull` is the canonical body (rounding as a value, sink optional); the
-// `_tte` / `_rnd` / `_ctx` rungs forward into it — the same factoring as
-// d128_divide_* (D128ArithDiv.c). quantize is the sole rounding op with a `_rnd`
-// form; the non-rounding neighbours (scaleB/logB/…) keep bare `_ctxnull`.
+// Returns `x` rescaled to the quantum (encoded exponent) of `y`, per
+// IEEE 754-2019 Section 5.3.2 `quantize`.
+//
+// The numerical value of `x` is rounded -- under `ctx`'s rounding -- to the
+// exponent of `y`, keeping the sign of `x`. Moving to a *finer* quantum
+// (`qExp(y) < qExp(x)`) appends zeros and is always exact; moving to
+// a *coarser* quantum rounds and may signal `inexact`.
+//
+// | Inputs                          | Result                              |
+// |---------------------------------|-------------------------------------|
+// | both finite, fits in 34 digits  | value of `x` at `qExp(y)`           |
+// | both finite, needs > 34 digits  | NaN, signals `invalidOperation`     |
+// | both +/-inf                         | +/-inf with the sign of `x`             |
+// | exactly one +/-inf                  | NaN, signals `invalidOperation`     |
+// | any NaN                         | propagated NaN (sNaN => invalid)     |
+//
+// `quantize` never signals `overflow` or `underflow`: the target exponent
+// comes from a valid operand, and the coefficient either shrinks (coarser)
+// or is checked against precision up front (finer).
+//
+// `_rnd_ctxnull` is the canonical body (rounding as a value, sink optional);
+// the `_tte` / `_rnd` / `_ctx` rungs below forward into it -- the same factoring
+// as `d128_divide_*` (D128ArithDiv). `quantize` is the sole rounding op with a
+// `_rnd` form; the non-rounding neighbours (scaleB/logB/...) keep bare `_ctxnull`.
 D128 d128_quantize_tte(D128 x, D128 y) {
     return d128_quantize_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
 }

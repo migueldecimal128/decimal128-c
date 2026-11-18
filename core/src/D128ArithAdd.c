@@ -18,16 +18,18 @@ static int imin(int a, int b) { return (a < b) ? a : b; }
 static int imax(int a, int b) { return (a > b) ? a : b; }
 
 // Forward declarations of the file-private helpers.
+
 static D128 addFnzFnzUnalignedLikeSign_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
 static D128 addFnzFnzUnalignedUnlikeSign_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
 static D128 addNonFinite_rnd_ctxnull(D128 x, D128 y, Context *ctxnull);
 
 // MARK: - Add
 
-// Cold path (declared in D128ArithAdd.h; the fast entry + _tte/_rnd/_ctx
-// wrappers are PRIM_ALWAYS_INLINE there). Non-finite, zero, and general
-// (aligned/unaligned Fnz+Fnz) cases.
+// Slow entry: the non-finite, zero, and general finite-nonzero cases. Kept out
+// of line so the fast entry stays small.
 PRIM_NOINLINE D128 d128_add_slow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
+    // Declared in D128ArithAdd.h; the fast entry and the _tte/_rnd/_ctx wrappers are static inline
+    // there.
     // Aligned unlike-sign magnitude subtraction, hoisted ahead of the cold
     // ladder. hi49Sum fitting in 48 bits proves BOTH operands finite (nonfinite
     // coefficients are >= 10^34, whose bit 48 is set), and the sole caller is

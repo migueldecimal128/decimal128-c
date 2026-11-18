@@ -25,7 +25,7 @@ D128 d128_roundToIntegral_rnd(D128 x, Round rounding) {
     return roundToIntegral128_ctxnull(x, rounding, NULL, true);
 }
 
-// IEEE 754-2019 §5.3.1 spec-name forwarders (quiet, no flags).
+// IEEE 754-2019 Section 5.3.1 `roundToIntegralTiesToEven`.
 D128 d128_roundToIntegralTiesToEven(D128 x) {
     return d128_roundToIntegral_rnd(x, ROUND_TIES_TO_EVEN);
 }
@@ -252,7 +252,10 @@ bool d128_fitsInt64(D128 x) {
     return (d128_isLessEqual(lo, x) && d128_isLessEqual(x, hi));
 }
 
-// true iff x is finite, non-negative (accepting -0), and x <= UINT64_MAX.
+// `true` iff `x` is finite, non-negative in value, and `x <= UINT64_MAX`.
+// Non-negativity is `isZero || !isNegative` (cheap bit tests -- no compare
+// against a constructed zero), so negative zero (`-0`) fits (it converts to
+// `0`); only a negative *nonzero* value is rejected.
 bool d128_fitsUInt64(D128 x) {
     if (!d128_isFinite(x)) {
         return false;
@@ -264,21 +267,29 @@ bool d128_fitsUInt64(D128 x) {
 
 // MARK: - Convert to UInt64 (convertToInteger family)
 
-// The unsigned counterpart of the signed convertToInteger family, mirroring it
-// one-to-one: a directed form per rounding direction plus a SignalInexact
-// (IEEE 754-2019 §5.4.1 "Exact") twin for each. Naming follows the Intel libbid
-// op surface (bid128_to_uint64_rnint -> toUInt64TiesToEven, _int -> TowardZero,
-// _ceil -> TowardPositive, _floor -> TowardNegative, _x* -> the SignalInexact
-// variants). On invalid range (NaN, infinity, a negative value whose rounded
-// magnitude is >= 1, or a magnitude >= 2^64) the result is 0 and
-// invalidOperation is raised (matching Intel's sentinel convention).
+// IEEE 754-2019 Section 5.4.1 `convertToInteger` for unsigned 64-bit integers.
 //
-// Rounds x to integral in the requested direction, then requires the result to
-// lie in [0, UINT64_MAX]. Rounding FIRST makes the range test exact and
-// direction-dependent: a value in (-1, 0] rounds to 0 (valid) while -0.7
-// toward-negative rounds to -1 (invalid), and 2^64-0.5 fits toward-zero but
-// overflows toward-positive.
+// Rounds `x` to an integral value in `rounding`'s direction, then requires the
+// result to lie in `[0, UINT64_MAX]`. Rounding first makes the range test
+// exact and *direction-dependent*: e.g. a value in `(-1, 0]` rounds to `0`
+// (valid) while `-0.7` toward-negative rounds to `-1` (invalid), and
+// `2^64 - 0.5` fits toward-zero but overflows toward-positive.
+//
+// - Parameters:
+//   - x: The operand.
+//   - rounding: Round mode applied when `x` has a fractional part.
+//   - suppressInexact: If `true`, `inexact` is not raised even when rounding
+//     discards a non-zero fraction (the non-`Exact` IEEE 754 variants).
+//     `invalidOperation` is always raised on the out-of-range/non-finite path,
+//     and -- matching IEEE's mutual exclusion -- `inexact` is never raised there.
+//   - ctxnull: If non-nil, flags accumulate into `ctxnull.flags`; if nil, no
+//     flags are signaled (Quiet).
+// - Returns: The converted `uint64_t`, or `0` if `x` is NaN, infinite, or out of
+//   range.
 uint64_t d128ConvertToUInt64_ctxnull(D128 x, Round rounding, bool suppressInexact, Context *ctxnull) {
+    // Naming follows the Intel libbid op surface (bid128_to_uint64_rnint ->
+    // toUInt64TiesToEven, _int -> TowardZero, _ceil -> TowardPositive, _floor ->
+    // TowardNegative, _x* -> the SignalInexact variants).
     // Round to integral QUIETLY (no flags yet), then range-check the result.
     // NaN/infinity survive as non-finite and are rejected by fitsUInt64, so the
     // out-of-range branch is the single INVALID signal (an sNaN is quieted here
@@ -315,8 +326,10 @@ uint64_t d128_toUInt64TiesToEven_ctxnull(D128 x, Context *ctxnull) {
 uint64_t d128_toUInt64TiesToAway_ctxnull(D128 x, Context *ctxnull) {
     return d128ConvertToUInt64_ctxnull(x, ROUND_TIES_TO_AWAY, true, ctxnull);
 }
-// Truncate x toward zero to a UInt64; 0 + invalidOperation when NaN, infinite,
-// negative (magnitude >= 1), or >= 2^64.
+// IEEE 754-2019 Section 5.4.1 `convertToIntegerTowardZero` (unsigned).
+//
+// Truncate `x` toward zero to a `uint64_t`; `0` + `invalidOperation` when NaN,
+// infinite, negative (magnitude >= 1), or `>= 2^64`.
 uint64_t d128_toUInt64TowardZero_ctxnull(D128 x, Context *ctxnull) {
     return d128ConvertToUInt64_ctxnull(x, ROUND_TOWARD_ZERO, true, ctxnull);
 }

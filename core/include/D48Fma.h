@@ -7,7 +7,7 @@
 #include "D48.h"
 #include "U320.h"
 
-// D48 fused multiply-add (round-half-even): x*y + c in one rounding step.
+// D48 fused multiply-add (ties-to-even): x*y + c with one rounding.
 D48 d48_fma(D48 x, D48 y, D48 c);
 
 // prod + c for an exact wide product (sign, qExp, U320 coefficient) and a value

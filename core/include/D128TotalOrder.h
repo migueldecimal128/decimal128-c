@@ -11,10 +11,12 @@
 // Within a finite cohort: positives order smaller-exponent-first, negatives
 // larger-exponent-first; NaNs order by (sign-adjusted) payload.
 
+// Returns `true` iff `x` totalOrders before-or-equal-to `other`.
 bool d128_isTotallyOrdered(D128 x, D128 other);
+// Returns `true` iff `|x|` totalOrders before-or-equal-to `|other|`.
 bool d128_isTotallyOrderedMag(D128 x, D128 other);
 
-// memcmp-style: negative / 0 / positive.
+// Internal: returns negative / 0 / positive, like memcmp.
 int d128_compareTotal(D128 x, D128 y);
 int d128_compareTotalMag(D128 x, D128 y);
 

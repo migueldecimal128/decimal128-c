@@ -70,7 +70,7 @@ static inline int cmp_int_256x256(int64_t xDw0, int64_t xDw1, int64_t xDw2, int6
 // __int128`; the synth backend (MSVC) funnels across the four dwords. There is
 // no native 256-bit type either way. Logical (unsigned) shifts throughout.
 
-// x << 1.
+// Returns `x` shifted left by exactly 1 bit.
 static inline U256 shl1_256_256(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3) {
 #if DECIMAL128_NATIVE_UINT128
     unsigned __int128 lo = u128_pack(xDw0, xDw1);
@@ -86,7 +86,8 @@ static inline U256 shl1_256_256(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_
 #endif
 }
 
-// x >> 1 (logical).
+// Returns `x` shifted right by exactly 1 bit.
+// The bottom bit of `hi` flows into the top bit of the new `lo`.
 static inline U256 shr1_256_256(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3) {
 #if DECIMAL128_NATIVE_UINT128
     unsigned __int128 lo = u128_pack(xDw0, xDw1);
@@ -102,7 +103,7 @@ static inline U256 shr1_256_256(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_
 #endif
 }
 
-// x >> n (logical); n in 0..<256.
+// Returns `x` shifted right by `n` bits; `n` in `0..<256`.
 static inline U256 shr_256_256(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3, int n) {
     verify("", n >= 0 && n < 256);
 #if DECIMAL128_NATIVE_UINT128

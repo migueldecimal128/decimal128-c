@@ -15,11 +15,12 @@
 
 static int imin(int a, int b) { return (a < b) ? a : b; }
 
-// Cold path (declared in D128ArithSub.h; the fast entry + _tte/_rnd/_ctx
-// wrappers are PRIM_ALWAYS_INLINE there). NaN, non-finite, zero, and general
-// (unaligned / equal-magnitude) cases. Delegates to add via
-// subtract(x, y) = add(x, negate(y)).
+// Slow entry: NaN operands, then everything else the fast entry did not
+// resolve, through add's non-finite, zero and finite-nonzero paths with y
+// negated (subtract(x, y) = add(x, negate(y))).
 PRIM_NOINLINE D128 d128_subtract_slow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
+    // Declared in D128ArithSub.h; the fast entry and the _tte/_rnd/_ctx wrappers are static inline
+    // there.
     if (d128_isNAN(x) || d128_isNAN(y)) {
         return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }

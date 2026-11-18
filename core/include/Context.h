@@ -84,7 +84,8 @@ static inline bool isRoundTowardNegative(const Context *ctx) {
     return ctx->round == ROUND_TOWARD_NEGATIVE;
 }
 
-// The quiet-path counterpart used where no context is threaded.
+// The context-free counterpart of isRoundTowardNegative, used where no context
+// is threaded: always false (the default rounding is ties-to-even).
 static inline bool isRoundTowardNegative_quiet(void) {
     return false;
 }
@@ -96,25 +97,31 @@ static inline bool isRoundTowardNegative_quiet(void) {
 // Context (a quiet signal that raises no flags); the `ctx`-typed variants
 // require a live context.
 
-// Set INEXACT and return d.
+// Signals inexact and returns d.
 D128 ctxSignalInexact_ctxnull(Context *ctx, D128 d);
 
-// Set OVERFLOW + INEXACT (resp. UNDERFLOW + INEXACT) and return d.
+// Signals overflow and inexact, and returns d.
 D128 ctxSignalInexactOverflow_ctxnull(Context *ctx, D128 d);
 D128 ctxSignalInexactUnderflow_ctxnull(Context *ctx, D128 d);
 
-// Set DIVISION_BY_ZERO (when ctx is non-NULL) and return the signed infinity.
+// Signals divisionByZero (when ctxnull is non-nil) and returns the infinity of
+// the given sign.
 D128 ctxSignalDivByZero_ctxnull(Context *ctxnull, bool sign);
 
-// Set INVALID_OPERATION (when ctx is non-NULL) and return result.
+// Signals invalidOperation (when ctxnull is non-nil) and returns result.
 D128 ctxSignalInvalidOperation_ctxnull(Context *ctxnull, InvalidCause cause, D128 result);
 
-// Quiet an sNaN, set INVALID_OPERATION (when ctx is non-NULL), return the quiet
-// NaN; the operand must already be a NaN.
+// Returns nan quieted and signals invalidOperation (when ctxnull is non-nil).
+// The operand must be a NaN; callers pass one only when an operand was
+// signaling.
 D128 ctxSignalSNanOperandFound_ctxnull(Context *ctxnull, D128 nan);
 
-// Select the propagated NaN from one/two NaN operands, signaling on an sNaN.
+// Propagates a single NaN operand: a quiet NaN unchanged; a signaling NaN
+// quieted, with invalidOperation signaled.
 D128 ctxNanOperand1_ctxnull(Context *ctxnull, D128 x);
+// Selects and propagates the NaN of a two-operand operation: x's, unless only
+// y is a NaN or only y is signaling. If either operand is signaling, the
+// result is quieted and invalidOperation is signaled.
 D128 ctxNanOperand2_ctxnull(Context *ctxnull, D128 x, D128 y);
 
 // MARK: - Quiet-path counterparts (no context, no flags)

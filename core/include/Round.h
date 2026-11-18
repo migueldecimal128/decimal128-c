@@ -34,8 +34,43 @@ bool needsRoundUp(Round rounding, bool sign, bool isOdd, Residue residue);
 // largest representable finite magnitude).
 bool roundingOverflowsToInfinity(Round rounding, bool sign);
 
-// Whether underflow under this rounding direction collapses to zero (vs. the
-// smallest representable subnormal magnitude).
+// Whether underflow under this rounding direction collapses to zero
+// (vs. the smallest representable subnormal magnitude).
+//
+// | Rounding direction | Result    |
+// |--------------------|-----------|
+// | `tiesToEven`       | `true`    |
+// | `tiesToAway`       | `true`    |
+// | `towardZero`       | `true`    |
+// | `towardPositive`   | `sign`    |
+// | `towardNegative`   | `!sign`   |
+//
+// ## Encoding
+//
+// Branchless via a packed lookup. Each rounding mode is assigned a 4-bit
+// nybble; within a nybble:
+//
+//     bit 0 = answer when sign = false
+//     bit 1 = answer when sign = true
+//     bits 2, 3 = unused (zero)
+//
+// Per-mode nybble values:
+//
+// | Mode (code)          | sign=false | sign=true | nybble |
+// |----------------------|------------|-----------|--------|
+// | `tiesToEven`     (0) | 1          | 1         | `0x3`  |
+// | `tiesToAway`     (1) | 1          | 1         | `0x3`  |
+// | `towardZero`     (2) | 1          | 1         | `0x3`  |
+// | `towardPositive` (3) | 0          | 1         | `0x2`  |
+// | `towardNegative` (4) | 1          | 0         | `0x1`  |
+//
+// Nybbles are packed with code 0 in the lowest nybble:
+//
+//     code:     4     3     2     1     0
+//     nybble:  0x1   0x2   0x3   0x3   0x3
+//     table = 0x12333
+//
+// Lookup is `(table >> (code * 4 + signBit)) & 1`.
 bool roundingUnderflowsToZero(Round rounding, bool sign);
 
 #endif

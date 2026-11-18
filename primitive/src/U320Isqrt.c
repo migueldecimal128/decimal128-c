@@ -44,12 +44,12 @@ U192 isqrt_320(U320 r) {
     return u320_toU192(x);
 }
 
-// floor(sqrt(hi:lo)), Newton from above, on 64-bit words so the udiv128 leaf
-// serves both backends. udiv128 needs hi < x (a 64-bit quotient). When hi >= x,
-// r/x >= 2^64 > x, so the step would not decrease x and x is the root (this
-// happens only at x = 2^64 - 1, the root of r >= (2^64 - 1)^2). x + r/x can
-// reach 2^65, so the halving keeps the carry.
+// floor(sqrt(r)) for a 128-bit radicand, Newton from above.
 static uint64_t isqrt_128(uint64_t lo, uint64_t hi) {
+    // On 64-bit words so the udiv128 leaf serves both backends. udiv128 needs hi < x
+    // (a 64-bit quotient). When hi >= x, r/x >= 2^64 > x, so the step would not
+    // decrease x and x is the root (this happens only at x = 2^64 - 1, the root of
+    // r >= (2^64 - 1)^2). x + r/x can reach 2^65, so the halving keeps the carry.
     if ((hi == 0) && (lo < 2)) { return lo; }
     // Start above the root: the double estimate (relative error ~2^-52, from two
     // roundings) padded by 2^-40 of itself plus 2, capped at 2^64 - 1 (the

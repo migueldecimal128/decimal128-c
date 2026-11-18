@@ -16,6 +16,7 @@ static void addProduct(uint64_t acc[3], uint64_t a, uint64_t b);
 static void shift64(uint64_t acc[3]);
 
 U256 mul_256_128x64(int64_t xDw0, int64_t xDw1, int64_t y) {
+    // Consumed only by mulPow10_256_256.
     uint64_t a0 = (uint64_t)xDw0, a1 = (uint64_t)xDw1, b = (uint64_t)y;
 #if DECIMAL128_NATIVE_UINT128
     unsigned __int128 c = (unsigned __int128)a0 * b;
@@ -37,9 +38,10 @@ U256 mul_256_128x64(int64_t xDw0, int64_t xDw1, int64_t y) {
 #endif
 }
 
-// Full-width 128x128 -> 256, by carry columns. Each column sum holds at most
-// three 64-bit values plus a tiny carry, so it fits in unsigned __int128.
+// Returns the full-width 128*128->256 product.
 U256 mul_256_128x128(int64_t xDw0, int64_t xDw1, int64_t yDw0, int64_t yDw1) {
+    // By carry columns: each column sum holds at most three 64-bit values plus a
+    // tiny carry, so it fits in unsigned __int128.
     uint64_t a0 = (uint64_t)xDw0, a1 = (uint64_t)xDw1;
     uint64_t b0 = (uint64_t)yDw0, b1 = (uint64_t)yDw1;
 #if DECIMAL128_NATIVE_UINT128
@@ -126,10 +128,11 @@ U256 mul_256_256x64(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3, int6
 #endif
 }
 
-// lo = (x0,x1)*y, hi = (x2,x3)*y; result = lo + (hi << 128). The bits of hi
-// above 128 (and any carry past 256) are overflow.
+// Returns `x * y`, trapping if the result exceeds 2^256.
 U256 mul_256_256x128(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3,
                      int64_t yDw0, int64_t yDw1) {
+    // lo = (x0,x1)*y, hi = (x2,x3)*y; result = lo + (hi << 128). The bits of hi above
+    // 128 (and any carry past 256) are overflow.
     U256 lo = mul_256_128x128(xDw0, xDw1, yDw0, yDw1);
     U256 hi = mul_256_128x128(xDw2, xDw3, yDw0, yDw1);
     if (((uint64_t)hi.dw2 | (uint64_t)hi.dw3) != 0) {
@@ -155,10 +158,11 @@ U256 mul_256_256x128(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3,
 #endif
 }
 
-// Column accumulator; overflow trap is conservative (matches Swift/Java) -- its
-// consumer mulPow10_256_256 stays inside the supported envelope.
+// Returns `x * y`, trapping if the result exceeds 2^256.
 U256 mul_256_256x256(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3,
                      int64_t yDw0, int64_t yDw1, int64_t yDw2, int64_t yDw3) {
+    // Column accumulator; the overflow trap is conservative -- its consumer
+    // mulPow10_256_256 stays inside the supported envelope.
     uint64_t a0 = (uint64_t)xDw0, a1 = (uint64_t)xDw1, a2 = (uint64_t)xDw2, a3 = (uint64_t)xDw3;
     uint64_t b0 = (uint64_t)yDw0, b1 = (uint64_t)yDw1, b2 = (uint64_t)yDw2, b3 = (uint64_t)yDw3;
     uint64_t acc[3] = {0, 0, 0};
@@ -207,7 +211,8 @@ U256 mul_256_256x256(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3,
     return r;
 }
 
-// acc[0]=lo, acc[1]=hi (128-bit running column), acc[2]=overflow flag.
+// acc += a*b in a 128-bit running column; didOverflow records a carry out of
+// the column.
 static void addProduct(uint64_t acc[3], uint64_t a, uint64_t b) {
 #if DECIMAL128_NATIVE_UINT128
     unsigned __int128 p = (unsigned __int128)a * b;

@@ -101,7 +101,7 @@ PRIM_ALWAYS_INLINE int limbLen_320(U320 x) {
 // stack array), then shift by s = n & 63 with the double-shift trick
 // (v >> s | (w << 1) << (63 - s)), which needs no s == 0 special case.
 
-// The five limbs of x moved down by q whole limbs (zero-filled), into a[0..4].
+// The five limbs of x moved down by q whole limbs (zero-filled).
 PRIM_ALWAYS_INLINE void limbsDown_320(U320 x, int q, uint64_t a[5]) {
     uint64_t x0 = (uint64_t)x.dw0, x1 = (uint64_t)x.dw1, x2 = (uint64_t)x.dw2;
     uint64_t x3 = (uint64_t)x.dw3, x4 = (uint64_t)x.dw4;
@@ -138,7 +138,7 @@ PRIM_ALWAYS_INLINE void limbsDown_320(U320 x, int q, uint64_t a[5]) {
     }
 }
 
-// The five limbs of x moved up by q whole limbs (zero-filled), into a[0..4].
+// The five limbs of x moved up by q whole limbs (zero-filled).
 PRIM_ALWAYS_INLINE void limbsUp_320(U320 x, int q, uint64_t a[5]) {
     uint64_t x0 = (uint64_t)x.dw0, x1 = (uint64_t)x.dw1, x2 = (uint64_t)x.dw2;
     uint64_t x3 = (uint64_t)x.dw3, x4 = (uint64_t)x.dw4;

@@ -14,7 +14,7 @@
 // product and the leading-zero count take their backend-specific form (native
 // __int128 / MSVC intrinsic) so they compile to nothing but the instruction.
 
-// High 64 bits of the unsigned 64x64 product.
+// High 64 bits of the unsigned 64*64 product.
 static inline int64_t umulHi_64_64x64(int64_t a, int64_t b) {
 #if DECIMAL128_NATIVE_UINT128
     return (int64_t)(((unsigned __int128)(uint64_t)a * (uint64_t)b) >> 64);
@@ -42,10 +42,11 @@ static inline int ucmp_int_64x64(int64_t a, int64_t b) {
     return (ua < ub) ? -1 : (ua == ub) ? 0 : 1;
 }
 
-// Leading zero count; clz_int_64(0) == 64. Both __builtin_clzll(0) and MSVC's
-// _BitScanReverse64 are undefined on a zero input, so the zero case is guarded
-// explicitly first (a C-only concern -- Section 8.2).
+// Leading zero count; `clz_int_64(0) == 64`.
 static inline int clz_int_64(int64_t a) {
+    // Both __builtin_clzll(0) and MSVC's _BitScanReverse64 are undefined on a zero
+    // input, so the zero case is guarded explicitly first (a C-only concern --
+    // Section 8.2).
     if (a == 0) {
         return 64;
     }
@@ -88,7 +89,7 @@ static inline int64_t ushr_64_64(int64_t a, int n) {
     return (int64_t)((uint64_t)a >> n);
 }
 
-// High 32 bits of a dword, zero-extended.
+// High 32 bits of a dword, zero-extended (the value occupies bits 0..<32).
 static inline int64_t hi32_64(int64_t dw) {
     return (int64_t)((uint64_t)dw >> 32);
 }

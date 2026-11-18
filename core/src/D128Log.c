@@ -33,6 +33,9 @@ D128 d128_log10_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
     return logDispatch(x, true, rounding, ctxnull);
 }
 
+// The IEEE 754-2019 Section 9.2 special cases of log and log10 (zero,
+// negative, NaN, infinity, and log10 of an exact power of ten); any other
+// finite x goes to logImplFNZ.
 static D128 logDispatch(D128 x, bool isLog10, Round rounding, Context *ctxnull) {
     if (d128_isFIN(x)) {
         if (d128_isZER(x)) {
@@ -56,6 +59,7 @@ static D128 logDispatch(D128 x, bool isLog10, Round rounding, Context *ctxnull) 
     return D128_POS_INFINITY; // log(+inf) = +inf
 }
 
+// The D48 magnitude (D128LogD48), rounded once into D128.
 static D128 logImplFNZ(D128 x, bool isLog10, Round rounding, Context *ctxnull) {
     D48 r = d48_logMagnitude(d48_fromD128(x, false), isLog10);
     D128 result = finalizeD48_ctxnull(r, rounding, ctxnull);

@@ -20,11 +20,19 @@
 // the 256 kernel's, expressed over the shared U256 shift & compare primitives so
 // it is correct on both the native (__int128) and synth (MSVC) backends.
 
-// 192x192 -> 384 product as six 64-bit limbs (r[0] least significant). Comba
-// accumulator wide enough that each column's up-to-three 64x64 products never
-// lose carry. Mirrors the swift mul384_192x192; the two backends match mul512.
+// Full 192x192 -> 384 product, M supplied as its three dwords m0/m1/m2.
+// A comba over the 256 kernel's accumulator and mac/emit helpers, 9 macs across
+// 6 columns:
+//   r0: a0*m0
+//   r1: a1*m0 + a0*m1
+//   r2: a2*m0 + a1*m1 + a0*m2
+//   r3: a2*m1 + a1*m2
+//   r4: a2*m2
+//   r5: final carry
 static inline void mul384_192x192(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t m0, uint64_t m1,
                                   uint64_t m2, uint64_t r[6]) {
+    // C returns the product as six 64-bit limbs (r[0] least significant); the two
+    // backends match mul512_256x256.
 #if DECIMAL128_NATIVE_UINT128
     unsigned __int128 accLo = 0;
     uint64_t accHi = 0;

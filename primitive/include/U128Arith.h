@@ -117,7 +117,8 @@ static inline U128 not_128_128(int64_t xDw0, int64_t xDw1) {
     return r;
 }
 
-// -1/0/+1 unsigned 128-bit compare.
+// -1/0/+1 unsigned 128-bit compare: high limb first, the low limb to break a
+// tie.
 static inline int cmp_int_128x128(int64_t xDw0, int64_t xDw1, int64_t yDw0, int64_t yDw1) {
 #if DECIMAL128_NATIVE_UINT128
     unsigned __int128 x = u128_pack(xDw0, xDw1);
@@ -137,12 +138,14 @@ static inline bool isZero_bool_128(int64_t xDw0, int64_t xDw1) {
     return (xDw0 | xDw1) == 0;
 }
 
+// Composes a U128 from its low and high dwords (signed dwords, read as
+// unsigned).
 static inline U128 fromLoHi_128_64x64(int64_t dw0, int64_t dw1) {
     U128 r = {.dw0 = dw0, .dw1 = dw1};
     return r;
 }
 
-// Full-width 64x64 -> 128 product (Section 4.2).
+// Full-width 64*64->128 product (PrimitiveLayer.md Section 4.2).
 static inline U128 mul_128_64x64(int64_t x, int64_t y) {
 #if DECIMAL128_NATIVE_UINT128
     return u128_unpack((unsigned __int128)(uint64_t)x * (uint64_t)y);

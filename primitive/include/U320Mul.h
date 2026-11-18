@@ -115,15 +115,15 @@ static inline U640 mulWide_640_320x320(U320 x, U320 y) {
     return p;
 }
 
-// x * 10^k, 0 <= k <= 96; the product must fit 320 bits (D48CWorkOrder.md C-4).
+// x * 10^k, 0 <= k <= 96; the product must fit 320 bits.
 //
 // 10^k is read at its own width, never built as a five-limb value: 1 limb for
 // k <= 19 (10^19 < 2^64), 2 for k <= 38 (region A), 3 for k <= 57 (10^57 <
-// 2^192; region B's top dword is zero), 4 for k <= 77 (region B), 5 for 78..96
-// (region C). Only x's nonzero limbs take part, so a three-limb D48 coefficient
-// times 10^k (k <= 19) costs three limb products, not fifteen. Region B's zero
-// low dword for k >= 64 is part of the value (2^64 divides 10^k), not padding,
-// and is not special-cased.
+// 2^192; region B's top dword is zero), 4 for k <= 77 (region B), 5 for
+// 78..96 (region C). Only x's nonzero limbs take part, so a three-limb D48
+// coefficient times 10^k (k <= 19) costs three limb products, not fifteen.
+// Region B's zero low dword for k >= 64 is part of the value (2^64 divides
+// 10^k), not padding, and is not special-cased.
 static inline U320 mulPow10_320(U320 x, int k) {
     verify("", (k >= 0) && (k <= 96));
     if (k == 0) { return x; }
@@ -157,8 +157,8 @@ static inline U320 mulPow10_320(U320 x, int k) {
 #undef U320MUL_EMIT
 #undef U320MUL_LAST
 
-// x * m for an mLen-limb m (m[0..mLen-1]), the product known to fit 320 bits:
-// operand-scanning schoolbook over x's nonzero limbs and m's limbs only.
+// x * m for an mLen-limb m, the product known to fit 320 bits: operand-scanning
+// schoolbook over x's nonzero limbs and m's limbs only.
 PRIM_ALWAYS_INLINE U320 mulTrunc_320(U320 x, const uint64_t m[5], int mLen) {
     uint64_t a[5] = {(uint64_t)x.dw0, (uint64_t)x.dw1, (uint64_t)x.dw2, (uint64_t)x.dw3, (uint64_t)x.dw4};
     int xLen = limbLen_320(x);

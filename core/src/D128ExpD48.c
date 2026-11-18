@@ -110,7 +110,7 @@ D128 d128_exp10_from_d48(D48 xd, Round rounding, Context *ctxnull) {
     return finalizeScaled(false, s.z, s.n, rounding, ctxnull);
 }
 
-// The tiny rule as for exp, on u = x*ln10.
+// exp10(x) for a finite non-zero x; the tiny rule as for exp, on u = x*ln10.
 D128 exp10ImplFNZ_d48(D128 x, Round rounding, Context *ctxnull) {
     D48 xd = d48_fromD128(x, d128_signFlag(x));
     D128 t;

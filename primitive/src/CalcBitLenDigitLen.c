@@ -24,10 +24,10 @@ static inline int clz128(int64_t lo, int64_t hi) {
     return 128;
 }
 
-// Bit length of a non-negative int; calcBitLenInt(0) == 0 (matches Swift's
-// leadingZeroBitCount path). Platform-local helper (D6). The 32-bit clz takes
-// its backend-specific form (builtin / MSVC intrinsic); zero is guarded first.
+// Bit length of a non-negative Int; calcBitLenInt(0) == 0.
 static inline int calcBitLenInt(int x) {
+    // The 32-bit clz takes its backend-specific form (builtin / MSVC intrinsic); zero
+    // is guarded first.
     verify("", x >= 0);
     if (x == 0) {
         return 0;
@@ -46,8 +46,8 @@ int digitLen_int_32(int x) {
     return calcDigitLen64(calcBitLenInt(x), (uint64_t)(uint32_t)x);
 }
 
-// Digit length of a 64-bit value given its bit length, via the shared
-// (bitLen*1233)>>12 estimate plus one unsigned POW10 compare.
+// Digit length of a 64-bit value given its bit length: the (bitLen * 1233) >>
+// 12 estimate plus one unsigned POW10 compare.
 static inline int calcDigitLen64(int bitLen, uint64_t x) {
     int loDigitCount = (bitLen * 1233) >> 12;
     int hiDigitCount = loDigitCount + 1;

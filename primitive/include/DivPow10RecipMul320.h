@@ -5,10 +5,9 @@
 #include "Quot320.h"
 #include "U320.h"
 
-// The 320-bit-dividend recipmul divPow10 kernel for the D48 domain
-// (D48CWorkOrder.md Phase 1; Swift Primitive/DivPow10RecipMul320.swift).
-// x / 10^k with the residue of the discarded digits. Contract: 1 <= k <= 96,
-// x < 10^96 (every D48 intermediate).
+// The 320-bit-dividend recipmul divPow10 kernel for the D48 domain: x / 10^k
+// with the residue of the discarded digits. Contract: 1 <= k <= 96, x < 10^96
+// (every D48 intermediate).
 Quot320Residue divPow10_q320res_320_recipmul(U320 x, int k);
 
 // Fixed-k entry points for d48_finalize_320's common drops: a 95-96-digit
@@ -18,7 +17,7 @@ Quot320Residue divPow10_q320res_320_recipmul_48(U320 x);
 Quot320Residue divPow10_q320res_320_recipmul_47(U320 x);
 Quot320Residue divPow10_q320res_320_recipmul_1(U320 x);
 
-// x / 10^k, 0 <= k <= 96, x < 10^96 (k == 0 is exact).
+// x / 10^k with the residue of the discarded digits, 0 <= k <= 96, x < 10^96.
 Quot320Residue divPow10_q320res(U320 x, int k);
 
 // As divPow10_q320res, but any k >= 0: beyond 96 the quotient is 0 and x

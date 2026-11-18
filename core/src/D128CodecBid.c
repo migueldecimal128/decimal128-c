@@ -46,8 +46,12 @@ U128 bid128Encode(D128 d) {
     return fromLoHi_128_64x64(bidLo, bidHi);
 }
 
-// Encodes the BID-128 sign bit and 17-bit G combination field, positioned in
-// the upper 18 bits of an int64_t (sign in bit 63, G in bits 62..46).
+// Encodes the BID-128 sign bit and 17-bit G combination field, returning them
+// positioned in the upper 18 bits of an `int64_t` (sign in bit 63, G in bits 62..46).
+//
+// For finite values, G encodes the biased exponent (14 bits) shifted left by 3
+// and OR'd with the top 3 coefficient bits.
+// For Infinity / NaN, G uses the reserved patterns.
 static int64_t encodeSignAndGCombinationFieldBid128(D128 d, int mostSigBits3) {
     int64_t signBitLong = (int64_t)((uint64_t)d128_signBit(d) << 63);
     int gCombinationField;
@@ -152,13 +156,15 @@ U128 d128_to_bid128(D128 x) {
 
 // MARK: - Decimal64 (BID) decode
 
-// Decodes a D128 from a 64-bit BID-encoded decimal64 value (IEEE 754-2019
-// Section 3.5.2). Every decimal64 value is a strict subset of decimal128, so
-// this decode is exact and lossless -- no rounding, no context, no signaling.
-// The coefficient (<= 16 digits, < 2^54) and NaN payload (<= 15 digits) each fit
-// one word, so unlike bid128Decode this is entirely single-word. Non-canonical
-// finite coefficients (> 10^16 - 1) are treated as zero; non-canonical NaN
-// payloads (>= 10^15) are canonicalized to zero.
+// Decodes a `D128` from a 64-bit BID-encoded decimal64 value (IEEE 754-2019
+// Section 3.5.2). Every decimal64 value is a strict subset of decimal128, so this decode
+// is exact and lossless -- there is no rounding, no context, and no signaling. The
+// coefficient (<= 16 digits, < 2^54) and NaN payload (<= 15 digits) each fit in a
+// single 64-bit word, so unlike `bid128Decode` this is entirely single-word.
+//
+// Non-canonical finite coefficients (those exceeding 10^16 - 1) are treated as
+// zero per the IEEE specification. Non-canonical NaN payloads (>= 10^15) are
+// canonicalized to zero.
 D128 bid64Decode(int64_t bid64) {
     // IEEE 754-2019 Table 3.6 Decimal64 interchange-format parameters.
     const int bias = 398;
@@ -214,8 +220,8 @@ D128 bid64Decode(int64_t bid64) {
     return decimalFNZ_64x64(sign, qExp, coeff, 0);
 }
 
-// Decode a D128 from a 64-bit BID-encoded decimal64 value. The scalar carries
-// the raw bits as int64_t, mirroring the int64_t limbs of the bid128 U128 seam.
+// Decode a `D128` from a 64-bit BID-encoded decimal64 value, its bit pattern
+// taken as one 64-bit word, mirroring the seam of `d128_from_bid128`.
 D128 d128_from_bid64(int64_t bid64) {
     return bid64Decode(bid64);
 }

@@ -37,9 +37,10 @@ PRIM_ALWAYS_INLINE D128 d128_subtract_ctx(D128 x, D128 y, Context *ctx) {
     return d128_subtract_rnd_ctxnull(x, y, ctx->round, ctx);
 }
 
-// Fast entry: same exponent, coefficient sum/difference fits in 112 bits.
-// Unlike-sign -> magnitude add; like-sign -> magnitude subtract (nonzero
-// difference). Otherwise tail-call the cold body.
+// Fast entry: same exponent and a coefficient sum that fits in 112 bits.
+// Opposite signs add the magnitudes; same signs subtract them, returning
+// directly unless the difference is zero. A zero difference, and every other
+// case, tail-calls the out-of-line d128_subtract_slow_rnd_ctxnull.
 PRIM_ALWAYS_INLINE D128 d128_subtract_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
     int64_t xHi49 = d128_hi49(x);
     int64_t yHi49 = d128_hi49(y);

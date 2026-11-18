@@ -16,9 +16,14 @@
 
 static int imin(int a, int b) { return (a < b) ? a : b; }
 
-// The unit 10^drop is never built as a value (C-4): each comparison against it
-// is cmp_int_320_pow10. tail >= unit - e <=> tail + e >= 10^drop, and (the unit
-// is even) |tail - unit/2| <= e <=> 2*tail - 2e <= 10^drop <= 2*tail + 2e.
+// True if a value R = coeff*10^qExp, known only to within +/-e units of its last
+// digit, could round differently into decimal128 than R itself: the digits that
+// rounding drops (to 34 digits, or further in the subnormal range) lie within e
+// of 0, of half a unit, or of a whole unit. e == 0 means R is exact.
+//
+// The unit 10^drop is never built as a value (D-4): each comparison against it
+// is cmp_int_320_pow10. tail >= unit - e <=> tail + e >= 10^drop, and (the unit is
+// even) |tail - unit/2| <= e <=> 2*tail - 2e <= 10^drop <= 2*tail + 2e.
 bool d48_ambiguous(U320 coeff, int qExp, U320 e) {
     if (isZero_bool_320(coeff) || isZero_bool_320(e)) { return false; }
     int len = digitLen_320(coeff);

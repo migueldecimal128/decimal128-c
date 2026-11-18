@@ -83,7 +83,8 @@ static D128 propagateNAN(D128 x, D128 y) {
     return d128_quieted(y);
 }
 
-// Signed numeric compare (no NaN): -1/0/1; +0 == -0, cohort differences -> 0.
+// Signed numeric compare for min/max. Returns -1/0/1. Assumes no NaN.
+// Treats +0 == -0. Cohort differences yield 0.
 static int compareNumericSigned(D128 x, D128 y) {
     verify("", !d128_isNAN(x) && !d128_isNAN(y));
     if (bothFinite(x, y)) {
@@ -103,7 +104,7 @@ static int compareNumericSigned(D128 x, D128 y) {
     return (d128_signFlag(y)) ? 1 : -1;
 }
 
-// Unsigned magnitude compare (no NaN): -1/0/1.
+// Unsigned magnitude compare for min/max. Returns -1/0/1. Assumes no NaN.
 static int compareNumericMagnitude(D128 x, D128 y) {
     verify("", !d128_isNAN(x) && !d128_isNAN(y));
     if (d128_isFNZ(x) && d128_isFNZ(y)) {

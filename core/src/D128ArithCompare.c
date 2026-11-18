@@ -19,6 +19,8 @@ static Comparison754 compareFinFin(D128 x, D128 y);
 static Comparison754 compareNonFinite(D128 x, D128 y);
 
 Comparison754 comparePartialQuiet754(D128 x, D128 y) {
+    // Tri-state cores. Quiet: signals only on sNaN; signaling: on any NaN. The non-ctx
+    // forms discard flags; the _ctx forms accumulate invalidOperation.
     if (bothFinite(x, y)) { return compareFinFin(x, y); }
     if (d128_isNAN(x) || d128_isNAN(y)) { return CMP754_UNORDERED; }
     return compareNonFinite(x, y);

@@ -40,14 +40,15 @@ static inline Quot128Rem64 divRem_q128r64_128x64(int64_t xDw0, int64_t xDw1, int
 #endif
 }
 
-// Returns (x / y, x % y) for a 192-bit dividend (xDw2:xDw1:xDw0) and a 64-bit
+// Returns `(x / y, x % y)` for a 192-bit dividend `(xDw2:xDw1:xDw0)` and a 64-bit
 // divisor, when the quotient fits 128 bits (PrimitiveLayer.md D54). Precondition:
-// xDw2 <u y, which is exactly that bound and also excludes y == 0. Two quotient
-// words, high first. Native backend: one M&G reciprocal build + two DIV2BY1
-// steps (`__int128 / uint64` is a library call on arm64, measured slower). Synth
-// backend: two chained udiv128 steps (MSVC _udiv128 is one hardware divide).
+// `xDw2 <u y`, which is exactly that bound and also excludes `y == 0`. Two quotient
+// words, high first: one M&G reciprocal build + two DIV2BY1 steps.
 static inline Quot128Rem64 divRem_q128r64_192x64(int64_t xDw0, int64_t xDw1, int64_t xDw2,
                                                  int64_t y) {
+    // Native backend: the M&G steps (__int128 / uint64 is a library call on arm64,
+    // measured slower). Synth backend: two chained udiv128 steps (MSVC _udiv128 is one
+    // hardware divide).
     verify("quotient exceeds 128 bits", (uint64_t)xDw2 < (uint64_t)y);
 #if DECIMAL128_NATIVE_UINT128
     uint64_t d = (uint64_t)y;

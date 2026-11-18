@@ -41,9 +41,8 @@ static inline const char *residueName(Residue residue) {
     }
 }
 
-// Residue of a single discarded decimal digit, two bits per digit:
-// 0 -> EXACT, 1-4 -> LT_HALF, 5 -> HALF, 6-9 -> GT_HALF.
-// Map = 0b 11 11 11 11 10 01 01 01 01 00 (digit 9 .. digit 0) = 0xFF954.
+// Residue of a single discarded decimal digit: 0 -> EXACT, 1-4 -> LT_HALF, 5
+// -> HALF, 6-9 -> GT_HALF.
 static inline Residue residueFromDecimalDigit(int digit) {
     verify("", digit < 10);
     const int DIGIT_MAP = 0xFF954;
@@ -57,17 +56,21 @@ static inline Residue residueFromDecimalDigit(int digit) {
 // which C's flat header namespace cannot host alongside this one); callers are
 // name-identical to the Swift Core calls. Bodies in Residue.c.
 
-// Merge two residues from a single quantity (left = higher-order truncation).
+// Merges two residues from a single quantity (left = the higher-order
+// truncation).
 Residue residueMerge(Residue leftResidue, Residue rightResidue);
 
 // The residue of the additive inverse (subtraction) of a value.
 Residue residueSubtractionInverse(Residue residue);
 
-// Residue of a 64-bit remainder against 10^pow10 / an arbitrary divisor.
+// Residue of the remainder of a truncating division. The divPow10 kernels
+// classify in place and return Quot*Residue directly (the D17 shape). The
+// _pow10 forms look up the 10^pow10 divisor; the _divisor forms take an
+// arbitrary divisor (also used by Core's general-division residue).
 Residue residueFromRemainderPow10_64(int64_t remainder, int pow10);
 Residue residueFromRemainderDivisor_64(int64_t remainder, int64_t divisor);
 
-// Residue of a 128-bit remainder against 10^pow10 / an arbitrary divisor.
+// Residue of a 128-bit remainder against 10^pow10.
 Residue residueFromRemainderPow10_128(int64_t remDw0, int64_t remDw1, int pow10);
 Residue residueFromRemainderDivisor_128(int64_t remDw0, int64_t remDw1,
                                         int64_t divDw0, int64_t divDw1);

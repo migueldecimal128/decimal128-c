@@ -6,13 +6,15 @@
 #include "Tier0.h"            // clz_int_64
 #include "Verify.h"
 
-// 256/64 -> 256-bit quotient, 64-bit remainder. For a 33–64-bit divisor the
-// Möller–Granlund Algorithm 4 arm builds one reciprocal and issues four DIV2BY1
-// steps (multiply + correct), replacing four serial hardware divides. Narrower
-// divisors (<= 32 bits) keep the native unsigned __int128 per-limb divide: the
-// carry stays below y, so every quotient limb fits 64 bits.
+// Returns `(x / y0, x % y0)` -- the simple-division unit
+// (PrimitiveLayer.md D3, Section 4.4), full 256/64 quotient and 64-bit
+// remainder, divisor nonzero.
 Quot256Rem64 divRem_q256r64_256x64(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3,
                                    int64_t y0) {
+    // For a 33-64-bit divisor the Moller-Granlund Algorithm 4 arm builds one
+    // reciprocal and issues four DIV2BY1 steps; narrower divisors (<= 32 bits) keep
+    // the native unsigned __int128 per-limb divide: the carry stays below y, so every
+    // quotient limb fits 64 bits.
     uint64_t y = (uint64_t)y0;
     if (y == 0) {
         impossible("division by zero");

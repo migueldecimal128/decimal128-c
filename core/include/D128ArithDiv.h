@@ -14,8 +14,9 @@ D128 d128_divide_tte(D128 x, D128 y);
 D128 d128_divide_rnd(D128 x, D128 y, Round rnd);
 D128 d128_divide_ctx(D128 x, D128 y, Context *ctx);
 
-// divideInteger / remainder never round (the result is exact or NaN/Inf), so
-// there is no _rnd/_tte rung. _ctxnull is the general body.
+// divideInteger never rounds -- `trunc(x/y)` is exact (or NaN/Inf), so there
+// is no `_rnd`/`_tte` rung. `_ctxnull` is the general body; `_ctx` forwards
+// with a flag sink, and the bare form forwards with none. Mirrors remainder.
 D128 d128_divideInteger(D128 x, D128 y);
 D128 d128_divideInteger_ctx(D128 x, D128 y, Context *ctx);
 D128 d128_divideInteger_ctxnull(D128 x, D128 y, Context *ctxnull);

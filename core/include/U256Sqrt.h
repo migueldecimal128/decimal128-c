@@ -17,7 +17,12 @@ typedef struct {
 
 SqrtFloor sqrtFloorScaled(U128 coeff, int qExp, int digitLen);
 
-// Exact integer floor square root: the unique s with s^2 <= R < (s+1)^2.
+// Exact integer floor square root: returns the unique `s` with
+// `s^2 <= R < (s+1)^2`. Integer Newton -- one unconditional step from the seed
+// makes the iterate an overestimate (the integer-Newton invariant
+// `x >= floor(sqrtR)`), then it descends until it stops decreasing. A
+// bidirectional +/-1 pin makes the exact-floor guarantee independent of any
+// seed/rounding edge case.
 U256 isqrtFloor(U256 r);
 
 #endif

@@ -4,8 +4,7 @@
 
 #include "U320.h"
 
-// floor(sqrt(r)); the root of a U320 is < 2^160, returned as a U192
-// (D48CWorkOrder.md Phase 1; Swift U320Isqrt.swift).
+// floor(sqrt(r)); the root of a U320 is < 2^160, returned as a U192.
 U192 isqrt_320(U320 r);
 
 #endif

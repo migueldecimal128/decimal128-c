@@ -3,10 +3,13 @@
 
 #include "U320Mul.h" // mulPow10_320
 
+// Magnitude comparison over D48: -1 / 0 / +1.
+//
 // One deliberate difference from d38_cmpMag: D38 aligns by multiplying the
 // larger-exponent coefficient up, which needs the exponent gap to fit the wide
-// type. D48 first compares scientific exponents (exact for nonzero values), so
-// any gap is safe; alignment then needs at most 47 extra digits.
+// type. D48 first compares scientific
+// exponents (exact for nonzero values), so any gap is safe; alignment then
+// needs at most 47 extra digits.
 int d48_cmpMag(D48 x, D48 y) {
     bool xZero = d48_isZero(x);
     bool yZero = d48_isZero(y);

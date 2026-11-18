@@ -112,10 +112,11 @@ static const uint8_t RMP10_128_S128[39] = {
     0, 2, 2, 5, 7, 8, 8, 9, 11, 13, 14, 14, 16, 18, 19, 21, 20, 23, 23, 27,
     24, 28, 30, 31, 32, 32, 34, 34, 36, 38, 41, 42, 41, 44, 44, 46, 49, 50, 50};
 
-// Dword accessors over the RMP10_128_M table: the native build holds one
-// unsigned __int128 per k; the synth build holds it interleaved (lo at [k<<1],
-// hi at [(k<<1)|1]). dw0/dw1 are the low/high 64 bits of the 5^k reciprocal M.
-// Mirrors rmp10_256_dw*.
+// Storage: the native build holds one unsigned __int128 per k; the synth build
+// holds it interleaved (lo at [k<<1], hi at [(k<<1)|1]).
+
+// Dword accessors over the RMP10_128_M table; dw0/dw1 are the low/high 64 bits
+// of the 5^k reciprocal M. Mirrors rmp10_256_dw*.
 #if DECIMAL128_NATIVE_UINT128
 static inline int64_t rmp10_128_dw0(int k) { return (int64_t)RMP10_128_M[k]; }
 static inline int64_t rmp10_128_dw1(int k) { return (int64_t)(RMP10_128_M[k] >> 64); }

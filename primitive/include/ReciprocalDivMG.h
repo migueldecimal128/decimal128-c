@@ -23,8 +23,9 @@
 
 // --- Single-word reciprocal (M&G Alg. 3, GMP invert_limb) ---
 
-// Reciprocal v of a normalized 1-word divisor d (top bit set):
-// v = floor((2^128 - 1) / d) - 2^64. The value DIV2BY1 (Alg. 4) consumes.
+// Single-word reciprocal `v` of a normalized 1-word divisor `d` (top bit set):
+// `v = floor((2^128 - 1) / d) - 2^64`. The value DIV2BY1 (Alg. 4) consumes.
+// One 128/64 divide. Precondition: `d` normalized (`d >= 2^63`).
 static inline int64_t vReciprocal_64_64_mg(int64_t d) {
     uint64_t ud = (uint64_t)d;
     uint64_t x = -ud - 1; // < ud since ud is normalized (>= 2^63)
@@ -38,9 +39,10 @@ static inline int64_t vReciprocal_64_64_mg(int64_t d) {
 
 // --- Two-word reciprocal (extends Alg. 3; GMP invert_pi1) ---
 
-// Reciprocal v of the normalized 2-word divisor (d1:d0) (d1's top bit set):
-// extends the Alg. 3 reciprocal of d1 to the two-word divisor. The value
-// DIV3BY2 (Alg. 5) consumes. One 128/64 divide.
+// Single-word reciprocal `v` of the normalized 2-word divisor `(d1:d0)` (d1's
+// top bit set): extends the Alg. 3 single-word reciprocal of `d1` to the
+// two-word divisor. Returns the value DIV3BY2 (Alg. 5) consumes. One 128/64
+// divide. Precondition: `d1 >= 2^63`.
 static inline int64_t vReciprocal_64_128_mg(int64_t d1in, int64_t d0in) {
     uint64_t d1 = (uint64_t)d1in, d0 = (uint64_t)d0in;
     uint64_t x = -d1 - 1; // < d1 since d1 is normalized (>= 2^63)

@@ -25,11 +25,12 @@
 #define MASK64 0xFFFFFFFFFFFFFFFFULL
 
 
-// 256x256 -> 512 product as eight 64-bit limbs (r[0] least significant).
-// Comba accumulator wide enough that each column's up-to-four 64x64 products
-// never lose carry. Mirrors the swift mul512_256x256.
+// Full 256x256 -> 512 product, M supplied as its two 128-bit limbs. A comba
+// whose column accumulator never loses the carry of up to four 64x64 products:
+// columns 0..3 of a 4-limb M = A*Mlo, columns 4..7 = A*Mhi, summed in place.
 static inline void mul512_256x256(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t m0,
                                   uint64_t m1, uint64_t m2, uint64_t m3, uint64_t r[8]) {
+    // C returns the product as eight 64-bit limbs (r[0] least significant).
 #if DECIMAL128_NATIVE_UINT128
     unsigned __int128 accLo = 0;
     uint64_t accHi = 0;
@@ -95,10 +96,12 @@ static inline void mul512_256x256(uint64_t a0, uint64_t a1, uint64_t a2, uint64_
 #endif
 }
 
-// Dword accessors over the single interleaved RMP10_256_M table (D50): the two
-// 128-bit limbs of M live at [k<<1] (low) / [(k<<1)|1] (high) on native builds,
-// or as four dwords at [(k<<2)+0..3] on synth builds; dw0..dw3 are M's four
-// 64-bit dwords in ascending significance. Mirrors pow10_256_dw*.
+// Storage: the two 128-bit limbs of M live at [k<<1] (low) / [(k<<1)|1] (high)
+// on native builds, or as four dwords at [(k<<2)+0..3] on synth builds.
+
+// Dword accessors over the single interleaved RMP10_256_M table (D50); dw0..dw3
+// are the four 64-bit dwords of M in ascending significance. Mirrors
+// pow10_256_dw*.
 #if DECIMAL128_NATIVE_UINT128
 static inline int64_t rmp10_256_dw0(int k) { return (int64_t)RMP10_256_M[k << 1]; }
 static inline int64_t rmp10_256_dw1(int k) { return (int64_t)(RMP10_256_M[k << 1] >> 64); }
@@ -112,7 +115,7 @@ static inline int64_t rmp10_256_dw3(int k) { return RMP10_256_M[(k << 2) | 3]; }
 #endif
 
 #if !DECIMAL128_NATIVE_UINT128
-// True iff any of the low `n` bits (0 <= n < 256) of x are set (synth helper).
+// True iff any of the low `n` bits (0 <= n < 256) of x are set.
 static inline bool lowBitsNonZero_256(U256 x, int n) {
     if (n <= 0) {
         return false;

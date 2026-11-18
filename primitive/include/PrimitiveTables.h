@@ -51,9 +51,17 @@ extern const int64_t POW5_64[16];          // 5^0..5^13
 // is a no-op. Core reads only this dword surface; Primitive composes whole values
 // from these accessors.
 #if DECIMAL128_NATIVE_UINT128
+// Region A -- 10^p (p <= 38), read as its (lo, hi) int64_t dwords for the
+// core-facing surface. The index is masked with POW10_BCE so the read is
+// provably in-bounds (BCE); for in-contract p the mask is a no-op.
 static inline int64_t pow10_128_dw0(int p) { verify("", p <= 38); return (int64_t)POW10[p & POW10_BCE]; }
 static inline int64_t pow10_128_dw1(int p) { verify("", p <= 38); return (int64_t)(POW10[p & POW10_BCE] >> 64); }
 
+// Storage: a (lo128, hi128) pair at POW10_QUAD_BASE + (i << 1) -- one unsigned
+// __int128 each on native builds, two dwords each on synth builds.
+
+// Region B -- 10^(39+i) as its four dwords dw0..dw3, ascending. `i` is the
+// 0-based index into the region (i = p - 39), so core call sites need no edits.
 static inline int64_t pow10_256_dw0(int i) { return (int64_t)POW10[(POW10_QUAD_BASE + (i << 1)) & POW10_BCE]; }
 static inline int64_t pow10_256_dw1(int i) { return (int64_t)(POW10[(POW10_QUAD_BASE + (i << 1)) & POW10_BCE] >> 64); }
 static inline int64_t pow10_256_dw2(int i) { return (int64_t)POW10[(POW10_QUAD_BASE + (i << 1) + 1) & POW10_BCE]; }
@@ -81,20 +89,20 @@ static inline int64_t pow10_320_dw2(int i) { verify("", (i >= 0) && (i <= 18)); 
 static inline int64_t pow10_320_dw3(int i) { verify("", (i >= 0) && (i <= 18)); return POW10_320_DW[(i & POW10_320_BCE) * 5 + 3]; }
 static inline int64_t pow10_320_dw4(int i) { verify("", (i >= 0) && (i <= 18)); return POW10_320_DW[(i & POW10_320_BCE) * 5 + 4]; }
 
-// POW5_64 region -- 5^p (p <= 13) as a single int64_t limb in its own small
-// store. Returns int64_t (5^13 < 2^31, so the sign bit is always clear).
+// POW5_64 region -- 5^p (p <= 13) as a single int64_t limb (5^13 < 2^31, so the
+// sign bit is always clear).
 static inline int64_t pow5_64(int p) { verify("", p <= 13); return POW5_64[p & POW5_BCE]; }
 
-// Whole-value 10^p as a U128 (composed from the dword accessors). Mirrors the
-// Java/Kotlin pow10U128. C has no named whole-value POW10 constants.
+// Whole-value read of table ENTRY e as a U128. Region-A entries are 10^e;
+// Region-B entries are the lo128/hi128 halves of 10^(39 + (e - 39)/2).
 static inline U128 pow10U128(int p) { return fromLoHi_128_64x64(pow10_128_dw0(p), pow10_128_dw1(p)); }
 
-// The canonical-coefficient bound predicates over 10^34, the seam form of
-// Core's `coeff < 10^34` / `coeff >= 10^34` (native 128-bit operators on
-// Swift). Naming follows isZero_bool_128. No fixed _38 pair was added: the
-// general cmp_int_128x128_pow10 (below) serves the 10^38 and variable-power
-// compares (D40).
+// The FNZ/canonical coefficient bound predicates over 10^34, the seam form of
+// Core's `coeff < 10^34` / `coeff >= 10^34`. Naming follows isZero_bool_128. Non-verify Core reads the dword
+// surface, so the body does too. No fixed _38 pair was added: the general
+// cmp_int_128x128_pow10 (below) serves the 10^38 and variable-power compares (D40).
 static inline bool isLt_pow10_34_bool_128(int64_t dw0, int64_t dw1) {
+    // C has no named whole-value POW10 constants.
     return cmp_int_128x128(dw0, dw1, pow10_128_dw0(34), pow10_128_dw1(34)) < 0;
 }
 

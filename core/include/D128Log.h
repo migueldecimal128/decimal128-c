@@ -6,15 +6,11 @@
 #include "D128.h"
 #include "Round.h"
 
-// IEEE 754-2019 ln / log10. The finite non-zero magnitude is computed in the
-// 48-digit D48 domain (D128LogD48.c: argument reduction, square-root reduction,
-// an [11/12] Padé approximation), then rounded once into D128 with the caller's
-// rounding.
-//
-// Correctly rounded, except that for arguments very close to 1 (for `exp` and
-// `exp10`, very close to 0) the result can be 1 ulp off, almost always in a
-// directed rounding mode (CrossPlatformArchitecture.md, "Transcendental
-// accuracy").
+// IEEE 754-2019 Section 9.2 log(x), the natural logarithm. The finite nonzero
+// magnitude is computed in the 48-digit D48 domain (argument reduction,
+// square-root reduction, an [11/12] Pade approximant), then rounded once with
+// the caller's rounding. Correctly rounded, except within the documented 1-ulp
+// gap (CrossPlatformArchitecture.md, "Transcendental accuracy").
 D128 d128_ln_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull);
 D128 d128_ln_tte(D128 x);
 D128 d128_ln_rnd(D128 x, Round rnd);

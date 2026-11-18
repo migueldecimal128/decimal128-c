@@ -11,14 +11,14 @@
 // 256-bit division dispatch: fast paths for narrow divisors / narrow dividends,
 // otherwise Möller–Granlund reciprocal division (U256DivMG).
 
-// x / y, x % y (256-bit quotient, 128-bit divisor).
+// Returns `(x / y, x % y)`.
 Quot256Rem128 u256DivRem128(U256 x, U128 y);
 
 // As u256DivRem128, asserting the quotient fits in 128 bits.
 Quot128Rem128 u256DivRem_128(U256 x, U128 y);
 
-// x / y with the discarded remainder's residue (128-bit divisor; quotient fits
-// in 128 bits). The divider behind D128 divide.
+// x / y with the residue of the discarded remainder (128-bit divisor; the
+// quotient fits in 128 bits). The divider behind D128 divide.
 Quot128Residue u256DivResidue_128(U256 x, U128 y);
 
 #endif

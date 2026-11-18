@@ -143,7 +143,15 @@ U128 dpd128Encode(D128 d) {
 }
 
 // Encodes the sign bit and 17-bit G (combination) field for a DPD-128 value.
-// Returns an 18-bit value: bit 17 is the sign, bits 16..0 are the G field.
+//
+// The combination field encodes the sign, exponent MSBs, and most significant
+// digit according to the IEEE 754-2019 DPD rules:
+// - Case A (digit 0-7): `0ee ddd` or `10e eee` -- exponent MSBs in G0-G1, digit in G2-G4
+// - Case B (digit 8-9): `110e ed` or `111e ed` -- exponent MSBs in G2-G3, digit low bit in G4
+// - Infinity: G0-G4 = `11110`
+// - NaN: G0-G4 = `11111`, G5 = signaling flag
+//
+// Returns an 18-bit value: bit 17 is the sign, bits 16-0 are the G field.
 static int encodeSignAndGCombinationFieldDpd128(D128 d, int mostSigBcd4) {
     int sBit = d128_signBit(d);
     int gField;
@@ -172,8 +180,11 @@ static int encodeSignAndGCombinationFieldDpd128(D128 d, int mostSigBcd4) {
     return (sBit << 17) | gField;
 }
 
-// Decode up to 7 DPD declets packed into an int64_t (10 bits each, LSB-first)
-// into a binary integer. The topmost declet may use fewer than 10 bits.
+// Decodes up to 7 DPD declets packed into an `int64_t` into a binary integer.
+//
+// Declets are packed 10 bits each from least significant to most significant.
+// The topmost declet may use fewer than 10 bits (at most 4), corresponding to
+// the leading digit of a 34-digit decimal128 coefficient (0-9).
 static int64_t binFromDecletsUpTo7(int64_t declets7) {
     int64_t bin = 0;
     int64_t decletsT = declets7;
@@ -188,8 +199,14 @@ static int64_t binFromDecletsUpTo7(int64_t declets7) {
     return bin;
 }
 
-// Encode a binary integer (0..10^18 - 1) into 6 DPD declets: a 60-bit value of
-// 6 packed declets, 10 bits each, LSB-first.
+// Encodes a binary integer into 6 DPD declets.
+//
+// Repeatedly extracts the least significant 3 decimal digits via a
+// magic-constant reciprocal multiply, encodes each as a 10-bit DPD declet,
+// and packs them from least significant to most significant.
+//
+// - parameter bin: 0..999_999_999_999_999_999 (at most 18 decimal digits).
+// - returns: 60-bit value: 6 packed DPD declets, 10 bits each, LSB-first.
 static int64_t declets6FromBin(int64_t bin) {
     verify("", ucmp_int_64x64(bin, EIGHTEEN_NINES) <= 0);
     int64_t t = bin;
@@ -207,7 +224,9 @@ static int64_t declets6FromBin(int64_t bin) {
     return declets6;
 }
 
-// Decode a 10-bit DPD declet (bits 9..0) into 0..999.
+// Decode a 10-bit IEEE-754 DPD declet (bits 9..0) into 0..999.
+// Mapping: bit9..bit0 -> p q r s t u v w x y
+// Equations: Cowlishaw's dpd2bcd (handles canonical and non-canonical forms).
 int64_t dpdDecodeDeclet(int64_t declet) {
     verify("", ucmp_int_64x64(declet, 1023) <= 0);
 
@@ -259,7 +278,7 @@ int64_t dpdDecodeDeclet(int64_t declet) {
     return d2 * 100 + d1 * 10 + d0;
 }
 
-// Encode 0..999 into a 10-bit DPD declet.
+// Encode 0..999 into a 10-bit IEEE-754 DPD declet.
 int64_t dpdEncodeDeclet(int64_t n) {
     verify("", ucmp_int_64x64(n, 999) <= 0);
 
@@ -319,15 +338,26 @@ U128 d128_to_dpd128(D128 x) {
 
 // MARK: - Decimal64 (DPD) decode
 
-// Decodes a D128 from a 64-bit DPD-encoded decimal64 value (IEEE 754-2019
-// Table 3.6). Every decimal64 value is a strict subset of decimal128, so this
-// decode is exact and lossless -- no rounding, no context, no signaling. The
-// combination decode is identical to dpd128Decode, only narrower (w = 8,
-// w5 = 13, t = 50, bias = 398). The coefficient (<= 16 digits, < 2^54) and NaN
-// payload (<= 15 digits) each fit one word -- 5 trailing declets plus the
-// leading digit d0 -- so unlike dpd128Decode this is entirely single-word. DPD
-// declets always decode to <= 999, so no canonicalization is needed (unlike
-// bid64Decode, where a binary coefficient can exceed range).
+// Decodes a `D128` from a 64-bit DPD-encoded decimal64 value (IEEE 754-2019
+// Section 3.5.2). Every decimal64 value is a strict subset of decimal128, so this decode
+// is exact and lossless -- there is no rounding, no context, and no signaling. The
+// 16-digit coefficient (< 2^54) and 15-digit NaN payload each fit in a single
+// 64-bit word, so unlike `dpd128Decode` this is entirely single-word.
+//
+// The 50-bit trailing significand T holds 5 DPD declets (the low 15 digits); the
+// most significant digit d0 (0..9) comes from the combination field G. Declet
+// decoding is shared with `dpd128Decode` via `binFromDecletsUpTo7` /
+// `dpdDecodeDeclet`.
+//
+// The combination field decodes exactly as for decimal128, only narrower:
+// - G0-G1 != 11: Case A, leading significand digit 0-7
+// - G0-G3 != 1111: Case B, leading significand digit 8-9
+// - G0-G4 == 11110: Infinity
+// - G0-G4 == 11111: NaN (G5 indicates signaling)
+//
+// Non-canonical finite coefficients and NaN payloads cannot arise from DPD (every
+// declet decodes to 0..999), so d0 + 5 declets tops out at exactly 10^16 - 1;
+// canonicalization is handled by the D128 factories.
 D128 dpd64Decode(int64_t dpd64) {
     // IEEE 754-2019 Table 3.6 Decimal64 interchange-format parameters.
     const int bias = 398;
@@ -387,8 +417,8 @@ D128 dpd64Decode(int64_t dpd64) {
     return decimalFNZ_64x64(sign, qExp, coeff, 0);
 }
 
-// Decode a D128 from a 64-bit DPD-encoded decimal64 value. The scalar carries
-// the raw bits as int64_t, mirroring the int64_t limbs of the dpd128 U128 seam.
+// Decode a `D128` from a 64-bit DPD-encoded decimal64 value, its bit pattern
+// taken as one 64-bit word, mirroring the seam of `d128_from_bid64`.
 D128 d128_from_dpd64(int64_t dpd64) {
     return dpd64Decode(dpd64);
 }

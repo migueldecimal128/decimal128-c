@@ -103,6 +103,11 @@ static D128 fmaSlow_rnd_ctxnull(D128 x, D128 y, D128 a, U256 prod, Round roundin
                                       (int)d128_qExp(a), aCoeff, zeroSign, rounding, ctxnull);
 }
 
+// NaN propagation across three operands. sNaN priority: if any operand is
+// sNaN, signal invalid-op and pick an sNaN to quiet; otherwise pick the
+// first qNaN in (x, y, a) order. IEEE 754 also requires invalid-op to be
+// raised if the product would have been 0*INF, even when a NaN is being
+// propagated.
 static D128 fmaNanOperand_ctxnull(D128 x, D128 y, D128 a, Context *ctxnull) {
     bool hasSNAN = d128_isSNAN(x) || d128_isSNAN(y) || d128_isSNAN(a);
 
@@ -132,6 +137,8 @@ static D128 fmaNanOperand_ctxnull(D128 x, D128 y, D128 a, Context *ctxnull) {
     return quieted;
 }
 
+// Product is zero (x or y is ZER, both finite). a is FIN. Determine the
+// signed-zero or scaled-FNZ result per IEEE 754.
 static D128 fmaZeroProd_ctxnull(D128 x, D128 y, D128 a, Round rounding, Context *ctxnull) {
     (void)ctxnull;
     bool prodSign = d128_signFlag(x) != d128_signFlag(y);
@@ -152,11 +159,15 @@ static D128 fmaZeroProd_ctxnull(D128 x, D128 y, D128 a, Round rounding, Context 
     return a;
 }
 
+// Product is infinite. a is FIN. The product dominates; result is the
+// signed infinity.
 static D128 fmaInfProdCtx(bool infSign, D128 a) {
     verify("", !d128_isNAN(a) && d128_isFIN(a));
     return d128_infinity(infSign);
 }
 
+// FNZ * FNZ + (signed zero). Result equals the product with preferred-
+// exponent rule: result qExp = min(prodQ, aQ) when achievable.
 static D128 fmaFnzFnzZer_ctxnull(bool prodSign, int prodQ, U256 prod, D128 a, Round rounding,
                              Context *ctxnull) {
     // Round the product first (handles out-of-range exponent + > 34 digits); if
@@ -200,6 +211,9 @@ static D128 addWideAndFinalize_rnd_ctxnull(bool prodSign, int prodQ, U256 prodCo
                                                 rounding, ctxnull);
 }
 
+// Like-sign path. Result magnitude is |m| + |n| >= |m|.
+// shiftLeft cap = max(0, targetDigits - m.digitLen()). Truncated bits of n
+// are at most half an ULP at qAlign, absorbed by residue.
 static D128 addWideAndFinalizeLikeSign_rnd_ctxnull(bool sign, int mQ, U256 mCoeff, int nQ,
                                                U256 nCoeff, Round rounding, Context *ctxnull) {
     int qDelta = mQ - nQ;

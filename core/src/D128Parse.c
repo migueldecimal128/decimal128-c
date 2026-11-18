@@ -122,9 +122,9 @@ D128 d128_parseOrNaN(const char *s) {
 
 // MARK: - D48 parse (exact <= 48-digit coefficient form)
 
-// An optional sign, digits with at most one '.', an optional exponent; at most
-// 48 significant digits. Traps on malformed or inexact input (Swift d48_parse).
-// A zero parses to D48_ZERO (the internal domain has no -0).
+// Parse a `D48` exactly: an optional sign, digits with at most one '.', an
+// optional exponent; at most 48 significant digits. Traps on malformed or
+// inexact input. A zero parses to D48_ZERO (no -0).
 D48 d48_parse(const char *s) {
     const char *p = s;
     bool sign = false;
@@ -227,23 +227,24 @@ static D128ParseResult parseInfinityText(bool sign, uint8_t chFirst, Txt *txt) {
     return D128ParseResult_success(d128_infinity(sign));
 }
 
-// Parse "NaN", "qNaN" or "sNaN" (case-insensitive) with an optional decimal
-// payload. The payload may be written bare (NaN123) or parenthesised
-// (NaN(123)); the two spellings produce bit-identical values.
+// Parse `NaN`, `qNaN` or `sNaN` (case-insensitive) with an optional decimal
+// payload. The payload may be written bare (`NaN123`) or parenthesised
+// (`NaN(123)`); the two spellings produce bit-identical values.
 //
-// The parenthesised form is positional and balanced: the '(' must follow the
-// word immediately, at least one digit must appear, and the ')' must be the
-// last character of the input. So "NaN()", "NaN(1", "NaN(1]", "NaN(1)2(3)"
-// and "NaN (1)" are all rejected, and "NaN[1]" / "NaN{1}" are not this form at
-// all. The payload alphabet stays decimal digits -- this is a paren-tolerant
-// spelling of our own payload syntax, not C strtod's NAN(n-char-sequence),
-// which reads letters and underscores too. strtod also accepts "NAN()" and
-// stops early on "NAN(1"; we do neither, and it never round-trips: printf
-// emits bare "nan". The legacy base skipped brackets ANYWHERE, so it read
-// "NaN(1)2(3)" as payload 123 -- that is not this form and stays rejected.
+// The parenthesised form is positional and balanced: the `(` must follow the
+// word immediately, at least one digit must appear, and the `)` must be the
+// last character of the input. So `NaN()`, `NaN(1`, `NaN(1]`, `NaN(1)2(3)`
+// and `NaN (1)` are all rejected, and `NaN[1]` / `NaN{1}` are not this form
+// at all. The payload alphabet stays decimal digits -- this is a
+// paren-tolerant spelling of our own payload syntax, not C `strtod`'s
+// `NAN(n-char-sequence)`, which reads letters and underscores too.
 //
-// Rendering never emits parentheses: NaN(123) prints back as NaN123.
+// Rendering never emits parentheses: `NaN(123)` prints back as `NaN123`.
 static D128ParseResult parseNanText(bool sign, uint8_t chFirst, Txt *txt) {
+    // strtod also accepts "NAN()" and stops early on "NAN(1"; we do neither, and it never
+    // round-trips: printf emits bare "nan". The legacy base skipped brackets ANYWHERE,
+    // so it read "NaN(1)2(3)" as payload 123 -- that is not this form and stays
+    // rejected.
     uint8_t ch = (uint8_t)(chFirst | 0x20);
     bool hasS = ch == ascii_s;
     bool hasQ = ch == ascii_q;

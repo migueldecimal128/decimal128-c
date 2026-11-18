@@ -48,8 +48,8 @@ Stripped128StripCount strip_s128sc_128(int64_t cDw0, int64_t cDw1, int maxToStri
     }
 }
 
-// Strips trailing zero digits from a single dword (< 10^14), descending by
-// powers of two. Returns the stripped value; *stripCount receives the count.
+// Strips up to maxToStrip trailing zero digits from a single dword (< 10^14),
+// descending by powers of two; returns the stripped value and the count.
 static uint64_t u64StripTrailingZeroDigits(uint64_t dw, int maxToStrip, int *stripCount) {
     verify("", dw != 0);
     verify("", dw < (uint64_t)pow10_128_dw0(14)); // 10^14 fits in 64 bits (dw0)

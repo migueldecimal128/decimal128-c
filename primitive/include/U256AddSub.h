@@ -16,21 +16,28 @@
 // (the C analog of Swift's addingReportingOverflow). The add/sub forms TRAP
 // where the result must fit (parent Section 4.2).
 
+// Returns `x + y` as a U256; cannot overflow.
 U256 add_256_128x128(int64_t xDw0, int64_t xDw1, int64_t yDw0, int64_t yDw1);
+// Returns `x + y`, trapping on 256-bit overflow.
 U256 add_256_256x64(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3, int64_t y);
+// Returns `x + y`, trapping on 256-bit overflow.
 U256 add_256_256x128(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3,
                      int64_t yDw0, int64_t yDw1);
+// Returns `x + y`, trapping on 256-bit overflow.
 U256 add_256_256x256(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3,
                      int64_t yDw0, int64_t yDw1, int64_t yDw2, int64_t yDw3);
+// Returns `x - y`, trapping on underflow.
 U256 sub_256_256x256(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3,
                      int64_t yDw0, int64_t yDw1, int64_t yDw2, int64_t yDw3);
+// Returns `|x - y|` and whether the operands were swapped (y > x).
+// Single-pass borrow chain + branch-free conditional negate (D2).
 Diff256Swap subAbs_d256swap_256x128(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3,
                                     int64_t yDw0, int64_t yDw1);
 Diff256Swap subAbs_d256swap_256x256(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3,
                                     int64_t yDw0, int64_t yDw1, int64_t yDw2, int64_t yDw3);
 
-// |x - y| and whether the operands were swapped (y > x); branch-free
-// conditional negate via the borrow mask (D14).
+// Returns `|x - y|` and whether the operands were swapped (y > x).
+// Branch-free conditional negate; the borrow flag is the swap flag (D14).
 static inline Diff128Swap subAbs_d128swap_128x128(int64_t xDw0, int64_t xDw1,
                                                   int64_t yDw0, int64_t yDw1) {
 #if DECIMAL128_NATIVE_UINT128

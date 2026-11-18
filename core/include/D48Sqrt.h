@@ -4,7 +4,7 @@
 
 #include "D48.h"
 
-// D48 square root (round-half-even) via the exact scaled integer floor root.
+// D48 square root (ties-to-even) via the exact scaled integer floor root.
 D48 d48_sqrt(D48 x);
 
 #endif

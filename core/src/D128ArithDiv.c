@@ -221,11 +221,11 @@ static D128 divFnzFnz_rnd_ctx(D128 x, D128 y, bool resultSign, Round rounding, C
 }
 
 // PT fast path: divide by a power of ten (value 10^(m + qExp(y))).
-// The result is exact and keeps the dividend's coefficient: Cx * 10^(qPreferred - m),
-// where qPreferred = qExp(x) - qExp(y). As in the general exact case the natural
-// exponent sits m below the preferred exponent, so strip up to m trailing zeros from
-// Cx back toward it (no-op when Cx has none), then let finalize apply the usual
-// range/clamp/subnormal handling. Never rounds.
+// The result is exact and keeps the dividend's coefficient: `Cx * 10^(qPreferred - m)`,
+// where `qPreferred = qExp(x) - qExp(y)`. As in the general exact case, the natural
+// exponent sits `m` below the preferred exponent, so strip up to `m` trailing zeros
+// from `Cx` back toward it (no-op when `Cx` has none), then let `finalize` apply the
+// usual range/clamp/subnormal handling. Never rounds.
 static D128 divPow10Divisor_rnd_ctx(D128 x, bool resultSign, int qPreferred, int m,
                                     Round rounding, Context *ctxnull) {
     int qZ = qPreferred - m;
@@ -313,10 +313,10 @@ static U128 remMulMod(U128 a, U128 b, U128 m) {
     return fromLoHi_128_64x64(qr.remDw0, qr.remDw1);
 }
 
-// 10^k mod m, k in 1..12287, m >= 2. k <= 38 reads the table; larger k runs
-// left-to-right over 5-bit windows of k: acc <- acc^32 * 10^w mod m. Each
-// squaring has acc < m, and each window multiply has 10^w < 2^103, so every
-// quotient stays below 2^128.
+// 10^k mod m, k in 1...12287, m >= 2. k <= 38 reads the table; larger k
+// runs left-to-right over 5-bit windows of k: acc <- acc^32 * 10^w mod m.
+// Each squaring has acc < m, and each window multiply has 10^w < 2^103, so
+// every quotient stays below 2^128.
 static U128 remPow10Mod(int k, U128 m) {
     if (k <= 38) {
         return remMod(pow10U128(k), m);

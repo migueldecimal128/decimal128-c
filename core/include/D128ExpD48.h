@@ -20,7 +20,7 @@ typedef struct {
     int n;
 } Scaled;
 
-// exp(x) = z*10^n via range reduction + [12/12] Padé of r/8 + three squarings.
+// exp(x) = z*10^n via range reduction + [12/12] Pade of r/8 + three squarings.
 // The caller has checked sciExp(x) < 6, so n = round(x/ln10) is small.
 Scaled expScaled_d48(D128 x);
 
@@ -31,25 +31,25 @@ Scaled exp10Scaled_d48(D48 xd);
 // measured maximum on transc_truth.txt is 42 (test_d48_bounds); x250 slack.
 extern const U320 E_EXP_D48;
 
-// +-exp(z)^8 scaled by 10^n, rounded once into decimal128; a non-special exp /
-// exp10 / pow / rootn result is irrational, hence Inexact. `sign` is the
-// result's sign: false except for rootn of a negative x (odd n).
+// +/-exp(z)^8 scaled by 10^n, rounded once into decimal128; a non-special exp /
+// exp10 / pow / large-n pown result is irrational, hence Inexact. `sign` is the
+// result's sign: false except for pown of a negative base to an odd large n
+// (PownLargeNWorkOrder.md LN-5).
 D128 finalizeScaled(bool sign, D48 e, int n, Round rounding, Context *ctxnull);
 
 bool ambiguousScaled(Scaled s, U320 e);
 
-// +-10^xd when it needs no kernel: an exact integer power, or certain overflow /
-// underflow. Returns true and sets *out in those cases, false otherwise. `sign`
-// as for finalizeScaled.
+// +/-10^xd when it needs no kernel: an exact integer power, or certain overflow /
+// underflow. false (no result) otherwise. `sign` as for finalizeScaled.
 bool exp10Trivial(bool sign, D48 xd, Round rounding, Context *ctxnull, D128 *out);
 
-// exp(x) / exp10(x) for a finite non-zero x. Results within 10^4 units of a
-// rounding boundary go to the tiny-argument rule; one it doesn't decide is
-// rounded as is (the documented 1-ulp gap, CrossPlatformArchitecture.md §12).
+// exp(x) for a finite non-zero x. Results within 10^4 units of a rounding
+// boundary go to the tiny-argument rule; one it doesn't decide is rounded as
+// is (the documented 1-ulp gap, CrossPlatformArchitecture.md).
 D128 expImplFNZ_d48(D128 x, Round rounding, Context *ctxnull);
 D128 exp10ImplFNZ_d48(D128 x, Round rounding, Context *ctxnull);
 
-// 10^xd for a D48 argument, rounded once.
+// 10^xd for a D48 argument, rounded once (the exp10 entry; also tests).
 D128 d128_exp10_from_d48(D48 xd, Round rounding, Context *ctxnull);
 
 #endif

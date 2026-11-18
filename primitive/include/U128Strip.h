@@ -6,10 +6,11 @@
 
 #include "Stripped128StripCount.h"
 
-// Strips up to maxToStrip trailing zero decimal digits from c (D18, D20). Bulk
-// removal goes through the exact-remainder Barrett pow10 unit in chunks of
-// BARRETT_POW10_MAX; a nonzero remainder ends the bulk phase and a dword tail
-// helper finishes the job. Precondition: c is nonzero.
+// Strips up to `maxToStrip` trailing zero decimal digits from `c`
+// (D18 shape). Bulk removal goes through the
+// exact-remainder Barrett pow10 unit in chunks of BARRETT_POW10_MAX;
+// a nonzero remainder ends the bulk phase and the dword tail helper
+// finishes the job.
 Stripped128StripCount strip_s128sc_128(int64_t cDw0, int64_t cDw1, int maxToStrip);
 
 #endif

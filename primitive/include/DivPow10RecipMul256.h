@@ -7,10 +7,10 @@
 #include "Quot128Residue.h"
 
 // Single reciprocal-multiply kernel for x / 10^pow10 (256-bit dividend,
-// coefficient > 128 bits), pow10 1..77, returning the 128-bit quotient +
-// classified residue. One 256x256->512 multiply plus a shift, uniform across
-// the whole range -- D45's 128-bit recipmul one tier up (PrimitiveLayer.md
-// D47). Backs the Core div_256_pow10_q128res dispatch for the hi != 0 case.
+// coefficient above 128 bits), pow10 1..77, returning the 128-bit quotient and
+// the classified residue. One 256*256->512 multiply plus a shift, uniform
+// across the whole range (PrimitiveLayer.md D47). Backs Core's
+// div_256_pow10_q128res dispatch when the high half is nonzero.
 Quot128Residue divPow10_q128res_256_recipmul(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3,
                                              int pow10);
 

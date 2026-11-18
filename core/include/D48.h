@@ -29,7 +29,8 @@ extern const D48 D48_ZERO;
 
 static inline D48 d48_fromSignQExp_64x64x64(bool sign, int qExp, int64_t dw0, int64_t dw1, int64_t dw2);
 
-// From an explicit sign, qExp, and a coefficient below 10^48.
+// From an explicit sign, qExp, and a coefficient below 10^48 (the value is
+// < 2^160, held as a U192).
 static inline D48 d48_fromSignQExp_160(bool sign, int qExp, U192 coeff) {
     return d48_fromSignQExp_64x64x64(sign, qExp, coeff.dw0, coeff.dw1, coeff.dw2);
 }
@@ -61,7 +62,7 @@ static inline D48 d48_negated(D48 x) {
     return d48_fromQExpAndSignBit_64x64x64(x.qExpAndSignBit ^ 1, x.coeffDw0, x.coeffDw1, x.coeffDw2);
 }
 
-// The coefficient as a U192 / U320 value (Swift d48_u160 / d48_u320).
+// The coefficient as a U192 / U320 value.
 static inline U192 d48_u160(D48 x) {
     U192 r = {.dw0 = x.coeffDw0, .dw1 = x.coeffDw1, .dw2 = x.coeffDw2};
     return r;
@@ -73,6 +74,8 @@ static inline int d48_sciExp(D48 x) { return d48_qExp(x) + d48_digitLen(x) - 1; 
 
 D48 d48_multiply(D48 x, D48 y);
 D48 d48_square(D48 x);
+// n as a D48 (exact, qExp 0); |n| is taken as unsigned, so the minimum is
+// safe.
 D48 d48_fromInt32(int64_t n);
 
 // Parse an exact decimal string into a D48: an optional sign, digits with at

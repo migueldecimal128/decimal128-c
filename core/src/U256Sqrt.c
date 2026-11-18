@@ -98,8 +98,9 @@ static U256 u256_one(void) {
     return o;
 }
 
-// R / x where x = floor(sqrt(R)) is <= 38 digits < 2^127 (fits U128), so the
-// 256/128 path is taken.
+// `R / x` where `x = floor(sqrtR)` is <=38 digits < 2^127 -- it always fits U128, so
+// this takes the 256/128 path instead of general 256/256 Knuth. The seed
+// widens a U128 (hi==0) and every iterate stays ~= sqrtR, so the invariant holds.
 static U256 divU(U256 R, U256 x) {
     verify("", isZero_bool_128(x.dw2, x.dw3));
     U128 lo = {.dw0 = x.dw0, .dw1 = x.dw1};

@@ -96,11 +96,12 @@ static inline int d128_signMask(D128 x) {
     return (int)((int64_t)((uint64_t)x.ubdHi64 << 14) >> 63);
 }
 
+// The encoded exponent (quantum) of a finite x.
 static inline int32_t d128_qExp(D128 x) { return (int32_t)(x.ubdHi64 >> 50); }
 
 static inline int64_t d128_qExpAndSignBit(D128 x) { return ushr_64_64(x.ubdHi64, 49); }
 
-// The coefficient: ubdLo64 plus the masked coeffHi49 (UBD.md Section 3.5).
+// The coefficient as a U128.
 static inline U128 d128_u128(D128 x) {
     return fromLoHi_128_64x64(x.ubdLo64, d128_hi49(x));
 }
@@ -117,13 +118,14 @@ int d128_sciExp(D128 x);
 
 static inline bool d128_isNegative(D128 x) { return d128_signFlag(x); }
 
+// Whether `x` is infinite or NaN.
 static inline bool d128_isNonFinite(D128 x) { return ushr_64_64(x.ubdHi64, 60) == 7; }
 
 static inline bool d128_isFinite(D128 x) { return ushr_64_64(x.ubdHi64, 60) != 7; }
 
 static inline bool d128_isFIN(D128 x) { return ushr_64_64(x.ubdHi64, 60) != 7; }
 
-// all non-finite values have a non-zero coefficient, so they are excluded here.
+// Whether `x` is zero: a finite value whose coefficient is zero.
 static inline bool d128_isZER(D128 x) {
     return ((int64_t)((uint64_t)x.ubdHi64 << 15) | x.ubdLo64) == 0;
 }
@@ -148,6 +150,7 @@ static inline bool d128_isNotSNAN(D128 x) { return ushr_64_64(x.ubdHi64, 58) != 
 
 bool d128_isSubnormal(D128 x);
 bool d128_isNormal(D128 x);
+// Whether x is a canonical encoding (IEEE 754-2019 Section 3.5.2).
 bool d128_isCanonical(D128 x);
 
 static inline bool bothFinite(D128 x, D128 y) { return d128_isFIN(x) && d128_isFIN(y); }

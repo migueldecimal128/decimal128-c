@@ -31,8 +31,9 @@ PRIM_ALWAYS_INLINE D128 d128_add_ctx(D128 x, D128 y, Context *ctx) {
     return d128_add_rnd_ctxnull(x, y, ctx->round, ctx);
 }
 
-// Fast entry: same sign and exponent, coefficient sum fits in 112 bits -> no
-// rounding, no flags. Otherwise tail-call the cold body.
+// Fast entry: same sign and exponent, and a coefficient sum that fits in 112
+// bits, returns directly (no rounding, no flags). Every other case tail-calls
+// the out-of-line d128_add_slow_rnd_ctxnull.
 PRIM_ALWAYS_INLINE D128 d128_add_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
     int64_t xHi49 = d128_hi49(x);
     int64_t yHi49 = d128_hi49(y);
@@ -49,14 +50,15 @@ PRIM_ALWAYS_INLINE D128 d128_add_rnd_ctxnull(D128 x, D128 y, Round rounding, Con
     return d128_add_slow_rnd_ctxnull(x, y, rounding, ctxnull);
 }
 
-// Shared aligned Fnz+Fnz add core. Subtract delegates here via
-// subtract(x, y) = add(x, negate(y)) for the aligned magnitude-add subcase, so
-// this must be visible across the Add/Sub file boundary (module-internal).
+// Finite-nonzero + finite-nonzero add core: nearly aligned operands are
+// aligned exactly, the rest go to the unaligned kernels. Subtract delegates
+// here through subtract(x, y) = add(x, negate(y)), so it is module-internal
+// rather than file-private.
 D128 addFnzFnz_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
 
-// Shared with fma: scale x's coefficient down toward otherExp using available
-// precision headroom, exactly (numerically unchanged). Returns x unchanged when
-// no headroom or otherExp >= qExp(x).
+// Lowers x's exponent toward otherExp by scaling its coefficient up into the
+// free digits, exactly (the value is unchanged). Returns x unchanged when
+// there is no headroom or otherExp >= qExp(x). Shared with fma.
 D128 preferMinimumQExp_exact(D128 x, int otherExp);
 
 #endif
