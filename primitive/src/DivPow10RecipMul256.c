@@ -24,21 +24,6 @@
 
 #define MASK64 0xFFFFFFFFFFFFFFFFULL
 
-#if !DECIMAL128_NATIVE_UINT128
-// Low n bits of the 128-bit value (lo:hi) nonzero, n in 0..127 (synth helper).
-static inline bool lowBitsNonzero128(uint64_t lo, uint64_t hi, int n) {
-    if (n == 0) {
-        return false;
-    }
-    if (n < 64) {
-        return (lo & ((((uint64_t)1) << n) - 1)) != 0;
-    }
-    if (n == 64) {
-        return lo != 0;
-    }
-    return (lo != 0) || ((hi & ((((uint64_t)1) << (n - 64)) - 1)) != 0);
-}
-#endif
 
 // 256x256 -> 512 product as eight 64-bit limbs (r[0] least significant).
 // Comba accumulator wide enough that each column's up-to-four 64x64 products
@@ -126,6 +111,31 @@ static inline int64_t rmp10_256_dw2(int k) { return RMP10_256_M[(k << 2) | 2]; }
 static inline int64_t rmp10_256_dw3(int k) { return RMP10_256_M[(k << 2) | 3]; }
 #endif
 
+#if !DECIMAL128_NATIVE_UINT128
+// True iff any of the low `n` bits (0 <= n < 256) of x are set (synth helper).
+static inline bool lowBitsNonZero_256(U256 x, int n) {
+    if (n <= 0) {
+        return false;
+    }
+    uint64_t w[4] = {(uint64_t)x.dw0, (uint64_t)x.dw1, (uint64_t)x.dw2, (uint64_t)x.dw3};
+    int full = n >> 6;  // whole dwords fully below the boundary
+    int rem = n & 63;
+    int i = 0;
+    while (i < full && i < 4) {
+        if (w[i] != 0) {
+            return true;
+        }
+        i += 1;
+    }
+    if (rem != 0 && full < 4) {
+        if ((w[full] & ((((uint64_t)1) << rem) - 1)) != 0) {
+            return true;
+        }
+    }
+    return false;
+}
+#endif
+
 Quot128Residue divPow10_q128res_256_recipmul(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3,
                                              int pow10) {
     if (pow10 > 0 && pow10 <= 77) {
@@ -205,7 +215,8 @@ Quot128Residue divPow10_q128res_256_recipmul(int64_t xDw0, int64_t xDw1, int64_t
         // Strip k-1 low bits; track as sticky. k-1 in 0..76 (< 128): x >> sh.
         int sh = k - 1;
         U256 a = shr_256_256(xDw0, xDw1, xDw2, xDw3, sh);
-        bool stickyAlfa = lowBitsNonzero128((uint64_t)xDw0, (uint64_t)xDw1, sh);
+        U256 x = {.dw0 = xDw0, .dw1 = xDw1, .dw2 = xDw2, .dw3 = xDw3};
+        bool stickyAlfa = lowBitsNonZero_256(x, sh);
 
         // P = A * M  (512-bit), A = a (4 dwords), M = (mLo, mHi) limbs.
         uint64_t r[8];
@@ -220,7 +231,8 @@ Quot128Residue divPow10_q128res_256_recipmul(int64_t xDw0, int64_t xDw1, int64_t
 
         // stickyBeta = (P mod 2^S) >= M: low s256 bits of pHi-low (r[4],r[5])
         // nonzero, else compare the low 256 bits (pLo = r[0..3]) against M.
-        bool highFrac = lowBitsNonzero128(r[4], r[5], s256);
+        U256 pHi = {.dw0 = (int64_t)r[4], .dw1 = (int64_t)r[5], .dw2 = (int64_t)r[6], .dw3 = (int64_t)r[7]};
+        bool highFrac = lowBitsNonZero_256(pHi, s256);
         bool pLoGeM = cmp_int_256x256((int64_t)r[0], (int64_t)r[1], (int64_t)r[2], (int64_t)r[3],
                                       mLo0, mLo1, mHi0, mHi1) >= 0;
         bool sticky = stickyAlfa || highFrac || pLoGeM;

@@ -128,10 +128,15 @@ U256 sub_256_256x256(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3,
 #endif
 }
 
-// Shared body (Section 3.4). diff = x - y (mod 2^256), swap = borrow-out;
-// then (diff ^ mask) + (mask & 1) negates the diff when swap (D2).
-static Diff256Swap subAbs(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3,
-                          int64_t yDw0, int64_t yDw1, int64_t yDw2, int64_t yDw3) {
+Diff256Swap subAbs_d256swap_256x128(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3,
+                                    int64_t yDw0, int64_t yDw1) {
+    return subAbs_d256swap_256x256(xDw0, xDw1, xDw2, xDw3, yDw0, yDw1, 0, 0);
+}
+
+// Returns `|x - y|` and whether the operands were swapped (y > x).
+// Single-pass borrow chain + branch-free conditional negate (D2).
+Diff256Swap subAbs_d256swap_256x256(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3,
+                                    int64_t yDw0, int64_t yDw1, int64_t yDw2, int64_t yDw3) {
 #if DECIMAL128_NATIVE_UINT128
     unsigned __int128 lo;
     bool b1 = __builtin_sub_overflow(u128_pack(xDw0, xDw1), u128_pack(yDw0, yDw1), &lo);
@@ -169,14 +174,4 @@ static Diff256Swap subAbs(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3
                      .diffDw3 = (int64_t)n3, .swap = swap};
     return d;
 #endif
-}
-
-Diff256Swap subAbs_d256swap_256x128(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3,
-                                    int64_t yDw0, int64_t yDw1) {
-    return subAbs(xDw0, xDw1, xDw2, xDw3, yDw0, yDw1, 0, 0);
-}
-
-Diff256Swap subAbs_d256swap_256x256(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3,
-                                    int64_t yDw0, int64_t yDw1, int64_t yDw2, int64_t yDw3) {
-    return subAbs(xDw0, xDw1, xDw2, xDw3, yDw0, yDw1, yDw2, yDw3);
 }

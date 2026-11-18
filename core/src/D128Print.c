@@ -36,8 +36,6 @@ static const char *const SMALL_INTEGER_STRINGS[32] = {
 #define SMALL_INTEGER_MAXX (INT64_C(1) << SMALL_INTEGER_MAXX_POW2)
 #define SMALL_INTEGER_BCE ((1 << (SMALL_INTEGER_MAXX_POW2 + 1)) - 1)
 
-// eExp adjustment: qExp + digitLen - (digitLen != 0).
-static int adjExp(int digitLen) { return (int)((-(int64_t)digitLen) >> 63); }
 
 // Copy a NUL-terminated literal into ascii; returns its length.
 static int copyLiteral(uint8_t *ascii, const char *s) {
@@ -102,7 +100,7 @@ static int toNonFiniteString(D128 x, uint8_t *ascii) {
 
 static int toFiniteString(bool sign, int qExp, U128 u128, int formatStyle, uint8_t *ascii) {
     int digitLen = digitLen_int_128(u128.dw0, u128.dw1);
-    int eExp = qExp + digitLen + adjExp(digitLen);
+    int eExp = qExp + ((digitLen == 0) ? 0 : digitLen - 1);
     if (formatStyle == FORMAT_COEFFICIENT_QEXP) {
         return toCoefficientQExpString(sign, qExp, u128, digitLen, ascii);
     }
@@ -171,7 +169,7 @@ static int toExponentialString(bool sign, int eExp, U128 u128, int digitLen,
     int eExpAbs = (eExp ^ eExpMask) - eExpMask;
     int signLen = (sign) ? 1 : 0;
     int decimalPointLen = (digitLen > 1) ? 1 : 0;
-    int printedDigitLen = digitLen + 1 + adjExp(digitLen);
+    int printedDigitLen = imax(digitLen, 1);
     int expELen = 1;
     int expSignLen = 1;
     uint8_t expSignByte = (eExp < 0) ? ascii_minus : ascii_plus;

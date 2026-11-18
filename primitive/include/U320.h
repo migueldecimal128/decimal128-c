@@ -206,8 +206,9 @@ PRIM_ALWAYS_INLINE U320 shr_320_320(U320 x, int n) {
     return r;
 }
 
-// The low-n-bits mask for limb i (bits 64i .. 64i+63): all ones, partial or none.
-PRIM_ALWAYS_INLINE uint64_t lowMaskLimb_320(int n, int i) {
+// The low-n-bits mask for limb i (bits 64i .. 64i+63): all ones, partial or
+// none, branch-free.
+PRIM_ALWAYS_INLINE uint64_t lowMaskLimb(int n, int i) {
     int m = n - 64 * i; // bits of this limb below n
     if (m >= 64) { return UINT64_MAX; }
     if (m <= 0) { return 0; }
@@ -217,9 +218,9 @@ PRIM_ALWAYS_INLINE uint64_t lowMaskLimb_320(int n, int i) {
 // True iff any of the low n bits (0 <= n <= 320) of x are set.
 PRIM_ALWAYS_INLINE bool lowBitsNonZero_320(U320 x, int n) {
     verify("", (n >= 0) && (n <= 320));
-    return (((uint64_t)x.dw0 & lowMaskLimb_320(n, 0)) | ((uint64_t)x.dw1 & lowMaskLimb_320(n, 1)) |
-            ((uint64_t)x.dw2 & lowMaskLimb_320(n, 2)) | ((uint64_t)x.dw3 & lowMaskLimb_320(n, 3)) |
-            ((uint64_t)x.dw4 & lowMaskLimb_320(n, 4))) != 0;
+    return (((uint64_t)x.dw0 & lowMaskLimb(n, 0)) | ((uint64_t)x.dw1 & lowMaskLimb(n, 1)) |
+            ((uint64_t)x.dw2 & lowMaskLimb(n, 2)) | ((uint64_t)x.dw3 & lowMaskLimb(n, 3)) |
+            ((uint64_t)x.dw4 & lowMaskLimb(n, 4))) != 0;
 }
 
 // MARK: - Add / sub

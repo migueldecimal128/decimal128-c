@@ -20,29 +20,6 @@
 // the 256 kernel's, expressed over the shared U256 shift & compare primitives so
 // it is correct on both the native (__int128) and synth (MSVC) backends.
 
-// Low n bits (0 <= n < 256) of the U256 (dw0..dw3) nonzero.
-static inline bool lowBitsNonzero256(int64_t dw0, int64_t dw1, int64_t dw2, int64_t dw3, int n) {
-    if (n <= 0) {
-        return false;
-    }
-    uint64_t w[4] = {(uint64_t)dw0, (uint64_t)dw1, (uint64_t)dw2, (uint64_t)dw3};
-    int full = n >> 6;  // whole dwords fully below the boundary
-    int rem = n & 63;
-    int i = 0;
-    while (i < full && i < 4) {
-        if (w[i] != 0) {
-            return true;
-        }
-        i += 1;
-    }
-    if (rem != 0 && full < 4) {
-        if ((w[full] & ((((uint64_t)1) << rem) - 1)) != 0) {
-            return true;
-        }
-    }
-    return false;
-}
-
 // 192x192 -> 384 product as six 64-bit limbs (r[0] least significant). Comba
 // accumulator wide enough that each column's up-to-three 64x64 products never
 // lose carry. Mirrors the swift mul384_192x192; the two backends match mul512.
@@ -109,20 +86,50 @@ static inline void mul384_192x192(uint64_t a0, uint64_t a1, uint64_t a2, uint64_
 #endif
 }
 
+// Dword accessors over the flat RMP10_192_M table: the three dwords of M live at
+// [k*3 + 0/1/2] in ascending significance (m3 is implicitly 0 by the N=191 gate).
+static inline int64_t rmp10_192_dw0(int k) { return RMP10_192_M[k * 3]; }
+static inline int64_t rmp10_192_dw1(int k) { return RMP10_192_M[k * 3 + 1]; }
+static inline int64_t rmp10_192_dw2(int k) { return RMP10_192_M[k * 3 + 2]; }
+
+// True iff any of the low `n` bits (0 <= n < 256) of x are set.
+static inline bool lowBitsNonZero_192(U256 x, int n) {
+    if (n <= 0) {
+        return false;
+    }
+    uint64_t w[4] = {(uint64_t)x.dw0, (uint64_t)x.dw1, (uint64_t)x.dw2, (uint64_t)x.dw3};
+    int full = n >> 6;  // whole dwords fully below the boundary
+    int rem = n & 63;
+    int i = 0;
+    while (i < full && i < 4) {
+        if (w[i] != 0) {
+            return true;
+        }
+        i += 1;
+    }
+    if (rem != 0 && full < 4) {
+        if ((w[full] & ((((uint64_t)1) << rem) - 1)) != 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 Quot128Residue divPow10_q128res_192_recipmul(int64_t xDw0, int64_t xDw1, int64_t xDw2, int64_t xDw3,
                                              int pow10) {
     if (pow10 > 0 && pow10 <= 77) {
         int k = pow10;
-        int64_t m0 = RMP10_192_M[k * 3];
-        int64_t m1 = RMP10_192_M[k * 3 + 1];
-        int64_t m2 = RMP10_192_M[k * 3 + 2];
+        int64_t m0 = rmp10_192_dw0(k);
+        int64_t m1 = rmp10_192_dw1(k);
+        int64_t m2 = rmp10_192_dw2(k);
         int s192 = RMP10_192_S192[k];  // = S192 - 192, in 1..173
 
         // Strip k-1 low bits (the 2^(k-1) factor of 10^k); track as sticky.
         // k-1 in 0..76 (< 128); shr_256_256 handles n == 0.
         int sh = k - 1;
         U256 a = shr_256_256(xDw0, xDw1, xDw2, xDw3, sh);
-        bool stickyAlfa = lowBitsNonzero256(xDw0, xDw1, xDw2, xDw3, sh);
+        U256 x = {.dw0 = xDw0, .dw1 = xDw1, .dw2 = xDw2, .dw3 = xDw3};
+        bool stickyAlfa = lowBitsNonZero_192(x, sh);
 
         // P = A * M  (384-bit), A = a2:a1:a0 (a.dw3 == 0), M = m2:m1:m0.
         uint64_t r[6];
@@ -138,7 +145,8 @@ Quot128Residue divPow10_q128res_192_recipmul(int64_t xDw0, int64_t xDw1, int64_t
 
         // stickyBeta = (P mod 2^S192) >= M: low s192 bits of pHi nonzero
         // (fraction >= 2^192 > M), else compare the low 192 bits (pLo) against M.
-        bool highFrac = lowBitsNonzero256((int64_t)r[3], (int64_t)r[4], (int64_t)r[5], 0, s192);
+        U256 pHi = {.dw0 = (int64_t)r[3], .dw1 = (int64_t)r[4], .dw2 = (int64_t)r[5], .dw3 = 0};
+        bool highFrac = lowBitsNonZero_192(pHi, s192);
         bool pLoGeM = cmp_int_256x256((int64_t)r[0], (int64_t)r[1], (int64_t)r[2], 0, m0, m1, m2, 0) >= 0;
         bool sticky = stickyAlfa || highFrac || pLoGeM;
 

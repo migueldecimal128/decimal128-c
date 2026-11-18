@@ -5,26 +5,11 @@
 #include "MulPow10.h"        // mulPow10_128_128
 #include "Quot128Rem64.h"
 #include "PrimitiveTables.h" // POW10
+#include "Tier0.h"           // ctz_int_64
 #include "U128Arith.h"   // add_128_128x128
 #include "Verify.h"
 
 static uint64_t u64StripTrailingZeroDigits(uint64_t dw, int maxToStrip, int *stripCount);
-
-// dw0's trailing-zero count, with ctz(0) == 64 (matching Swift's
-// trailingZeroBitCount). Both 64 and the masked-U128 form exceed
-// BARRETT_POW10_MAX, so the chunk computation is unaffected by the choice.
-static inline int ctz64(uint64_t v) {
-    if (v == 0) {
-        return 64;
-    }
-#if defined(_MSC_VER)
-    unsigned long idx;
-    _BitScanForward64(&idx, (unsigned __int64)v);
-    return (int)idx;
-#else
-    return __builtin_ctzll((unsigned long long)v);
-#endif
-}
 
 Stripped128StripCount strip_s128sc_128(int64_t cDw0, int64_t cDw1, int maxToStrip) {
     verify("", (cDw0 | cDw1) != 0);
@@ -33,7 +18,9 @@ Stripped128StripCount strip_s128sc_128(int64_t cDw0, int64_t cDw1, int maxToStri
     int stripCount128 = 0;
 
     while (1) {
-        int ntzBits = ctz64((uint64_t)s0);
+        // dw0's trailing-zero count is 64 when dw0 == 0 (ctz_int_64(0) == 64); it
+        // exceeds BARRETT_POW10_MAX, so the chunk computation is unaffected.
+        int ntzBits = ctz_int_64(s0);
         if (ntzBits == 0 || remaining == 0) {
             Stripped128StripCount r = {.strippedDw0 = s0, .strippedDw1 = s1,
                                        .stripCount = stripCount128};
@@ -67,25 +54,25 @@ static uint64_t u64StripTrailingZeroDigits(uint64_t dw, int maxToStrip, int *str
     verify("", dw != 0);
     verify("", dw < (uint64_t)pow10_128_dw0(14)); // 10^14 fits in 64 bits (dw0)
     uint64_t t = dw;
-    int ntzBits = ctz64(t);
+    int ntzBits = ctz_int_64((int64_t)t);
     int limit = maxToStrip;
     int ntzd = 0;
 
     if (ntzBits >= 8 && limit >= 8 && t >= 100000000ULL && t % 100000000ULL == 0) {
         t /= 100000000ULL;
-        ntzBits = ctz64(t);
+        ntzBits = ctz_int_64((int64_t)t);
         limit -= 8;
         ntzd += 8;
     }
     if (ntzBits >= 4 && limit >= 4 && t >= 10000ULL && t % 10000ULL == 0) {
         t /= 10000ULL;
-        ntzBits = ctz64(t);
+        ntzBits = ctz_int_64((int64_t)t);
         limit -= 4;
         ntzd += 4;
     }
     if (ntzBits >= 2 && limit >= 2 && t >= 100ULL && t % 100ULL == 0) {
         t /= 100ULL;
-        ntzBits = ctz64(t);
+        ntzBits = ctz_int_64((int64_t)t);
         limit -= 2;
         ntzd += 2;
     }

@@ -12,6 +12,7 @@
 #include "U256.h"
 #include "Verify.h"
 
+static inline Quot128Rem64 barrett_128_pow5_q128r64(U128 x, int pow5);
 static Quot128Rem64 barrett_128_32_mu_q128r64(int64_t xDw0, int64_t xDw1, int64_t denom, int64_t mu);
 static Quot256Rem64 barrett_256_pow5_q256r64(U256 x, int pow5);
 static Quot256Rem64 barrett_64_64_mu_q256r64(int64_t dw0, int64_t denom, int64_t mu);
@@ -28,11 +29,6 @@ static Quot256Rem64 barrett_256_54_mu_q256r64(U256 x, int64_t denom, int64_t mu)
 // would be undefined. The barrettStep treats its dividend as unsigned.
 static int64_t shl(int64_t v, int n) { return (int64_t)((uint64_t)v << n); }
 
-static Quot256Rem64 q256r64(int64_t q0, int64_t q1, int64_t q2, int64_t q3, int64_t r) {
-    Quot256Rem64 v = {.quotDw0 = q0, .quotDw1 = q1, .quotDw2 = q2, .quotDw3 = q3, .remDw0 = r};
-    return v;
-}
-
 // Computes x / 10^pow10 with the exact remainder. The 2^k factor is peeled off
 // as a shift (its discarded low bits fold back into the final remainder); the
 // 5^k factor goes through the Barrett kernel.
@@ -43,15 +39,22 @@ Quot128Rem64 divPow10_q128r64_128_barrett(int64_t xDw0, int64_t xDw1, int pow10)
     uint64_t loBits = dw0 & (((uint64_t)1 << pow10) - 1);
     U128 xShifted = shr_128_128(xDw0, xDw1, pow10);
 
-    int64_t denom = pow5_64(pow10);
-    int64_t mu = BARRETT_POW5_MU[pow10];
-    Quot128Rem64 qr = barrett_128_32_mu_q128r64(xShifted.dw0, xShifted.dw1, denom, mu);
+    Quot128Rem64 qr = barrett_128_pow5_q128r64(xShifted, pow10);
 
     uint64_t remainder5 = (uint64_t)qr.remDw0;
     uint64_t remainder10 = (remainder5 << pow10) + loBits;
     Quot128Rem64 result = {.quotDw0 = qr.quotDw0, .quotDw1 = qr.quotDw1,
                            .remDw0 = (int64_t)remainder10};
     return result;
+}
+
+// Computes x / 5^pow5 using Barrett reduction. Specialized by pow5 and
+// dividend bit length.
+static inline Quot128Rem64 barrett_128_pow5_q128r64(U128 x, int pow5) {
+    verify("", (pow5 >= 1) && (pow5 <= BARRETT_POW10_MAX));
+    int64_t denom = pow5_64(pow5);
+    int64_t mu = BARRETT_POW5_MU[pow5];
+    return barrett_128_32_mu_q128r64(x.dw0, x.dw1, denom, mu);
 }
 
 // Divides a 128-bit dividend by 5^pow5 over 32-bit chunks: three Barrett steps
@@ -105,7 +108,7 @@ Quot256Rem64 divPow10_q256r64_256_barrett(
     Quot256Rem64 qr = barrett_256_pow5_q256r64(xShifted, pow10);
     int64_t remainder5 = qr.remDw0;
     int64_t remainder10 = shl(remainder5, pow10) | loBits;
-    return q256r64(qr.quotDw0, qr.quotDw1, qr.quotDw2, qr.quotDw3, remainder10);
+    return quot256Rem64_make(qr.quotDw0, qr.quotDw1, qr.quotDw2, qr.quotDw3, remainder10);
 }
 
 // Computes x / 5^pow5 by Barrett reduction, specialized by pow5 and bit length.
@@ -136,14 +139,14 @@ static Quot256Rem64 barrett_256_pow5_q256r64(U256 x, int pow5) {
 
 static Quot256Rem64 barrett_64_64_mu_q256r64(int64_t dw0, int64_t denom, int64_t mu) {
     Quot64Rem64 qr0 = divRem_q64r64_64x64x64_mu_barrettStep(dw0, denom, mu);
-    return q256r64(qr0.quotDw0, 0, 0, 0, qr0.remDw0);
+    return quot256Rem64_make(qr0.quotDw0, 0, 0, 0, qr0.remDw0);
 }
 
 // MARK: - 256-bit Barrett chunk kernels (D20)
 
 static Quot256Rem64 barrett_128_32_mu_q256r64(U128 x, int64_t denom, int64_t mu) {
     Quot128Rem64 qr = barrett_128_32_mu_q128r64(x.dw0, x.dw1, denom, mu);
-    return q256r64(qr.quotDw0, qr.quotDw1, 0, 0, qr.remDw0);
+    return quot256Rem64_make(qr.quotDw0, qr.quotDw1, 0, 0, qr.remDw0);
 }
 
 static Quot256Rem64 barrett_192_32_mu_q256r64(U256 x, int64_t denom, int64_t mu) {
@@ -167,7 +170,7 @@ static Quot256Rem64 barrett_192_32_mu_q256r64(U256 x, int64_t denom, int64_t mu)
     int64_t q2 = qG;
     int64_t q1 = shl(qD, 32) | qC;
     int64_t q0 = shl(qB, 32) | qA;
-    return q256r64(q0, q1, q2, 0, rA);
+    return quot256Rem64_make(q0, q1, q2, 0, rA);
 }
 
 static Quot256Rem64 barrett_256_32_mu_q256r64(U256 x, int64_t denom, int64_t mu) {
@@ -198,7 +201,7 @@ static Quot256Rem64 barrett_256_32_mu_q256r64(U256 x, int64_t denom, int64_t mu)
     int64_t q2 = shl(qF, 32) | qE;
     int64_t q1 = shl(qD, 32) | qC;
     int64_t q0 = shl(qB, 32) | qA;
-    return q256r64(q0, q1, q2, q3, rA);
+    return quot256Rem64_make(q0, q1, q2, q3, rA);
 }
 
 // MARK: - 54-bit chunk kernels (small pow5)
@@ -214,7 +217,7 @@ static Quot256Rem64 barrett_118_54_mu_q256r64(U256 x, int64_t denom, int64_t mu)
 
     int64_t q1 = ushr_64_64(qG, 10);
     int64_t q0 = shl(qG, 54) | qA;
-    return q256r64(q0, q1, 0, 0, rA);
+    return quot256Rem64_make(q0, q1, 0, 0, rA);
 }
 
 static Quot256Rem64 barrett_172_54_mu_q256r64(U256 x, int64_t denom, int64_t mu) {
@@ -232,7 +235,7 @@ static Quot256Rem64 barrett_172_54_mu_q256r64(U256 x, int64_t denom, int64_t mu)
     int64_t q2 = ushr_64_64(qG, 20);
     int64_t q1 = shl(qG, 44) | ushr_64_64(qB, 10);
     int64_t q0 = shl(qB, 54) | qA;
-    return q256r64(q0, q1, q2, 0, rA);
+    return quot256Rem64_make(q0, q1, q2, 0, rA);
 }
 
 static Quot256Rem64 barrett_226_54_mu_q256r64(U256 x, int64_t denom, int64_t mu) {
@@ -254,7 +257,7 @@ static Quot256Rem64 barrett_226_54_mu_q256r64(U256 x, int64_t denom, int64_t mu)
     int64_t q2 = shl(qG, 34) | ushr_64_64(qC, 20);
     int64_t q1 = shl(qC, 44) | ushr_64_64(qB, 10);
     int64_t q0 = shl(qB, 54) | qA;
-    return q256r64(q0, q1, q2, q3, rA);
+    return quot256Rem64_make(q0, q1, q2, q3, rA);
 }
 
 static Quot256Rem64 barrett_256_54_mu_q256r64(U256 x, int64_t denom, int64_t mu) {
@@ -279,7 +282,7 @@ static Quot256Rem64 barrett_256_54_mu_q256r64(U256 x, int64_t denom, int64_t mu)
     int64_t q2 = shl(qD, 34) | ushr_64_64(qC, 20);
     int64_t q1 = shl(qC, 44) | ushr_64_64(qB, 10);
     int64_t q0 = shl(qB, 54) | qA;
-    return q256r64(q0, q1, q2, q3, rA);
+    return quot256Rem64_make(q0, q1, q2, q3, rA);
 }
 
 // MARK: - Residue-classifying entries (D42)
