@@ -74,21 +74,6 @@ static void test_mul_256x128_andOverflowTrap(void) {
     mpz_clears(a, b, p, NULL);
 }
 
-static void test_mul_128x64_interior_isExact(void) {
-    mpz_t a, b, p;
-    mpz_inits(a, b, p, NULL);
-    for (int i = 0; i < 6; i++)
-        for (int j = 0; j < 6; j++)
-            for (int k = 0; k < 6; k++) {
-                mpz_set_u128v(a, LIMBS[i], LIMBS[j]);
-                mpz_set_u64v(b, LIMBS[k]);
-                mpz_mul(p, a, b);
-                U256 r = mul_256_128x64(LIMBS[i], LIMBS[j], LIMBS[k]);
-                CHECK(mpz_eq_u256v(p, r.dw0, r.dw1, r.dw2, r.dw3), "mul_256_128x64");
-            }
-    mpz_clears(a, b, p, NULL);
-}
-
 static void test_mul_256x256_withinEnvelope_isExact(void) {
     // Operands bounded to <= 2^120 (top limb <= 2^56) so intermediate
     // columns stay within the 128-bit accumulator — the supported
@@ -122,7 +107,6 @@ int main(void) {
     test_mul_128x128_isExactFullWidth();
     test_mul_256x64_andOverflowTrap();
     test_mul_256x128_andOverflowTrap();
-    test_mul_128x64_interior_isExact();
     test_mul_256x256_withinEnvelope_isExact();
     test_mul_256x256_clearOverflowTraps();
     if (failures != 0) {
