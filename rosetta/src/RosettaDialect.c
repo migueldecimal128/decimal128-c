@@ -138,6 +138,7 @@ D128 rd_decodeOperand(const char *s, Source source, Context *ctx) {
             return D128_QNAN0;
         }
     case SRC_FPTEST:
+    case SRC_CAIRO:
         (void)ctx;
         return decodeFptest(s);
     case SRC_INTEL:
@@ -158,6 +159,7 @@ D128 rd_decodeExpectedDec(const char *s, Source source) {
         return D128_QNAN0;
     }
     case SRC_FPTEST:
+    case SRC_CAIRO:
         return decodeFptest(s);
     case SRC_INTEL:
         return decodeIntel(s);

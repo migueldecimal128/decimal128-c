@@ -21,8 +21,9 @@
 // file's counts must equal its expected.tsv row and no case may fail. Output is
 // the shared ROSETTA report (RosettaReport.h).
 //
-//   <exe> <dectest|fptest|intel>       every file files.index lists, then the
-//                                      source total
+//   <exe> <dectest|fptest|intel|cairo> every file files.index lists, then the
+//                                      source total (cairo only with
+//                                      ROSETTA_CAIRO=1, else exit 77 = skipped)
 //   <exe> native <file>                one native file (one ctest each)
 //   <exe> native --selection <files>   the native files CMake selected
 //                                      (native.index minus native.exclude) must
@@ -32,65 +33,80 @@
 #define ROSETTA_DATA_DIR "."
 #endif
 
-// Every case in one corpus file, into *out (grown as needed). Returns the
-// count, or -1 on an I/O or allocation error.
-static int loadFile(const char *source, const char *file, RosettaCase **out) {
+// Fold one batch's outcome into a file's.
+static void addOutcome(RosettaOutcome *into, const RosettaOutcome *b) {
+    into->passed += b->passed;
+    into->failed += b->failed;
+    into->skipped += b->skipped;
+    int i = 0;
+    while (i < b->numSkipTags) {
+        int j = 0;
+        while (j < into->numSkipTags && strcmp(into->skipTag[j], b->skipTag[i]) != 0) { j += 1; }
+        if (j == into->numSkipTags && j < ROSETTA_MAX_SKIP_TAGS) {
+            into->skipTag[j] = b->skipTag[i];
+            into->skipCount[j] = 0;
+            into->numSkipTags += 1;
+        }
+        if (j < ROSETTA_MAX_SKIP_TAGS) { into->skipCount[j] += b->skipCount[i]; }
+        i += 1;
+    }
+}
+
+// Cases are parsed and run in batches of this many, so a large file (cairo's
+// biggest has 402,130 cases) never sits in memory whole.
+#define ROSETTA_BATCH 8192
+
+// Every case in one corpus file, parsed and run a batch at a time; the counts
+// are reported as the file's. Returns 0, or 1 on an I/O or allocation error.
+static int runFile(RosettaReport *rep, const char *source, const char *file) {
     char path[1024];
     snprintf(path, sizeof path, "%s/%s/%s", ROSETTA_DATA_DIR, source, file);
     FILE *f = fopen(path, "r");
     if (f == NULL) {
         fprintf(stderr, "rosetta: cannot open %s\n", path);
-        return -1;
+        return 1;
     }
-    int cap = 1024;
-    RosettaCase *cases = malloc((size_t)cap * sizeof *cases);
+    RosettaCase *cases = malloc((size_t)ROSETTA_BATCH * sizeof *cases);
     if (cases == NULL) {
         fclose(f);
         fprintf(stderr, "rosetta: out of memory\n");
-        return -1;
+        return 1;
     }
+    RosettaOutcome total;
+    memset(&total, 0, sizeof total);
     DectestEnv env;
     dt_resetEnv(&env);  // dectest directives accumulate per file
     char line[2048];
     int n = 0;
-    while (fgets(line, sizeof line, f) != NULL) {
-        size_t len = strlen(line);
-        while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r')) { line[--len] = '\0'; }
-        if (n == cap) {
-            cap *= 2;
-            RosettaCase *grown = realloc(cases, (size_t)cap * sizeof *cases);
-            if (grown == NULL) {
-                free(cases);
-                fclose(f);
-                fprintf(stderr, "rosetta: out of memory\n");
-                return -1;
+    bool more = true;
+    while (more) {
+        more = fgets(line, sizeof line, f) != NULL;
+        if (more) {
+            size_t len = strlen(line);
+            while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r')) { line[--len] = '\0'; }
+            bool got = false;
+            if (strcmp(source, "dectest") == 0) {
+                got = dt_parseLine(&env, line, &cases[n]);
+            } else if (strcmp(source, "fptest") == 0) {
+                got = fp_parseLine(line, &cases[n]);
+            } else if (strcmp(source, "cairo") == 0) {
+                got = cairo_parseLine(line, &cases[n]);
+            } else if (strcmp(source, "intel") == 0) {
+                got = ic_parseLine(line, &cases[n]);
+            } else {
+                got = np_parseLine(line, &cases[n]);
             }
-            cases = grown;
+            if (got) { n += 1; }
         }
-        bool got = false;
-        if (strcmp(source, "dectest") == 0) {
-            got = dt_parseLine(&env, line, &cases[n]);
-        } else if (strcmp(source, "fptest") == 0) {
-            got = fp_parseLine(line, &cases[n]);
-        } else if (strcmp(source, "intel") == 0) {
-            got = ic_parseLine(line, &cases[n]);
-        } else {
-            got = np_parseLine(line, &cases[n]);
+        if (n == ROSETTA_BATCH || (!more && n > 0)) {
+            RosettaOutcome b = rrun_run(cases, n);
+            addOutcome(&total, &b);
+            n = 0;
         }
-        if (got) { n += 1; }
     }
     fclose(f);
-    *out = cases;
-    return n;
-}
-
-static int runFile(RosettaReport *rep, const char *source, const char *file) {
-    RosettaCase *cases = NULL;
-    int n = loadFile(source, file, &cases);
-    if (n < 0) { return 1; }
-    RosettaOutcome out = rrun_run(cases, n);
     free(cases);
-    rrep_file(rep, file, &out);
+    rrep_file(rep, file, &total);
     return 0;
 }
 
@@ -124,6 +140,20 @@ static int checkNativeSelection(const char *const *files, int n) {
     return rrep_exitCode(&rep, false);
 }
 
+// The exit code ctest reads as "skipped" (SKIP_RETURN_CODE in CMakeLists.txt).
+#define ROSETTA_NOT_RUN 77
+
+// cairo (8.9M cases, ~365x fptest) runs only with ROSETTA_CAIRO=1
+// (CairoVectorsWorkOrder.md D-3 (b)); otherwise it reports not run, never passed.
+static int runCairo(void) {
+    const char *on = getenv("ROSETTA_CAIRO");
+    if (on == NULL || strcmp(on, "1") != 0) {
+        printf("ROSETTA c %s cairo not run: set ROSETTA_CAIRO=1\n", rshared_runner());
+        return ROSETTA_NOT_RUN;
+    }
+    return runSource("cairo");
+}
+
 // The argument the native tests take (set by main).
 static int nativeArgc = 0;
 static char **nativeArgv = NULL;
@@ -131,9 +161,9 @@ static char **nativeArgv = NULL;
 // Dispatches `<exe> <source>` / `<exe> native <file>` / `<exe> native
 // --selection <files>` to the named tests.
 static int rosettaMain(int argc, char **argv, int (*dectest)(void), int (*fptest)(void), int (*intel)(void),
-                       int (*selection)(void), int (*native)(void)) {
+                       int (*cairo)(void), int (*selection)(void), int (*native)(void)) {
     if (argc < 2) {
-        fprintf(stderr, "usage: %s <dectest|fptest|intel> | native <file> | native --selection <files>\n", argv[0]);
+        fprintf(stderr, "usage: %s <dectest|fptest|intel|cairo> | native <file> | native --selection <files>\n", argv[0]);
         return 2;
     }
     nativeArgc = argc - 2;
@@ -141,6 +171,7 @@ static int rosettaMain(int argc, char **argv, int (*dectest)(void), int (*fptest
     if (strcmp(argv[1], "dectest") == 0) { return dectest(); }
     if (strcmp(argv[1], "fptest") == 0) { return fptest(); }
     if (strcmp(argv[1], "intel") == 0) { return intel(); }
+    if (strcmp(argv[1], "cairo") == 0) { return cairo(); }
     if (strcmp(argv[1], "native") == 0) {
         if (argc >= 3 && strcmp(argv[2], "--selection") == 0) {
             nativeArgc = argc - 3;

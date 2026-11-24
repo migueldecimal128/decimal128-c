@@ -9,6 +9,7 @@
 static int test_rosettaCoreDectest(void) { return runSource("dectest"); }
 static int test_rosettaCoreFptest(void) { return runSource("fptest"); }
 static int test_rosettaCoreIntel(void) { return runSource("intel"); }
+static int test_rosettaCoreCairo(void) { return runCairo(); }
 
 // The native files run are exactly expected.tsv's native rows.
 static int test_rosettaCoreNativeSelection(void) {
@@ -19,6 +20,6 @@ static int test_rosettaCoreNativeSelection(void) {
 static int test_rosettaCoreNative(void) { return runNativeFile(nativeArgv[0]); }
 
 int main(int argc, char **argv) {
-    return rosettaMain(argc, argv, test_rosettaCoreDectest, test_rosettaCoreFptest, test_rosettaCoreIntel,
+    return rosettaMain(argc, argv, test_rosettaCoreDectest, test_rosettaCoreFptest, test_rosettaCoreIntel, test_rosettaCoreCairo,
                        test_rosettaCoreNativeSelection, test_rosettaCoreNative);
 }

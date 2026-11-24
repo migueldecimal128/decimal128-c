@@ -24,5 +24,10 @@
 // comment/blank/non-d128 line; true with *out filled otherwise.
 bool fp_parseLine(const char *line, RosettaCase *out);
 
+// The Cairo vectors (CairoVectorsWorkOrder.md C-3): fptest syntax, cairo.map,
+// `h>` = ties-to-away. A trap column, if one ever appeared, is carried so the
+// compare can fail it.
+bool cairo_parseLine(const char *line, RosettaCase *out);
+
 
 #endif

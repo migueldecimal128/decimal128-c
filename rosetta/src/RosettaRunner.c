@@ -19,6 +19,7 @@ static const char *sourceName(Source s) {
     case SRC_INTEL: return "intel";
     case SRC_DECTEST: return "dectest";
     case SRC_NATIVE: return "native";
+    case SRC_CAIRO: return "cairo";
     }
     return "?";
 }

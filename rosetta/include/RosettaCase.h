@@ -19,7 +19,8 @@ typedef enum {
     SRC_FPTEST,
     SRC_INTEL,
     SRC_DECTEST,
-    SRC_NATIVE
+    SRC_NATIVE,
+    SRC_CAIRO   // Cairo University vectors: fptest syntax, strict compare (CairoVectorsWorkOrder.md)
 } Source;
 
 #define RC_MAX_OPERANDS 3

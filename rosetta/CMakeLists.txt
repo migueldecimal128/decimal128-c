@@ -114,7 +114,7 @@ endforeach()
 
 # --- the corpus runners -------------------------------------------------------
 # test_rosetta_runner (core) and test_wrapper_rosetta (public API, runner `wrapper`), one
-# source per ctest for dectest, fptest and Intel (every file files.index lists),
+# source per ctest for dectest, fptest, Intel and cairo (every file files.index lists),
 # one ctest per native file (native.index minus this runner's native.exclude
 # lines, NativeCorpus.cmake), and a native selection check. Every file's counts
 # must equal its expected.tsv row; no case may fail.
@@ -137,6 +137,10 @@ foreach(runner core wrapper)
     foreach(src dectest fptest intel)
         add_test(NAME rosetta_${runner}_${src} COMMAND ${exe} ${src})
     endforeach()
+    # cairo (8.9M cases) runs only with ROSETTA_CAIRO=1 and otherwise exits 77,
+    # which ctest reports as skipped (CairoVectorsWorkOrder.md D-3).
+    add_test(NAME rosetta_${runner}_cairo COMMAND ${exe} cairo)
+    set_tests_properties(rosetta_${runner}_cairo PROPERTIES SKIP_RETURN_CODE 77)
     native_corpus_select("${ROSETTA_DATA_DIR}" c ${runner} native_files)
     add_test(NAME rosetta_${runner}_native_selection COMMAND ${exe} native --selection ${native_files})
     foreach(f IN LISTS native_files)

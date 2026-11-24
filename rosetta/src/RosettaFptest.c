@@ -20,13 +20,15 @@ static void copyField(char *dst, size_t cap, const char *src) {
 }
 
 // fptest rounding token -> Round. (=0 ties-even, =^ ties-away, > toward+,
-// < toward-, 0 toward-zero.) Mirrors FptestLine.roundingDirection().
-static Round fptestRound(const char *tok) {
+// < toward-, 0 toward-zero; cairo also spells ties-away h>.) Mirrors
+// FptestLine.roundingDirection().
+static Round fptestRound(const char *tok, Source source) {
     if (strcmp(tok, "=0") == 0) { return ROUND_TIES_TO_EVEN; }
     if (strcmp(tok, "=^") == 0) { return ROUND_TIES_TO_AWAY; }
     if (strcmp(tok, ">") == 0) { return ROUND_TOWARD_POSITIVE; }
     if (strcmp(tok, "<") == 0) { return ROUND_TOWARD_NEGATIVE; }
     if (strcmp(tok, "0") == 0) { return ROUND_TOWARD_ZERO; }
+    if (source == SRC_CAIRO && strcmp(tok, "h>") == 0) { return ROUND_TIES_TO_AWAY; }
     impossible("fptest: unknown rounding token");
 }
 
@@ -38,7 +40,9 @@ static bool isTrappedException(const char *tok) {
     return rt_allCharsIn(tok, "xuozi");
 }
 
-bool fp_parseLine(const char *line, RosettaCase *out) {
+// fptest and cairo share this line syntax; the source picks the map
+// (fptest.map / cairo.map) and the rounding-token dialect.
+static bool parseLine(const char *src, Source srcEnum, const char *line, RosettaCase *out) {
     char trimmed[RC_TEXT];
     rt_trim(line, trimmed, sizeof trimmed);
     if (trimmed[0] == '\0') { return false; }
@@ -50,12 +54,12 @@ bool fp_parseLine(const char *line, RosettaCase *out) {
     // Coarse width pre-filter on the format prefix: only d128 lines survive (d64
     // and any header/comment line are dropped categorically).
     // The format comes from resources/rosetta/fptest.map (`scope format d128`).
-    const char *format = rshared_scope("fptest", "format");
+    const char *format = rshared_scope(src, "format");
     if (format == NULL || !rt_hasPrefix(tokens.tok[0], format)) { return false; }
     const char *op = tokens.tok[0] + strlen(format);
-    int canonical = rshared_includeOp("fptest", op);
+    int canonical = rshared_includeOp(src, op);
     if (canonical < 0) { return false; } // operator out of scope
-    if (rshared_runnerExcludes(rshared_runner(), "fptest", op)) { return false; }
+    if (rshared_runnerExcludes(rshared_runner(), src, op)) { return false; }
 
     demand("fptest: line truncated before rounding/operands", tokens.n >= 3);
     const char *round = tokens.tok[1];
@@ -71,10 +75,10 @@ bool fp_parseLine(const char *line, RosettaCase *out) {
     demand("fptest: missing '->'", arrow > i); // at least one operand before it
 
     memset(out, 0, sizeof *out);
-    out->source = SRC_FPTEST;
+    out->source = srcEnum;
     copyField(out->text, sizeof out->text, trimmed);
     out->canonicalOp = canonical;
-    copyField(out->rounding, sizeof out->rounding, rr_roundName(fptestRound(round)));
+    copyField(out->rounding, sizeof out->rounding, rr_roundName(fptestRound(round, srcEnum)));
 
     int numOps = 0;
     while (i < arrow) {
@@ -95,3 +99,6 @@ bool fp_parseLine(const char *line, RosettaCase *out) {
     copyField(out->traps, sizeof out->traps, traps);
     return true;
 }
+
+bool fp_parseLine(const char *line, RosettaCase *out) { return parseLine("fptest", SRC_FPTEST, line, out); }
+bool cairo_parseLine(const char *line, RosettaCase *out) { return parseLine("cairo", SRC_CAIRO, line, out); }

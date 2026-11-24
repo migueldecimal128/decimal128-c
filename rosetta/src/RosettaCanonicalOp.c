@@ -128,6 +128,7 @@ static const char *const OP_NAMES[OP_COUNT] = {
     "d128_parse_ctx",
     "d128_roundToIntegral_ctx",
     "d128_toInt64SignalInexact_ctx",
+    "d128_fms_ctx",
 };
 
 const char *op_name(int op) {
@@ -147,6 +148,7 @@ int op_byName(const char *s) {
 int op_arity(int op) {
     switch (op) {
     case OP_d128_fma_ctx:
+    case OP_d128_fms_ctx:
         return 3;
     case OP_d128_add_ctx: case OP_d128_subtract_ctx: case OP_d128_multiply_ctx: case OP_d128_divide_ctx:
     case OP_d128_isEqual_ctx: case OP_d128_isNotEqual_ctx: case OP_d128_isGreater_ctx:

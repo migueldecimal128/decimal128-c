@@ -261,14 +261,14 @@ static void onExpected(char *line, const char *file, int number, const char *arg
     gNExpected += 1;
 }
 
-static const char *const kSources[] = {"dectest", "fptest", "intel"};
+static const char *const kSources[] = {"dectest", "fptest", "intel", "cairo"};
 
 static void load(void) {
     if (gLoaded) { return; }
     gLoaded = true;
     eachLine(readAll("files.index", false), "files.index", onFile, NULL);
     int s = 0;
-    while (s < 3) {
+    while (s < 4) {
         char name[64];
         snprintf(name, sizeof name, "%s.map", kSources[s]);
         eachLine(readAll(name, false), kSources[s], onMap, kSources[s]);
@@ -397,6 +397,7 @@ static const char *sourceName(Source s) {
     case SRC_INTEL: return "intel";
     case SRC_DECTEST: return "dectest";
     case SRC_NATIVE: return "native";
+    case SRC_CAIRO: return "cairo";
     }
     return "?";
 }

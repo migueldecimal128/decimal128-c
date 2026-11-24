@@ -149,6 +149,13 @@ static DispatchResult decBinary(const RosettaCase *tc, D128 observed, D128 x, D1
     return dr;
 }
 
+// The addend that makes fma compute the cairo `*-` (a*b - c): -c, except that a
+// NaN c propagates unchanged (CairoVectorsWorkOrder.md D-1 (a); 754-2019 §6.3
+// leaves a NaN result's sign unspecified, and the corpus expects the operand's).
+D128 rdisp_fmsAddend(D128 c) {
+    return d128_isNAN(c) ? c : d128_negate(c);
+}
+
 // A D128-returning ternary arm (fma): intel ternary NaN-payload normalize.
 static DispatchResult decTernary(const RosettaCase *tc, D128 observed, D128 x, D128 y, D128 z) {
     D128 exp = rd_decodeExpectedDec(tc->resultStr, tc->source);
@@ -316,6 +323,13 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
         D128 y = op(tc, ctx, 1);
         D128 z = op(tc, ctx, 2);
         return decTernary(tc, d128_fma_ctx(x, y, z, ctx), x, y, z);
+    }
+    case OP_d128_fms_ctx: {
+        D128 x = op(tc, ctx, 0);
+        D128 y = op(tc, ctx, 1);
+        D128 z = op(tc, ctx, 2);
+        D128 nz = rdisp_fmsAddend(z);
+        return decTernary(tc, d128_fma_ctx(x, y, nz, ctx), x, y, nz);
     }
 
     // Round-to-integral -> D128 (ctx). Phase D tail.

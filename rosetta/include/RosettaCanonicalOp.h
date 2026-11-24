@@ -137,6 +137,9 @@ typedef enum {
     OP_d128_parse_ctx,
     OP_d128_roundToIntegral_ctx,
     OP_d128_toInt64SignalInexact_ctx,
+    // Cairo `*-`, the fused a*b - c. Test-only: not a core or wrapper entry
+    // point; the arm composes it from fma (CairoVectorsWorkOrder.md C-4, D-1).
+    OP_d128_fms_ctx,
     OP_COUNT
 } CanonicalOp;
 

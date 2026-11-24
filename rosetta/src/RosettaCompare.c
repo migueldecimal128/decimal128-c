@@ -167,6 +167,32 @@ static Verdict fptest(const RosettaCase *tc, const ResultValue *observed,
     return v;
 }
 
+// MARK: - cairo path (CairoVectorsWorkOrder.md C-3, C-6, D-2)
+
+// Cairo is cohort-exact: bitwise value, flags exact including `u`. It has no
+// trap column and no `#` result; a case showing either is a failure, never an
+// fptest-style un-wrap or any-value pass.
+static Verdict cairo(const RosettaCase *tc, const ResultValue *observed,
+                     const ResultValue *expected, const char *observedFlags) {
+    Verdict v;
+    if (tc->hasTraps || strcmp(tc->resultStr, "#") == 0) {
+        v.pass = false;
+        snprintf(v.detail, sizeof v.detail, "cairo: unexpected trap column '%s' or '#' result", tc->traps);
+        return v;
+    }
+    bool valueOK = observed->kind == RV_DEC && expected->kind == RV_DEC
+                   && d128_bitwiseEQ(observed->dec, expected->dec);
+    bool flagsOK = strcmp(observedFlags, tc->expectedFlags) == 0;
+    if (valueOK && flagsOK) { v.pass = true; v.detail[0] = '\0'; return v; }
+    v.pass = false;
+    char ob[64], ex[64];
+    rv_describe(observed, ob, sizeof ob);
+    rv_describe(expected, ex, sizeof ex);
+    snprintf(v.detail, sizeof v.detail, "value obs: %s exp: %s ok=%d\n  flags obs: '%s' exp: '%s'",
+             ob, ex, valueOK, observedFlags, tc->expectedFlags);
+    return v;
+}
+
 Verdict rcmp_reconcile(const RosettaCase *tc, const ResultValue *observed,
                        const ResultValue *expected, Context *ctx) {
     char observedFlags[8];
@@ -178,6 +204,8 @@ Verdict rcmp_reconcile(const RosettaCase *tc, const ResultValue *observed,
         return plain(tc, observed, expected, observedFlags);
     case SRC_FPTEST:
         return fptest(tc, observed, expected, observedFlags, ctx);
+    case SRC_CAIRO:
+        return cairo(tc, observed, expected, observedFlags);
     }
     impossible("compare: unknown source");
 }

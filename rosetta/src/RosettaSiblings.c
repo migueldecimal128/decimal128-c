@@ -14,6 +14,7 @@
 #include "Flags.h"
 #include "RosettaCanonicalOp.h"
 #include "RosettaDialect.h"
+#include "RosettaDispatch.h"
 #include "RosettaRender.h"
 
 // Mirrors decimal128-swift RosettaSiblings. Collects up to two siblings for the
@@ -68,6 +69,12 @@ int rsib_check(const RosettaCase *tc, D128 observed, char *detail, size_t detail
         sv[sc] = d128_fma_rnd(x, y, z, r); sl[sc] = "_rnd"; sc += 1;
         if (tte) { sv[sc] = d128_fma_tte(x, y, z); sl[sc] = "_tte"; sc += 1; }
         break;
+    case OP_d128_fms_ctx: {
+        D128 c = rdisp_fmsAddend(z);
+        sv[sc] = d128_fma_rnd(x, y, c, r); sl[sc] = "_rnd"; sc += 1;
+        if (tte) { sv[sc] = d128_fma_tte(x, y, c); sl[sc] = "_tte"; sc += 1; }
+        break;
+    }
     case OP_d128_divideInteger_ctx:
         sv[sc] = d128_divideInteger(x, y); sl[sc] = "quiet"; sc += 1;
         break;

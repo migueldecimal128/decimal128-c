@@ -16,4 +16,8 @@
 // exhaustive switch).
 DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx);
 
+// The fma addend for the cairo `*-` (a*b - c): -c, or c itself when c is a NaN
+// (CairoVectorsWorkOrder.md D-1 (a)). Shared with the sibling check.
+D128 rdisp_fmsAddend(D128 c);
+
 #endif

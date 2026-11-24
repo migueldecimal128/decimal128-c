@@ -60,9 +60,9 @@ static void test_sharedDataLoads(void) {
         failures += 1;
         i += 1;
     }
-    static const char *const sources[] = {"dectest", "fptest", "intel"};
+    static const char *const sources[] = {"dectest", "fptest", "intel", "cairo"};
     i = 0;
-    while (i < 3) {
+    while (i < 4) {
         char msg[96];
         snprintf(msg, sizeof msg, "files.index lists no %s files", sources[i]);
         check(rshared_fileCount(sources[i]) > 0, msg);
