@@ -9,7 +9,7 @@
 static int test_rosettaCoreDectest(void) { return runSource("dectest"); }
 static int test_rosettaCoreFptest(void) { return runSource("fptest"); }
 static int test_rosettaCoreIntel(void) { return runSource("intel"); }
-static int test_rosettaCoreCairo(void) { return runCairo(); }
+static int test_rosettaCoreCairo(void) { return runSource("cairo"); }
 
 // The native files run are exactly expected.tsv's native rows.
 static int test_rosettaCoreNativeSelection(void) {

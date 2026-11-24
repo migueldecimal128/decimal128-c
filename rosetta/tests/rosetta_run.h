@@ -22,8 +22,7 @@
 // the shared ROSETTA report (RosettaReport.h).
 //
 //   <exe> <dectest|fptest|intel|cairo> every file files.index lists, then the
-//                                      source total (cairo only with
-//                                      ROSETTA_CAIRO=1, else exit 77 = skipped)
+//                                      source total
 //   <exe> native <file>                one native file (one ctest each)
 //   <exe> native --selection <files>   the native files CMake selected
 //                                      (native.index minus native.exclude) must
@@ -138,20 +137,6 @@ static int checkNativeSelection(const char *const *files, int n) {
     rrep_init(&rep, "native");
     rrep_checkSelection(&rep, files, n);
     return rrep_exitCode(&rep, false);
-}
-
-// The exit code ctest reads as "skipped" (SKIP_RETURN_CODE in CMakeLists.txt).
-#define ROSETTA_NOT_RUN 77
-
-// cairo (8.9M cases, ~365x fptest) runs only with ROSETTA_CAIRO=1
-// (CairoVectorsWorkOrder.md D-3 (b)); otherwise it reports not run, never passed.
-static int runCairo(void) {
-    const char *on = getenv("ROSETTA_CAIRO");
-    if (on == NULL || strcmp(on, "1") != 0) {
-        printf("ROSETTA c %s cairo not run: set ROSETTA_CAIRO=1\n", rshared_runner());
-        return ROSETTA_NOT_RUN;
-    }
-    return runSource("cairo");
 }
 
 // The argument the native tests take (set by main).
