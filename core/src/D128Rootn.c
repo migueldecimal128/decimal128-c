@@ -28,6 +28,22 @@ static const D128 D128_ROOTN_ONE = {.ubdLo64 = 1, .ubdHi64 = 0};
 // Swift's Int << wraps; a C left shift of a negative or overflowing int64_t is undefined.
 static int64_t shl(int64_t v, int n) { return (int64_t)((uint64_t)v << n); }
 
+// Signed 64-bit add / subtract reporting overflow (Swift's addingReportingOverflow /
+// subtractingReportingOverflow): *out is the wrapped result, the return value is
+// true on overflow. Computed in uint64_t like shl, so there is no signed overflow
+// and no compiler builtin (MSVC has no __builtin_add_overflow).
+static bool addReportingOverflow_64(int64_t x, int64_t y, int64_t *out) {
+    int64_t r = (int64_t)((uint64_t)x + (uint64_t)y);
+    *out = r;
+    return (((x ^ r) & (y ^ r)) < 0);
+}
+
+static bool subReportingOverflow_64(int64_t x, int64_t y, int64_t *out) {
+    int64_t r = (int64_t)((uint64_t)x - (uint64_t)y);
+    *out = r;
+    return (((x ^ y) & (x ^ r)) < 0);
+}
+
 // Ported from the Swift reference (D128Rootn.swift): rootn(x, n) = x^(1/n) for
 // integer n != 0. When |n| is a power of two, take sqrt repeatedly (then the
 // reciprocal for n < 0): in D48 with one final round when that is two or more
@@ -293,10 +309,10 @@ static bool rootnExact(D128 x, int shifts, bool invert, D128 candidate, Round ro
     } else {
         // y^(2^s) * x = P*c_x * 10^(qPow + q_x) must equal 1.
         int64_t qSum;
-        bool qSumOverflow = __builtin_add_overflow(qPow, xq, &qSum);
+        bool qSumOverflow = addReportingOverflow_64(qPow, xq, &qSum);
         if (qSumOverflow) { return false; }
         int64_t k;
-        bool kOverflow = __builtin_sub_overflow((int64_t)0, qSum, &k);
+        bool kOverflow = subReportingOverflow_64(0, qSum, &k);
         if (kOverflow) { return false; }
         if ((k < 0) || (k > 231)) { return false; }
         int64_t fyA, fyB, fxA, fxB;
@@ -306,8 +322,8 @@ static bool rootnExact(D128 x, int shifts, bool invert, D128 candidate, Round ro
         int64_t yb = shl(fyB, shifts);
         if (((ya >> shifts) != fyA) || ((yb >> shifts) != fyB)) { return false; }
         int64_t a, b;
-        bool aOverflow = __builtin_add_overflow(ya, fxA, &a);
-        bool bOverflow = __builtin_add_overflow(yb, fxB, &b);
+        bool aOverflow = addReportingOverflow_64(ya, fxA, &a);
+        bool bOverflow = addReportingOverflow_64(yb, fxB, &b);
         if (aOverflow || bOverflow || (a != k) || (b != k)) { return false; }
     }
     int preferred = d128_qExp(x);
