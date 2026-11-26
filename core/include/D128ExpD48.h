@@ -10,9 +10,10 @@
 #include "Round.h"
 #include "U320.h"
 
-// exp / exp10 over the 48-digit D48 domain (D48CWorkOrder.md Phases 3-4; Swift
-// Core/D128ExpD48.swift): the kernels, and the rounding of their results into
-// D128 with the boundary test and the tiny-argument rule.
+// exp / exp10 over the 48-digit D48 domain: range reduction, then exp(r) = exp(r/8)^8
+// via the [12/12] Pade kernel (D48ExpConstants) and three squarings; exp's reduction
+// uses ln10 at 90 digits in U320. Then the rounding of the result into D128
+// (finalizeScaled), with the tiny-argument rule behind the boundary test.
 
 // A D48 value z scaled by 10^n: the exp / exp10 result before the final round.
 typedef struct {

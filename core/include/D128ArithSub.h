@@ -10,11 +10,12 @@
 #include "Round.h"
 #include "U256AddSub.h"  // subAbs_d128swap_128x128
 
-// IEEE 754 decimal128 subtract. The same-exponent hot path lives inline in
-// d128_subtract_rnd_ctxnull (below) so it collapses into the caller; every
-// other case tail-calls the out-of-line cold body d128_subtract_slow_rnd_ctxnull.
-// The _tte (bare tiesToEven), _rnd, and _ctx forms are thin inline
-// specializations.
+// IEEE 754 subtract. Subtraction is add-with-negated-y after its own aligned fast
+// path: `d128_subtract_rnd_ctxnull` is the general body under the `_tte`, `_rnd` and
+// `_ctx` forms. The aligned magnitude-add subcase delegates to add's
+// `addFnzFnz_rnd_ctxnull`; the unaligned magnitude-subtract kernel
+// `subMagUnalignedFnzFnz_rnd_ctxnull` lives here, and add's unlike-sign path reaches it
+// too.
 
 // Cold path: NaN, non-finite, zero, and general (unaligned / equal-magnitude)
 // cases.

@@ -2,17 +2,19 @@
 #ifndef DECIMAL128C_PRIMITIVE_U128_H
 #define DECIMAL128C_PRIMITIVE_U128_H
 
+// U128 -- a pure 128-bit arithmetic magnitude (PrimitiveLayer.md Section 4.2). No
+// role-specific meaning: coefficient, quotient and intermediate are roles layered on by
+// usage, not subtypes. Core sees only the signed dword surface dw0/dw1, dw0 least
+// significant (D23); the arithmetic vocabulary over this type lives in U128Arith.
+//
+// In C: a struct of two signed int64_t dwords. The native backend (PrimitiveLayer.md
+// Section 8.2) reaches 128-bit arithmetic through unsigned __int128, the synth backend
+// (MSVC) through the 64-bit leaf ops.
+
 #include <stdint.h>
 
 #include "Native128.h" // DECIMAL128_NATIVE_UINT128
 
-// U128 - a pure 128-bit arithmetic magnitude (XPlatformCoreArchitecture
-// Section 4.2). A struct of two signed int64_t dwords, dw0 least significant
-// (D23). The dword field list is the uniform cross-platform surface; the
-// native backend (§8.2) reaches 128-bit arithmetic through `unsigned __int128`,
-// the synthesize-from-limbs backend (MSVC) through the 64-bit leaf ops.
-// The arithmetic vocabulary over this type lives in U128Arith.h, mirroring the
-// Swift/Java/Kotlin U128 / U128Arith split.
 typedef struct {
     int64_t dw0;
     int64_t dw1;

@@ -4,12 +4,20 @@
 
 #include <stdint.h>
 
-// Division result aggregate (PrimitiveLayer.md D23): 64-bit quotient paired
-// with a 128-bit remainder, stored as dword limbs (role-major, ascending).
-// Produced by the Möller–Granlund DIV3BY2 step
-// (divRem_q64r128_192x128x64_v_mg): one quotient word, a < d remainder that
-// can occupy the full 128 bits of the two-limb divisor. C returns this struct
-// by value (XPlatformCoreArchitecture §5).
+// Division result aggregate: 64-bit quotient paired with 128-bit remainder.
+//
+// Produced by the Moller-Granlund DIV3BY2 step
+// (`divRem_q64r128_192x128x64_v_mg`): one quotient word, a < d remainder that
+// can occupy the full 128 bits of the two-limb divisor.
+//
+// Stored as dword limbs (PrimitiveLayer.md D23): the field list -- names,
+// types, declaration order (role-major, ascending) -- is the uniform
+// cross-platform surface; constructors and typed accessors are
+// platform-local spellings.
+//
+// Cross-platform shape (CrossPlatformArchitecture.md Section 5): Swift and C
+// return this struct by value; Java and Kotlin fill a caller-supplied mutable
+// instance (fill-in, PrimitiveLayer.md Section 6.4).
 typedef struct {
     int64_t quotDw0;
     int64_t remDw0;

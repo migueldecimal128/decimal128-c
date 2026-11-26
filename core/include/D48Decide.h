@@ -11,11 +11,11 @@
 #include "U128.h"
 #include "U320.h"
 
-// D48 decision helpers (D48CWorkOrder.md Phase 4; Swift Core/D48Decide.swift):
-// the rounding-boundary test that gates the exact rules, the exact-result
-// emitter, the tiny-argument rule, and the Inexact signal. There is no slow
-// path: an ambiguous D48 result that no exact rule decides is rounded as is --
-// the documented 1-ulp gap (CrossPlatformArchitecture.md §12, "Transcendental
+// D48 decision helpers: the rounding-boundary test that gates the exact rules, the
+// exact-result emitter, the tiny-argument rule, the Inexact signal, and the one
+// rounding of a D48 result into decimal128 (finalizeD48_ctxnull). There is no slow
+// path: an ambiguous D48 result that no exact rule decides is rounded as is -- the
+// documented 1-ulp gap (CrossPlatformArchitecture.md Section 12, "Transcendental
 // Accuracy").
 
 // True if a value R = coeff*10^qExp, known only to within +-e units of its last

@@ -6,8 +6,8 @@
 
 #include "D48.h"
 
-// D48 round-to-integral (ties-to-away and toward-negative) and the exact
-// D48 -> int64 conversion used by the integer-exponent math kernels.
+// D48 round-to-integral (ties-to-away and toward-negative) and the exact D48 -> int64_t
+// conversion used by the integer-exponent math kernels.
 
 // Rounds x to an integral value, ties away from zero (the exp range reduction).
 D48 d48_roundToIntegralTiesToAway(D48 x);

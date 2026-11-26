@@ -2,15 +2,16 @@
 #ifndef DECIMAL128C_CORE_EXCEPTION754_H
 #define DECIMAL128C_CORE_EXCEPTION754_H
 
+// The five IEEE 754-2019 exceptions that may be signaled by decimal floating-point
+// operations. Each one's value is a fixed bit position in the Flags word. The values
+// are part of the on-the-wire flag encoding (CrossPlatformArchitecture.md Section 6.4);
+// do not reorder.
+//
+// In C: the value is a plain int (CrossPlatformArchitecture.md Section 6.3): the enum
+// names it, and the bit manipulation runs on the integer value.
+
 #include <stdint.h>
 
-// The five IEEE 754-2019 exceptions that may be signaled by decimal
-// floating-point operations.
-//
-// Each constant's value is a fixed bit position within a Flags word. The
-// values are part of the on-the-wire flag encoding (XPlatformCoreArchitecture
-// Section 6.4); do not reorder. C carries the value as a plain int (§6.3): the
-// enum names it, bit-manipulation runs on the integer value.
 typedef int Exception754;
 
 enum {

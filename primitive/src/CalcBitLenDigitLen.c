@@ -6,11 +6,6 @@
 #include "U256.h"            // cmp_int_256x256
 #include "Verify.h"          // verify (digitLen_int_32)
 
-// Backend-agnostic: 128/256-bit length is expressed through the dword primitives
-// (clz_int_64, cmp_int_128x128_pow10, cmp_int_256x256) and the pow10 accessors,
-// so no `unsigned __int128` appears here -- the native form fuses through those
-// inlines to the same code, and the synth (MSVC) form composes from dwords.
-
 static inline int calcDigitLen64(int bitLen, uint64_t x);
 
 // Leading-zero count of a 128-bit value from its dwords; clz128(0,0) == 128.

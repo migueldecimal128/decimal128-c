@@ -7,11 +7,18 @@
 #include "U128.h"
 #include "U256.h"
 
-// Möller & Granlund reciprocal-divide wrappers (core), replacing Knuth Algorithm
-// D for x > 2^128, y > 2^64. Two wrappers, deliberately distinct: the divide hot
-// path needs only a <=128-bit quotient (D128 contract) → the branch-light 2-step
-// div_256_128_q128r128_mg; sqrt consumes the full U256 quotient → the
-// div_256_128_q256r128_mg schoolbook loop. Do NOT collapse one into the other.
+// Moller & Granlund reciprocal-divide wrappers (core), replacing Knuth Algorithm D for
+// the x > 2^128, y > 2^64 case: instead of one hardware divide per quotient limb, build
+// a reciprocal once and issue DIV3BY2 steps (Alg. 5, in the Primitive layer). Two
+// wrappers, deliberately distinct:
+//   - the divide hot path needs only a <= 128-bit quotient (D128 contract) -> the
+//     branch-light 2-step div_256_128_q128r128_mg;
+//   - sqrt consumes the full U256 quotient -> the div_256_128_q256r128_mg schoolbook
+//     loop.
+// Do NOT collapse the hot path into the loop.
+//
+// In C: the 128-bit intermediates are synthesized from (remHi, remLo) dword pairs, so no
+// core file uses native unsigned __int128.
 
 #ifdef __cplusplus
 extern "C" {

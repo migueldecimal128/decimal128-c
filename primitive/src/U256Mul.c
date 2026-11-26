@@ -8,10 +8,6 @@
 #include "U128.h"
 #include "Verify.h"
 
-// Two backends (§8.2): the native bodies accumulate carry columns in `unsigned
-// __int128`; the synth bodies (MSVC) form each 64x64->128 partial with the
-// umulFull leaf and track the column carry-out explicitly across dwords.
-
 static void addProduct(uint64_t acc[3], uint64_t a, uint64_t b);
 static void shift64(uint64_t acc[3]);
 

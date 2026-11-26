@@ -2,6 +2,8 @@
 #ifndef DECIMAL128C_PRIMITIVE_BARRETTSTEP_H
 #define DECIMAL128C_PRIMITIVE_BARRETTSTEP_H
 
+// Single Barrett-reduction step for a 64-bit dividend chunk (D10).
+
 #include <stdint.h>
 
 #include "Quot64Rem64.h"

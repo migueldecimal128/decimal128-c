@@ -5,9 +5,10 @@
 #include "Context.h"
 #include "D128.h"
 
-// IEEE 754-2019 Section 5.3.3 stripTrailingZeros: remove up to maxToStrip
-// trailing decimal zeros from the coefficient, raising qExp by the same count.
-// The numeric value is unchanged; only the cohort representation differs.
+// stripTrailingZeros, an extended operation: removes up to maxToStrip trailing decimal
+// zeros from a finite value's coefficient and raises its exponent by the same count,
+// capped by the upward exponent room. The numeric value is unchanged; only the cohort
+// representation differs. sqrt uses it for its GDAS ideal-exponent reduction.
 
 // Returns this value with up to `maxToStrip` trailing decimal zeros
 // removed from the coefficient, increasing `qExp` by the same count.

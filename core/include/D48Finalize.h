@@ -2,6 +2,9 @@
 #ifndef DECIMAL128C_CORE_D48FINALIZE_H
 #define DECIMAL128C_CORE_D48FINALIZE_H
 
+// Round a (sign, qExp, coefficient, residue) into a 48-digit D48 (round-half-even):
+// one entry, d48_finalize_320, over U320.
+
 #include <stdbool.h>
 
 #include "D48.h"

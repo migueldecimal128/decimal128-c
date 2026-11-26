@@ -8,10 +8,11 @@
 #include "U320Pow10.h"           // digitLen_320
 #include "Verify.h"
 
-// The product is an exact U320 (<= 96 digits); d48_addWide aligns it against c
-// and rounds once. Sizing (D48ZigPrototypeWorkOrder.md §2): the like-sign sum
-// stays < 10^96, the unlike-sign shift fills U320 to 96 digits. Unlike D38, no
-// exact-alignment shortcut (D38_EXACT_ALIGN_DIGITS): Swift measured no gain.
+// D48 fused multiply-add (round-half-even): x * y + c in one rounding step. The
+// product is an exact U320 (<= 96 digits); d48_addWide aligns it against c and rounds
+// once. Sizing (D48ZigPrototypeWorkOrder.md Section 2): the like-sign sum stays
+// < 10^96, the unlike-sign shift fills U320 to 96 digits. There is no exact-alignment
+// shortcut: it measured no gain.
 
 static int imin(int a, int b) { return (a < b) ? a : b; }
 static int imax(int a, int b) { return (a > b) ? a : b; }

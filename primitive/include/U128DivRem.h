@@ -13,11 +13,13 @@
 #include "U128Arith.h"       // cmp_int_128x128, isZero_bool_128 (synth)
 #include "Verify.h"
 
-// The 128-bit divRem family (PrimitiveLayer.md Section 4.2). Two backends (§8.2):
-// the native backend divides 128/128 directly via `unsigned __int128`; the synth
-// backend (MSVC) follows the JVM/Go strategy -- a 64-bit divisor uses the 128/64
-// kernel, otherwise the quotient fits in 64 bits, reached by one normalized
-// DIV3BY2 step (Möller–Granlund) instead of native division.
+// The 128-bit divRem family (PrimitiveLayer.md Section 4.2, D15).
+//
+// In C: two backends (PrimitiveLayer.md Section 8.2). The native backend divides
+// 128/128 directly via unsigned __int128; the synth backend (MSVC) follows the JVM/Go
+// strategy -- a 64-bit divisor uses the 128/64 kernel, otherwise the quotient fits in
+// 64 bits and is reached by one normalized DIV3BY2 step (Moller-Granlund) instead of
+// native division.
 
 // Returns (x / y, x % y) for a 64-bit divisor; y nonzero.
 static inline Quot128Rem64 divRem_q128r64_128x64(int64_t xDw0, int64_t xDw1, int64_t y) {

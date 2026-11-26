@@ -10,17 +10,16 @@
 #include "U320.h"
 #include "Verify.h"
 
-// U320 multiplies for the D48 domain (D48CWorkOrder.md Phase 1; Swift
-// Primitive/U320Mul.swift). Every product is written out as 64x64 -> 128 limb
-// products in comba (column) order, with an accumulator wide enough that a
-// column sum never loses a carry -- the shape of mul512_256x256
-// (DivPow10RecipMul256.c). Header-only so the kernels inline them.
+// U320 multiplies for the D48 domain. In every port but Zig, each product is written
+// out as 64x64 -> 128 limb products in comba (column) order into an accumulator wide
+// enough that a column sum never loses a carry -- the shape of mul512_256x256
+// (DivPow10RecipMul256).
 //
-// Two backends for the comba accumulator (Native128.h): native keeps the low
-// 128 bits in `unsigned __int128`; synth (MSVC) keeps three 64-bit words and
-// forms each product with the umulFull / addCarry64 leaves. The operand-scanning
-// mulTrunc_320 goes through the umulFull leaf, which is the native product on
-// Clang/GCC and _umul128 on MSVC, so it needs one body.
+// In C: header-only, so the kernels inline them. Two backends for the comba accumulator
+// (Native128.h): native keeps the low 128 bits in unsigned __int128; synth (MSVC) keeps
+// three 64-bit words and forms each product with the umulFull / addCarry64 leaves. The
+// operand-scanning mulTrunc_320 goes through the umulFull leaf, which is the native
+// product on Clang/GCC and _umul128 on MSVC, so it needs one body.
 
 // The full 640-bit product of two U320s, as (lo, hi) halves.
 typedef struct {

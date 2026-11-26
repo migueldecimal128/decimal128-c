@@ -1,18 +1,4 @@
 // SPDX-License-Identifier: MIT
-// auto-generated -- do not edit (regenerated for native-128 storage 2026-06-19)
-//
-// Shared read-only power-of-ten table (PrimitiveLayer.md Section 4.5, D16). The
-// store is held as native `unsigned __int128` (GNU/Clang extension), laid out in
-// two regions:
-//   * 10^0 .. 10^38  -> one unsigned __int128 each, at index p                 (0..38)
-//   * 10^39 .. 10^77 -> a (lo128, hi128) pair per U256 value,                   (39..116)
-//                       at index POW10_QUAD_BASE + ((p - 39) << 1)
-// 117 entries round up to 128 so a single `& 0x7F` (POW10_BCE) on any index
-// proves it in-bounds (BCE). Native `unsigned __int128` is 16-byte aligned, so a
-// whole element loads as a single 128-bit access. C has no 128-bit literal, so
-// each value is composed from its 64-bit halves via U128C(hi, lo). The 5^0..5^13
-// row lives in a small separate int64_t store (POW5_64). NATIVE-128 PARITY with
-// the Swift/Rust ports; the Java/Kotlin ports keep the flat-int64 form.
 
 #include "PrimitiveTables.h"
 

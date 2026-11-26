@@ -5,10 +5,10 @@
 #include "U128.h"
 #include "U256.h"
 
-// Double bridges for the square-root seed (Core MagnitudeSqrt). Both are
-// decimal-agnostic bit math: render a 256-bit unsigned integer down to a
-// double (floor of its top 53 bits) so the hardware sqrt can produce a
-// ~15-digit seed, then widen that seed back into a 128-bit unsigned integer.
+// double bridges for the square-root seed (Core U256Sqrt). Both are decimal-agnostic
+// bit math: render a 256-bit unsigned integer down to a double (floor of its top 53
+// bits) so the hardware sqrt can produce a ~15-digit seed, then widen that seed back
+// into a 128-bit unsigned integer.
 
 // Renders the top (at most) 53 bits of `x`, scaled by their bit position --
 // i.e. `x` floored to double precision. Used only to seed the Newton

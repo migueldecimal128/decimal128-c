@@ -9,10 +9,6 @@
 #include "D48Sqrt.h"             // d48_sqrt
 #include "DivPow10RecipMul320.h" // divPow10_checked_q320res
 
-// Line-for-line the D38 kernel in D128Log.c: argument reduction x = k*10^e,
-// square-root reduction until |c' - 1| < 0.02, then the [11/12] Padé kernel
-// (D48LogConstants).
-
 D48 d48_padeEval(D48 zArg, const D48 *P, int pCount, const D48 *Q, int qCount) {
     D48 pAcc = P[pCount - 1];
     int i = pCount - 2;

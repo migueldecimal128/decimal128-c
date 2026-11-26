@@ -2,22 +2,22 @@
 #ifndef DECIMAL128C_CORE_FLAGS_H
 #define DECIMAL128C_CORE_FLAGS_H
 
+// Accumulating set of IEEE 754 exception flags: a packed int64_t bit word, bit positions
+// per Exception754. Contexts derived from a common parent share a single flag sink, so
+// mutations through any of them are visible through all, which is the intended
+// behavior for chained calculations under varying rounding modes. Flags performs no
+// internal synchronization: a Context (and therefore its Flags) is for use within a
+// single task, so with concurrency, construct one context per task.
+//
+// In C: no heap (CrossPlatformArchitecture.md Section 4.7). Flags is a plain struct the
+// caller owns (typically a single stack slot), and a Context refers to it by pointer
+// (see Context.h).
+
 #include <stdbool.h>
 #include <stdint.h>
 
 #include "Exception754.h"
 
-// Accumulating set of IEEE 754 exception flags.
-//
-// In Swift, Flags is a reference type so that multiple Context values derived
-// from a common parent share one flag sink. The no-heap C port (§4.7) preserves
-// that sharing without a heap: Flags is a plain struct the caller owns
-// (typically a single stack slot), and a Context refers to it by pointer (see
-// Context.h). Mutations through any Context that points at the same Flags are
-// visible through all of them.
-//
-// Flags performs no synchronization; a Context (and therefore its Flags) is for
-// use within a single task.
 typedef struct {
     int64_t bits;
 } Flags;

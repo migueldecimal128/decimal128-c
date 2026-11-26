@@ -16,8 +16,6 @@
 
 // MARK: - Parse result packets
 //
-// Holder structs replace Swift's multiple-return; each packet fully describes
-// its layer's output so callers never carry loose locals alongside the status.
 
 // Top-level parse outcome. value is a quiet NaN whenever status != SUCCESS.
 typedef struct {

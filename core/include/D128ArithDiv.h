@@ -6,8 +6,10 @@
 #include "D128.h"
 #include "Round.h"
 
-// IEEE 754 decimal128 divide. d128_divide_rnd_ctxnull is the general body; the
-// _tte/_rnd/_ctx forms are thin specializations.
+// IEEE 754 divide, divideInteger, and remainderTrunc / remainderNear.
+// `d128_divide_rnd_ctxnull` is the general divide body; the `_tte`, `_rnd` and `_ctx`
+// forms fold in rounding/context. divideInteger and the remainders never round: the
+// result is exact or NaN.
 
 D128 d128_divide_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
 D128 d128_divide_tte(D128 x, D128 y);

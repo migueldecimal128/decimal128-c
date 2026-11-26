@@ -8,8 +8,9 @@
 #include "U128.h"
 #include "U256.h"
 
-// 256-bit division dispatch: fast paths for narrow divisors / narrow dividends,
-// otherwise Möller–Granlund reciprocal division (U256DivMG).
+// 256-bit division dispatch: fast paths for narrow divisors and narrow dividends,
+// otherwise Moller-Granlund reciprocal division (U256DivMG). The divider behind the
+// D128 divide (u256DivResidue_128) and the sqrt wide-quotient consumer.
 
 // Returns `(x / y, x % y)`.
 Quot256Rem128 u256DivRem128(U256 x, U128 y);

@@ -7,9 +7,11 @@
 #include "U128.h"
 #include "U256.h"
 
-// Core dispatch over the divPow10 strategies (magic / Barrett / direct /
-// RRMP10), selected by pow10 and dividend digit length. Returns the 128-bit
-// quotient and the residue of the digits shifted out to the right.
+// The Core divPow10 dispatch: divide a 128- or 256-bit coefficient by 10^pow10,
+// returning the quotient and a classified residue. pow10 == 1 uses the divide-by-10
+// magic; otherwise a single reciprocal-multiply kernel serves the q128res reductions of
+// 128-, 192- and 256-bit dividends (D45/D47/D52). The Barrett q256res chunk loop runs
+// only when the quotient is wider than 128 bits (more than 34 digits).
 
 // x / 10^pow10 with the residue of the discarded digits. Requires 1 <= pow10 <
 // digitLen(x).

@@ -2,7 +2,8 @@
 #ifndef DECIMAL128C_CORE_D128_H
 #define DECIMAL128C_CORE_D128_H
 
-// D128 -- the in-memory UBD representation.
+// This file holds the D128 value type, its field accessors, the classification
+// predicates, and the finite and non-finite factories.
 //
 // Layout (UBD.md Section 3.2), two 64-bit limbs:
 //   ubdHi64 bits 63..50: qExp (14-bit two's complement, unbiased)
@@ -38,9 +39,9 @@
 //   payload bits 109..108: qExp bits 1..0 (ubdHi64 bits 51..50), the payloadQBits
 // so a NAN's qExp is 7680 (QNAN) or 7936 (SNAN) plus its payloadQBits.
 //
-// The field list (names, types, lo-first order per D23/D24) is the uniform
-// cross-platform surface. Native 128-bit types never appear here; the
-// coefficient is reached through the primitive U128 dword surface (§4.7).
+// In C: the field list (names, types, lo-first order per D23/D24) is the uniform
+// cross-platform surface. Native 128-bit types never appear here; the coefficient is
+// reached through the primitive U128 dword surface (PrimitiveLayer.md Section 5.2).
 
 #include <stdbool.h>
 #include <stdint.h>

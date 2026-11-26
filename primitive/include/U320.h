@@ -9,15 +9,14 @@
 #include "Tier0.h"  // clz_int_64
 #include "Verify.h" // verify, impossible
 
-// U192 and U320: the D48 domain's integer types (D48CWorkOrder.md C-1). U192
-// holds a D48 coefficient as a value (< 10^48 < 2^160, three dwords); U320
-// holds every D48 intermediate (< 10^96 < 2^320, five dwords). Both mirror
-// U256: signed int64_t dwords in ascending order (D23/D29). Names follow the
-// Swift reference (Primitive/U320.swift).
+// U192 and U320, the D48 domain's integer types: U192 holds a D48 coefficient as a
+// value (< 10^48 < 2^160, three limbs); U320 holds every D48 intermediate (< 10^96 <
+// 2^320, five limbs). Both mirror U256: signed int64_t limb fields in ascending order
+// (D23), with the arithmetic on unsigned 64-bit limbs.
 //
-// Everything in this header works on 64-bit limbs, so one body serves both
-// 128-bit backends (Native128.h). The multiplies (U320Mul.h) and the divides
-// are where native and synth bodies differ.
+// In C: everything in this header works on 64-bit limbs, so one body serves both
+// 128-bit backends (Native128.h); the multiplies (U320Mul.h) and the divides are where
+// native and synth bodies differ.
 
 typedef struct {
     int64_t dw0;

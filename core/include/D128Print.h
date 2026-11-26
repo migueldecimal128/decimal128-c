@@ -2,6 +2,12 @@
 #ifndef DECIMAL128C_CORE_D128PRINT_H
 #define DECIMAL128C_CORE_D128PRINT_H
 
+// decimal128 to-string formatting. `d128_format` is the boundary entry. Its style codes
+// are the canonical package-boundary values, consistent with the Int-only Core
+// boundary: FORMAT_AUTO, the GDAS to-scientific form (plain when the exponent is <= 0
+// and the adjusted exponent is >= -6, scientific otherwise); FORMAT_EXPONENTIAL;
+// FORMAT_ENGINEERING; and FORMAT_COEFFICIENT_QEXP, the raw coefficient and qExp.
+
 #include "D128.h"
 
 // Format-style selector codes for d128_format (the canonical boundary names).

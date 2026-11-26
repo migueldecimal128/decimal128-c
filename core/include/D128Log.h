@@ -2,6 +2,13 @@
 #ifndef DECIMAL128C_CORE_D128LOG_H
 #define DECIMAL128C_CORE_D128LOG_H
 
+// Natural log and base-10 log. The finite non-zero magnitude is computed in the
+// 48-digit D48 domain (D128LogD48: argument reduction, square-root reduction, an
+// [11/12] Pade approximation), then rounded once into D128 with the caller's rounding.
+// Correctly rounded except in the documented 1-ulp gap for arguments very close to 1
+// in directed modes (CrossPlatformArchitecture.md Section 12, "Transcendental
+// Accuracy").
+
 #include "Context.h"
 #include "D128.h"
 #include "Round.h"

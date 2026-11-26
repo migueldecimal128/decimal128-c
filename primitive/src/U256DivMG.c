@@ -6,11 +6,6 @@
 #include "U128Arith.h"        // cmp_int_128x128
 #include "Verify.h"
 
-// The 128-bit intermediates are synthesized from (remHi, remLo) dword pairs, so
-// no core file uses native unsigned __int128 — the dword-pair form the
-// Java/Kotlin/Go ports already use. Matches U256DivMG.java. (CrossPlatformArchitecture
-// 4.6: native 128-bit stays confined to the primitive arithmetic layer.)
-
 // M&G 256/128 division for the D128 divide: x > 2^128, y > 2^64,
 // quotient <= 2^128 (divide contract). One reciprocal build + two DIV3BY2 steps.
 Quot128Rem128 div_256_128_q128r128_mg(U256 x, U128 y) {

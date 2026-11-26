@@ -8,9 +8,13 @@
 #include "Context.h"
 #include "D128.h"
 
-// IEEE 754 comparison: the tri-state cores, the Int boundary shims, the
-// magnitude compare (shared with add/sub/mul), and the 22 required predicates
-// (quiet + signaling), in both quiet and ctx-aware forms.
+// IEEE 754-2019 Section 5.6.1 comparison: the quiet and signaling tri-state cores over
+// Comparison754, the Int boundary shims (`d128_comparePartial`,
+// `d128_comparePartialSignaling`), the FNZ magnitude compare `cmpMagFnzFnz` (shared
+// with the other operations) with its binary-exponent bracket pre-check, and the
+// Boolean comparison predicates, each in a quiet and a `_ctx` form. NaN operands yield
+// UNORDERED; the quiet cores signal invalid only on sNaN, the signaling cores on any
+// NaN.
 
 // IEEE 754 quiet compare core. NaN operands yield `.unordered`.
 // Signaling NaNs do not signal under `Quiet` (flags discarded).

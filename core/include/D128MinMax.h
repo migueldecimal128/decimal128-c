@@ -5,9 +5,15 @@
 #include "Context.h"
 #include "D128.h"
 
-// IEEE 754-2019 Section 5.3.1 minimum/maximum -- eight variants over three axes
-// (min/max, numeric/not, magnitude/not). The quiet forms are flag-free except a
-// process-wide signal on sNaN. The _ctx forms are in D128CtxMinMax.h.
+// IEEE 754-2019 Section 5.3.1 minimum / maximum operations. Eight variants from three
+// orthogonal axes:
+//   - min vs max
+//   - numeric vs not (numeric: NaN treated as missing operand)
+//   - magnitude vs not (compare |x| vs |y|; numeric value used to break ties)
+// On magnitude ties, the numeric-value comparison determines the result (e.g.
+// minimumMagnitude(-3, +3) returns -3). On numeric-value ties between distinct cohorts
+// or signed zeros, totalOrder breaks the tie. These quiet forms raise no flags, even on
+// a signaling NaN; the _ctx forms in D128CtxMinMax add flag observability.
 
 D128 d128_minimum(D128 x, D128 y);
 D128 d128_maximum(D128 x, D128 y);

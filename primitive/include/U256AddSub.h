@@ -11,10 +11,15 @@
 #include "U128.h"
 #include "U256.h"
 
-// The U256 add/sub/subAbs family (PrimitiveLayer.md Section 4.2). C works on
-// the two 128-bit halves with __builtin_add_overflow / __builtin_sub_overflow
-// (the C analog of Swift's addingReportingOverflow). The add/sub forms TRAP
-// where the result must fit (parent Section 4.2).
+// The U256 add/sub/subAbs family (PrimitiveLayer.md Section 4.2), in the D9 full
+// segment grammar op_result_operands. The limb forms (operand-major, ascending per D23)
+// are the uniform-API implementations. Unlike the wrapping U128 vocabulary, the add/sub
+// forms trap where the result must fit: overflow on add, underflow on sub.
+//
+// In C: two backends (PrimitiveLayer.md Section 8.2). The native bodies add/subtract the
+// 128-bit halves via unsigned __int128 and __builtin_{add,sub}_overflow (the analog of
+// Swift's addingReportingOverflow); the synth bodies (MSVC) run the carry/borrow chain
+// across the four dwords with the Native128.h leaves.
 
 // Returns `x + y` as a U256; cannot overflow.
 U256 add_256_128x128(int64_t xDw0, int64_t xDw1, int64_t yDw0, int64_t yDw1);

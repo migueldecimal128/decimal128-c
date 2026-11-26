@@ -9,10 +9,12 @@
 #include "D128.h"
 #include "Round.h"
 
-// IEEE 754 decimal128 add. The same-sign, same-exponent hot path lives inline
-// in d128_add_rnd_ctxnull (below) so it collapses into the caller; every other
-// case tail-calls the out-of-line cold body d128_add_slow_rnd_ctxnull. The _tte
-// (bare tiesToEven), _rnd, and _ctx forms are thin inline specializations.
+// IEEE 754 add. `d128_add_rnd_ctxnull` is the general body; the `_tte` (bare), `_rnd`,
+// and `_ctx` forms are thin specializations of it (rounding/ctx folded in). Its fast
+// entry returns directly, with no rounding and no flags, for the same sign, the same
+// exponent and a coefficient sum that fits in 112 bits; every other case tail-calls
+// the out-of-line `d128_add_slow_rnd_ctxnull`. Subtract reaches the shared
+// `addFnzFnz_rnd_ctxnull` for its aligned magnitude-add subcase.
 
 // Cold path: non-finite, zero, and general (aligned/unaligned Fnz+Fnz) cases.
 D128 d128_add_slow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);

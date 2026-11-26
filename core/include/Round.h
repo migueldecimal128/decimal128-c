@@ -2,14 +2,18 @@
 #ifndef DECIMAL128C_CORE_ROUND_H
 #define DECIMAL128C_CORE_ROUND_H
 
+// The five IEEE 754 rounding directions, and the rounding decisions as branchless
+// packed-table lookups: needsRoundUp (round/sticky -> up?), the magnitude-space
+// direction remap (forMagnitude), and the overflow/underflow collapse predicates. The
+// direction codes are load-bearing: they index the packed bit-tables
+// (CrossPlatformArchitecture.md Section 6.4), so do not reorder.
+//
+// In C: the value is a plain int (CrossPlatformArchitecture.md Section 6.3).
+
 #include <stdbool.h>
 
 #include "Residue.h"
 
-// The five IEEE 754 rounding directions. The integer values are load-bearing:
-// they index the packed bit-tables in Round.c (XPlatformCoreArchitecture
-// Section 6.4), so do not reorder. C carries the value as a plain int (§6.3),
-// mirroring the Swift `Round` struct's `code` field.
 typedef int Round;
 
 enum {

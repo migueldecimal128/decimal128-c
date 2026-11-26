@@ -10,16 +10,16 @@
 #include "U128.h"
 #include "Verify.h"
 
-// The U128 core vocabulary (PrimitiveLayer.md Section 5, D5): the operations
-// through which core expresses all 128-bit arithmetic. Limb forms (D24); the
-// arithmetic ops are WRAPPING (native __int128 +/-/* wrap mod 2^128). All
-// header-only `static inline`, mirroring Swift's @inlinable U128Arith.swift
-// (the type itself lives in U128.h).
+// The U128 core vocabulary (PrimitiveLayer.md Section 5, D5): the uniformly named
+// operations through which core code expresses all 128-bit arithmetic. The limb forms
+// (xDw0, xDw1, ... -- operand-major, ascending per D23) are the uniform-API
+// implementations. Arithmetic is wrapping (bit-bucket semantics), matching the native
+// &+ / &- / &* expressions these calls replace in core.
 //
-// Two backends per op (§8.2): DECIMAL128_NATIVE_UINT128 picks the native
-// `unsigned __int128` body; the #else branch synthesizes the same result from
-// 64-bit dword pairs via the Native128.h leaf ops (the MSVC backend). Ops with
-// no 128-bit arithmetic (bitwise, isZero, fromLoHi) are backend-independent.
+// In C: all header-only static inline, with two backends per op (PrimitiveLayer.md
+// Section 8.2): DECIMAL128_NATIVE_UINT128 picks the native unsigned __int128 body (+/-/*
+// wrap mod 2^128); the #else branch synthesizes the same result from 64-bit dword pairs
+// via the Native128.h leaf ops (the MSVC backend).
 
 static inline U128 add_128_128x128(int64_t xDw0, int64_t xDw1, int64_t yDw0, int64_t yDw1) {
 #if DECIMAL128_NATIVE_UINT128

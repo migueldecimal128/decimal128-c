@@ -2,21 +2,27 @@
 #ifndef DECIMAL128C_PRIMITIVE_RESIDUE_H
 #define DECIMAL128C_PRIMITIVE_RESIDUE_H
 
+// A residue classifies the remainder discarded by a truncating operation, relative to
+// half an ulp of the kept result (D17):
+//   RESIDUE_EXACT   (0) -- remainder == 0
+//   RESIDUE_LT_HALF (1) -- 0 < 2*remainder < divisor
+//   RESIDUE_HALF    (2) -- 2*remainder == divisor
+//   RESIDUE_GT_HALF (3) -- 2*remainder > divisor
+// Encoding: bit 1 is the round bit (>= half), bit 0 is the sticky bit -- residue =
+// (round << 1) | sticky. A residue is a plain 2-bit Int defined at the primitive layer
+// (no wrapper type). The primitive layer holds the constants and the classifiers over
+// 64- and 128-bit remainders; the Core helpers merge residues, map them through
+// subtraction, and classify 256-bit remainders and decades. Direction semantics -- what
+// a residue means under a rounding mode -- live in Round.
+//
+// In C: an enum names the constants (weakly typed, CrossPlatformArchitecture.md Section
+// 6.3), and the value is carried as int.
+
 #include <stdint.h>
 
 #include "U256.h"
 #include "Verify.h"
 
-// A residue classifies the remainder discarded by a truncating operation,
-// relative to half an ulp (D17). Encoding: residue = (round << 1) | sticky.
-//
-//   RESIDUE_EXACT   (0) - remainder == 0
-//   RESIDUE_LT_HALF (1) - 0 < 2*remainder < divisor
-//   RESIDUE_HALF    (2) - 2*remainder == divisor
-//   RESIDUE_GT_HALF (3) - 2*remainder > divisor
-//
-// D17: a residue is a plain 2-bit int (no wrapper type). C uses an `enum` for
-// the named constants (weakly typed, §6.3) and carries the value as `int`.
 typedef int Residue;
 
 enum {

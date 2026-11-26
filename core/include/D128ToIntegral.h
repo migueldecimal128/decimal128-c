@@ -9,8 +9,18 @@
 #include "D128.h"
 #include "Round.h"
 
-// IEEE 754-2019 Section 5.3.1 roundToIntegral{*} and Section 5.4.1
-// convertToInteger{*} for Int64.
+// IEEE 754-2019 Section 5.3.1 roundToIntegral{*} and Section 5.4.1 convertToInteger{*}
+// for int64_t and uint64_t, plus the range predicates fitsInt64 / fitsUInt64.
+// roundToIntegral comes in all five directions, each as a quiet form (no flags), a
+// _ctx form, and a SignalInexact form that raises inexact when the result differs from
+// the operand; in the shared body, suppressInexact tells them apart. The int64_t
+// out-of-range / non-finite sentinel is INT64_MIN (the Intel bid128_to_int64_*
+// convention).
+//
+// In C: signed dword arithmetic here is intended to wrap; -fwrapv (top-level
+// CMakeLists) makes signed +/-/* overflow defined two's-complement wrapping, matching
+// Swift's &+/&-/&*. The lone left shift (signMask << 1) is spelled unsigned: shifting a
+// negative value is UB independent of -fwrapv.
 
 // MARK: - roundToIntegral core + quiet/ctx wrappers
 
@@ -35,6 +45,10 @@
 // are returned unchanged.
 D128 roundToIntegral128_ctxnull(D128 x, Round rounding, Context *ctxnull, bool suppressInexact);
 
+// Returns the integral value with the same sign as `x`, rounded
+// using `tiesToEven`. Equivalent to `roundToIntegral_rnd(.ROUND_TIES_TO_EVEN)`.
+//
+// IEEE 754-2019 Section 5.3.1 `roundToIntegralTiesToEven`.
 D128 d128_roundToIntegral(D128 x);
 // Returns the integral value with the same sign as `x`, rounded
 // in the given direction. No exception flags are raised.

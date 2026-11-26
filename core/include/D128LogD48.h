@@ -7,8 +7,9 @@
 #include "D128.h"
 #include "D48.h"
 
-// ln / log10 over the 48-digit D48 domain (D48CWorkOrder.md Phase 3; Swift
-// Core/D128LogD48.swift). Phase 4 wires the callers.
+// ln / log10 over the 48-digit D48 domain: argument reduction x = k * 10^e,
+// square-root reduction until |c' - 1| < 0.02, then the [11/12] Pade kernel
+// (D48LogConstants).
 
 // D128 -> D48, exact: a 34-digit coefficient fits the low two limbs.
 static inline D48 d48_fromD128(D128 x, bool sign) {

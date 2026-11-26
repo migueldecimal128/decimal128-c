@@ -11,11 +11,6 @@
 #include "U128Arith.h"
 #include "Verify.h"
 
-// Signed dword arithmetic here is intended to wrap; -fwrapv (top-level
-// CMakeLists) makes signed +/-/* overflow defined two's-complement wrapping,
-// matching Swift's &+/&-/&*. The lone left shift (signMask << 1) is spelled
-// unsigned: shifting a negative value is UB independent of -fwrapv.
-
 // MARK: - roundToIntegral core
 
 D128 d128_roundToIntegral(D128 x) {

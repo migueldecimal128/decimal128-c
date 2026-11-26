@@ -11,12 +11,10 @@
 #include "U320.h"
 #include "Verify.h"
 
-// Comparisons against 10^p for the D48 domain (D48CWorkOrder.md C-4; Swift
-// Primitive/U320Pow10.swift): the digit count, and the residue of a remainder
-// against a power of ten or a general divisor. Every power of ten is read at its
-// own width from regions A/B (10^0..10^77, POW10) or region C (10^78..10^96,
-// POW10_320_DW); none is built as a five-limb value. Limb code only, so one
-// body serves both backends.
+// Comparisons against 10^p for the D48 domain: the digit count, and the residue of a
+// remainder against a power of ten or a general divisor. Every power of ten is read at
+// its own width from regions A/B (10^0..10^77) or region C (10^78..10^96); none is
+// built as a five-limb value.
 
 // -1, 0 or 1 as x <, ==, > 10^p, 0 <= p <= 96. Compares only the limbs 10^p
 // occupies; any nonzero limb of x above them makes x larger.

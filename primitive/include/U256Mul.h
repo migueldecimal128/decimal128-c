@@ -6,9 +6,17 @@
 
 #include "U256.h"
 
-// The U256 mul family (PrimitiveLayer.md Section 4.2). C builds the wide
-// products from 64x64->128 partial products (unsigned __int128), summed by
-// carry columns. Ops trap where the result must fit.
+// The U256 mul family (PrimitiveLayer.md Section 4.2), in the D9 full segment grammar.
+// The limb forms (operand-major, ascending per D23) are the uniform-API
+// implementations; ops trap where the result must fit. mul_256_128x64 has no core
+// consumer (the D21 test), so it is Primitive-interior only (PrimitiveLayer.md Section
+// 3.4), consumed by mulPow10_256_256.
+//
+// In C: the wide products are built from 64x64->128 partial products summed by carry
+// columns. Two backends (PrimitiveLayer.md Section 8.2): the native bodies accumulate
+// the carry columns in unsigned __int128; the synth bodies (MSVC) form each 64x64->128
+// partial with the umulFull leaf and track the column carry-out explicitly across
+// dwords.
 
 U256 mul_256_128x128(int64_t xDw0, int64_t xDw1, int64_t yDw0, int64_t yDw1);
 // Returns `x * y`, trapping if the result exceeds 2^256.

@@ -11,11 +11,15 @@
 #include "U320Pow10.h" // cmp_int_320_pow10
 #include "Verify.h"
 
-// The 256-bit kernel (D47) one tier up: strip k-1 low bits (the 2^(k-1) factor
-// of 10^k), multiply by the 5^k reciprocal M = ceil(2^S / 5^k) (<= 320 bits,
-// five dwords) with the explicit 5x5 comba, take P >> S = 2q + roundBit, and
-// classify the residue from the product bits. The product's backend split lives
-// in mulWide_640_320x320; everything here is limb code.
+// 320-bit-dividend recipmul divPow10 kernel for the D48 domain: the 256-bit kernel
+// (D47) one tier up. Strip k-1 low bits (the 2^(k-1) factor of 10^k), multiply by the
+// 5^k reciprocal M = ceil(2^S / 5^k) (<= 320 bits, five dwords) with the 5x5 comba,
+// take P >> S = 2q + roundBit, and classify the residue from the product bits.
+// Contract: 1 <= k <= 96, x < 10^96 (every D48 intermediate). The tables are in
+// DivPow10RecipMul320Tables (generated).
+//
+// In C: the product's backend split lives in mulWide_640_320x320; everything here is
+// limb code.
 
 PRIM_ALWAYS_INLINE Quot320Residue recipmul320(U320 x, int k);
 

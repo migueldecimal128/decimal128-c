@@ -11,11 +11,15 @@
 #include "U128.h"
 #include "U256.h"
 
-// The rounding/packing heart: take a sign, exponent, coefficient, and a
-// residue describing already-discarded digits, then round (per the rounding
-// direction), handle the overflow/underflow/subnormal regions, signal the
-// appropriate IEEE 754 flags on a (possibly NULL) context, and pack a
-// canonical D128.
+// The rounding/packing heart: take a sign, exponent, coefficient and a residue
+// describing already-discarded digits, then round (per the rounding direction), handle
+// the overflow / underflow / subnormal regions, signal the IEEE 754 flags on a
+// (possibly NULL) context, and pack a canonical D128. finalize_128_ctxnull and
+// finalize_256_ctxnull are the general entries; finalizeAddSubFnz_128_ctxnull and
+// finalizeSwampedFnz_128_ctxnull are the FE fast-path entries with narrowed, provable
+// contracts.
+//
+// In C: forward declarations for the mutually-recursive private finalizers.
 
 D128 finalize_128_ctxnull(bool sign, int qExpIn, U128 coeffIn, Residue residueIn,
                       Round rounding, Context *ctxnull);

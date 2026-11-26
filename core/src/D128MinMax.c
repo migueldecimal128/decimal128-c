@@ -6,7 +6,6 @@
 #include "Flags.h"
 #include "Verify.h"
 
-// Op encoding (matches Kotlin/Swift).
 #define MM_MAX 1
 #define MM_MAG 2
 #define MM_NUM 4

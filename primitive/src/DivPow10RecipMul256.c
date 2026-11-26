@@ -11,16 +11,18 @@
 #include "U256.h"
 #include "Verify.h"                     // impossible
 
-// The 256-bit-dividend recipmul divPow10 kernel (PrimitiveLayer.md D47),
-// transliterated from the swift reference one tier up from D45: strip k-1 low
-// bits of the dividend (the 2^(k-1) factor of 10^k), multiply by the 5^k
-// reciprocal M (<= 256 bits, two 128-bit limbs mHi:mLo) into a 512-bit product,
-// shift right by S, classify the residue. M = ceil(2^S / 5^k), S = s256 + 256;
-// stripping one bit short of 2^k keeps the half-ulp bit as the product LSB.
+// 256-bit-dividend recipmul divPow10 kernel (PrimitiveLayer.md D47), pow10 1..77,
+// returning the 128-bit quotient and a classified residue: divPow10_q128res_128_recipmul
+// (D45) one tier up. Strip k-1 low bits (the 2^(k-1) factor of 10^k), multiply the U256
+// dividend by the 5^k reciprocal M (<= 256 bits) into a 512-bit product, shift right by
+// S = s256 + 256, classify the residue. M = ceil(2^S / 5^k); stripping one bit short of
+// 2^k keeps the half-ulp bit as the product LSB. Backs the Core div_256_pow10_q128res
+// dispatch for coefficients wider than 128 bits; the tables are in
+// DivPow10RecipMul256Tables.
 //
-// Two backends (§8.2): the native bodies carry the wide intermediates in
-// `unsigned __int128`; the synth bodies (MSVC) form them from dwords via the
-// Native128.h leaves and the U256 shift/compare primitives.
+// In C: two backends (PrimitiveLayer.md Section 8.2). The native bodies carry the wide
+// intermediates in unsigned __int128; the synth bodies (MSVC) form them from dwords via
+// the Native128.h leaves and the U256 shift/compare primitives.
 
 #define MASK64 0xFFFFFFFFFFFFFFFFULL
 

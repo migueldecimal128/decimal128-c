@@ -2,20 +2,19 @@
 #ifndef DECIMAL128C_CORE_D48_H
 #define DECIMAL128C_CORE_D48_H
 
+// D48 -- the 48-digit internal extended-precision domain: round-half-even, no flags, no
+// rounding modes, finite only, no -0, unbounded exponent; 48 digits, with 96-digit
+// (U320) exact intermediates. The coefficient is three dword limbs (lo first, D23;
+// < 10^48 < 2^160); qExpAndSignBit packs the signed quantum exponent over the sign
+// bit. This file holds the type, its accessors, and multiply/square (which route
+// through d48_finalize_320).
+
 #include <stdbool.h>
 #include <stdint.h>
 
 #include "U320.h"      // U192, U320
 #include "U320Pow10.h" // digitLen_320
 
-// D48 -- the 48-digit internal extended-precision domain (D48CWorkOrder.md;
-// Swift Core/D48.swift). Same contract as D38: round-half-even, no flags, no
-// rounding modes, finite only, no -0, unbounded exponent; 48 digits instead of
-// 38, with 96-digit (U320) exact intermediates.
-//
-// Coefficient as three dword limbs (lo first, D23; < 10^48 < 2^160);
-// qExpAndSignBit packs the signed quantum exponent over the sign bit and comes
-// last (C/Swift field order, C-1).
 typedef struct {
     int64_t coeffDw0;
     int64_t coeffDw1;

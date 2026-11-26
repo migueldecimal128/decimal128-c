@@ -2,9 +2,13 @@
 #ifndef DECIMAL128C_CORE_INVALIDCAUSE_H
 #define DECIMAL128C_CORE_INVALIDCAUSE_H
 
-// The cause carried with a signaled INVALID_OPERATION. A diagnostic tag only;
-// its integer values are not load-bearing (no wire/bit encoding depends on the
-// ordering). C carries it as a plain int (§6.3).
+// The cause carried with a signaled INVALID_OPERATION: a diagnostic tag that lets
+// callers (and the test harness) tell causes apart. The engine sets the
+// INVALID_OPERATION flag regardless of the cause; the integer values are not
+// load-bearing (no wire or bit encoding depends on them).
+//
+// In C: a plain int (CrossPlatformArchitecture.md Section 6.3).
+
 typedef int InvalidCause;
 
 enum {

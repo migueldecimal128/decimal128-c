@@ -2,19 +2,20 @@
 #ifndef DECIMAL128C_PRIMITIVE_VERIFY_H
 #define DECIMAL128C_PRIMITIVE_VERIFY_H
 
-// The three internal-state mechanisms (XPlatformCoreArchitecture Section 9).
+// The three internal assertion contracts (CrossPlatformArchitecture.md Section 9),
+// identical in behavior across every port and spelled in each language's idiom:
+//   - verify -- compile-gated state assertion (Section 9.1): checked only in a verify
+//     build, compiled to nothing otherwise.
+//   - demand -- production runtime guard (Section 9.2): always evaluated; routes
+//     through impossible on failure.
+//   - impossible -- unconditional abort for unreachable code (Section 9.3); it does
+//     not return.
+// The empty string "" is the legal way to omit a message (the regime prohibits
+// defaulting it).
 //
-//   verify(msg, cond)  - compile-time-gated state assertion (Section 9.1): a
-//                        parenthesized macro, compiled to nothing when
-//                        VERIFY_ENABLED is 0.
-//   demand(msg, cond)  - runtime precondition that survives into production
-//                        (Section 9.2); routes through impossible on failure.
-//   impossible(msg)    - unconditional abort for unreachable code (Section
-//                        9.3); noreturn (the C spelling of Swift's -> Never).
-//
-// The empty string "" is the legal way to omit a message (the regime
-// prohibits defaulting it). msg comes first to match the other cores'
-// verify/demand argument order; cond is a plain expression (not a closure).
+// In C: verify is a parenthesized macro, compiled to nothing when VERIFY_ENABLED is 0;
+// impossible is noreturn (the C spelling of Swift's -> Never). msg comes first, as in
+// the other cores; cond is a plain expression (not a closure).
 
 #ifndef VERIFY_ENABLED
 #define VERIFY_ENABLED 1

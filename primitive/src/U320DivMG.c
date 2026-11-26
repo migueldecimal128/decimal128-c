@@ -7,13 +7,14 @@
 #include "ReciprocalDivMG.h" // vReciprocal_*, divRem_q64r64_128x64x64_v_mg, divRem_q64r128_192x128x64_v_mg
 #include "Verify.h"
 
-// Schoolbook over 64-bit limbs in the shape of GMP's mpn_sbpi1_div_qr:
-// normalize, then per quotient limb one Möller–Granlund DIV3BY2 estimate on the
-// top three remainder limbs (ReciprocalDivMG.h), a multiply-subtract of the
-// divisor's remaining low limb, and at most one add-back. A one-limb divisor
-// takes the DIV2BY1 loop instead. When the top two remainder limbs equal the
-// divisor's, DIV3BY2's precondition fails and the quotient limb is 2^64 - 1.
-// The MG steps carry both backends; the products here go through the umulFull
+// 320/160 division for the D48 divide and isqrt. Schoolbook over 64-bit limbs in the
+// shape of GMP's mpn_sbpi1_div_qr: normalize, then per quotient limb one
+// Moller-Granlund DIV3BY2 estimate on the top three remainder limbs (ReciprocalDivMG),
+// a multiply-subtract of the divisor's remaining low limb, and at most one add-back. A
+// one-limb divisor takes the DIV2BY1 loop instead. When the top two remainder limbs
+// equal the divisor's, DIV3BY2's precondition fails and the quotient limb is 2^64 - 1.
+//
+// In C: the MG steps carry both backends; the products here go through the umulFull
 // leaf, so this file has one body.
 
 static inline U320 assemble_320(const uint64_t q[6]);

@@ -7,15 +7,19 @@
 #include "Context.h"
 #include "D128.h"
 
-// Parse a decimal128 from an ASCII (NUL-terminated) string. The Swift `D128?`
-// return becomes a bool result with an out-parameter (§2): true on success
-// with *out set; false on syntactic failure (and INVALID_OPERATION signaled on
-// a non-NULL context, matching the Swift nil-with-signal behavior).
+// Parse a decimal128 (and the exact 48-digit D48, d48_parse) from text. Accepts an
+// optional sign, a coefficient with an optional '.', an optional 'E'/'e' exponent, '_'
+// digit separators, Inf / Infinity, and NaN / qNaN / sNaN with an optional decimal
+// payload (words case-insensitive). `d128_parse_ctxnull` is the general body: on
+// syntactic failure it returns NULL and signals invalidOperation on a non-NULL context.
+// `d128_parseOrNaN` is best effort: a quiet NaN on failure, never NULL.
 //
-// Accepts the usual decimal128 spellings: optional sign, coefficient with
-// optional '.', optional 'E'/'e' exponent, '_' digit separators, and the
-// non-finite words Infinity / NaN / sNaN (case-insensitive, with optional NaN
-// payload digits).
+// Holder structs replace multiple return values: each packet fully describes its
+// layer's output, so callers never carry loose locals alongside the status.
+//
+// In C: the input is an ASCII NUL-terminated string, and Swift's `D128?` return becomes
+// a bool result with an out-parameter: true with *out set on success, false on
+// syntactic failure.
 
 // Parse a `D128`, observing parse flags on `ctx` when non-nil. `ctx == nil`
 // means a quiet parse. Returns `false (no result)` on syntactic failure.

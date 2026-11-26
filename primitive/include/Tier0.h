@@ -7,12 +7,16 @@
 #include "Native128.h" // DECIMAL128_NATIVE_UINT128 + umulFull leaf
 #include "Verify.h"
 
-// Tier 0 (PrimitiveLayer.md Section 3.2): the irreducible scalar operations.
-// Dwords cross as signed int64_t (D29); the `u` op prefix marks the unsigned
-// semantics, reached by casting to uint64_t inside the body. Per Section 8.2,
-// these are always-inline wrappers over native operations; the 64x64->128
-// product and the leading-zero count take their backend-specific form (native
-// __int128 / MSVC intrinsic) so they compile to nothing but the instruction.
+// Tier 0 (PrimitiveLayer.md Section 3.2): the irreducible scalar operations. Dword
+// operands cross the uniform API as signed int64_t (the JVM's 64-bit contract); the u op
+// prefix marks the unsigned semantics the bodies apply via bit-pattern
+// reinterpretation (D11).
+//
+// In C: the unsigned semantics are reached by casting to uint64_t inside the body (D29).
+// Per PrimitiveLayer.md Section 8.2, these are always-inline wrappers over native
+// operations; the 64x64->128 product and the leading-zero count take their
+// backend-specific form (native __int128 / MSVC intrinsic), so they compile to nothing
+// but the instruction.
 
 // High 64 bits of the unsigned 64*64 product.
 static inline int64_t umulHi_64_64x64(int64_t a, int64_t b) {

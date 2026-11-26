@@ -2,9 +2,11 @@
 #ifndef DECIMAL128C_CORE_PARSESTATUS_H
 #define DECIMAL128C_CORE_PARSESTATUS_H
 
-// Internal status returned by the numeric parser, mapped to an InvalidCause /
-// result by the caller. A diagnostic tag only; integer values are not
-// load-bearing. C carries it as a plain int (§6.3).
+// Internal status returned by the numeric parser, mapped to an InvalidCause / result
+// by the caller. A diagnostic tag only; the integer values are not load-bearing.
+//
+// In C: a plain int (CrossPlatformArchitecture.md Section 6.3).
+
 typedef int ParseStatus;
 
 enum {

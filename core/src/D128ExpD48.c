@@ -12,10 +12,6 @@
 #include "Finalize.h"           // finalize_128/256_ctxnull, finalizeOverflow/UnderflowFullySwamped
 #include "U320Mul.h"            // mul_320_320x64
 
-// Line-for-line the D38 kernels in D128Exp.c: range reduction, then
-// exp(r) = exp(r/8)^8 via the [12/12] Padé kernel (D48ExpConstants) and three
-// squarings. exp's reduction uses ln10 at 90 digits in U320.
-
 Scaled expScaled_d48(D128 x) {
     D48 xd = d48_fromD128(x, d128_signFlag(x));
 

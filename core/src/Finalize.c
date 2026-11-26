@@ -12,8 +12,6 @@
 #include "U128Arith.h"          // add/sub/cmp/isZero
 #include "Verify.h"
 
-// Forward declarations for the mutually-recursive private finalizers.
-
 static D128 finalize_128_nonTrivial_ctxnull(bool sign, int qExpIn, U128 coeffIn,
                                         Residue residueIn, Round rounding, Context *ctxnull);
 static D128 finalizeZero_ctxnull(bool sign, int qExp, Residue residue, Round rounding,

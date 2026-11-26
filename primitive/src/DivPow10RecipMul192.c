@@ -10,15 +10,16 @@
 #include "U256.h"
 #include "Verify.h"                     // impossible
 
-// The 192-bit-dividend (3x3) recipmul divPow10 kernel, transliterated from the
-// swift reference. It is the 256 kernel one tier DOWN: strip k-1 low bits of the
-// dividend (the 2^(k-1) factor of 10^k), multiply by the 5^k reciprocal
-// M (< 2^192, three dwords m2:m1:m0) into a 384-bit product, shift right by
-// S192 = s192 + 192, classify the residue. M = ceil(2^S192 / 5^k).
+// 192-bit-dividend (3x3) recipmul divPow10 kernel (DivPow10RecipMul192WorkOrder.md),
+// pow10 1..77: divPow10_q128res_256_recipmul (D47) one tier down. When the stripped
+// dividend A = x >> (pow10-1) fits 3 limbs (A < 2^191), the reciprocal M also fits 3
+// limbs (m3 == 0, by the N=191 gate), so the recip multiply is a 192x192->384 comba --
+// 9 64x64 macs instead of the 4x4's 16. Everything else (strip, shift, residue
+// classification) is the 256 kernel's tail. Backs the Core div_256_pow10_q128res
+// dispatch when bitLen(x) <= 190 + pow10; the tables are in DivPow10RecipMul192Tables.
 //
-// Only the multiply narrows (9 macs vs 16); the strip / shift / residue tail is
-// the 256 kernel's, expressed over the shared U256 shift & compare primitives so
-// it is correct on both the native (__int128) and synth (MSVC) backends.
+// In C: the tail is expressed over the shared U256 shift and compare primitives, so it
+// is correct on both the native (__int128) and synth (MSVC) backends.
 
 // Full 192x192 -> 384 product, M supplied as its three dwords m0/m1/m2.
 // A comba over the 256 kernel's accumulator and mac/emit helpers, 9 macs across

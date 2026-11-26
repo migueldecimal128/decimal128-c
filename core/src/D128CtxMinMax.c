@@ -4,9 +4,6 @@
 #include "D128MinMax.h"
 #include "Flags.h"
 
-// The _ctx forms record invalidOperation on ctx when either operand is a
-// signaling NaN, then return what the quiet form returns.
-
 D128 d128_minimum_ctx(D128 x, D128 y, Context *ctx) {
     if (d128_isSNAN(x) || d128_isSNAN(y)) {
         flags_set(ctx->flags, EXC754_INVALID_OPERATION);

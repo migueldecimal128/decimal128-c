@@ -9,18 +9,27 @@
 #include "InvalidCause.h"
 #include "Round.h"
 
-// Configuration and flag-accumulation context for decimal128 arithmetic. It
-// carries a rounding direction and a shared Flags sink that accumulates the
-// IEEE 754 exception flags raised by operations performed through it.
+// Configuration and flag-accumulation context for decimal128 arithmetic. A Context
+// carries a rounding direction that governs how inexact results are rounded, and a
+// shared Flags sink that accumulates the IEEE 754 exception flags raised by operations
+// performed through it. Operations without a context round ties-to-even and track no
+// flags.
 //
-// No-heap model (§4.7): Swift's Context is a reference type whose builder
-// methods return a derived Context sharing the same Flags reference. The C port
-// keeps the sharing without a heap -- a Context is a small value passed by
-// pointer (the `_ctx` / `_ctxnull` seam convention, §2: a non-NULL Context * is
-// `_ctx`; a possibly-NULL one is `_ctxnull`), and the Flags sink is a
-// caller-owned struct that the Context refers to by pointer. Deriving a context
-// that shares flags just copies the pointer (context_withRounding); deriving one
-// with a fresh sink takes caller storage for the new Flags
+// Reference semantics: passing a context hands over a shared reference; a change to
+// its rounding or its flags sink is visible to every holder. withRounding returns a new
+// context that shares the same Flags sink, so a sequence of operations under different
+// rounding modes accumulates every raised flag into one sink; withRoundingAndNewFlags
+// starts a fresh sink.
+//
+// Concurrency: a context and its Flags are for use within a single task. To use
+// contexts from several tasks, construct one per task and aggregate the flags at the
+// end.
+//
+// In C: no heap (CrossPlatformArchitecture.md Section 4.7). A Context is a small value
+// passed by pointer (a non-NULL `Context *` is _ctx, a possibly-NULL one is _ctxnull),
+// and the Flags sink is a caller-owned struct that the Context refers to by pointer.
+// Deriving a context that shares flags copies the pointer (context_withRounding);
+// deriving one with a fresh sink takes caller storage for the new Flags
 // (context_withRoundingAndNewFlags).
 typedef struct {
     Round round;          // the rounding direction applied to inexact results

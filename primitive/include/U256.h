@@ -2,16 +2,19 @@
 #ifndef DECIMAL128C_PRIMITIVE_U256_H
 #define DECIMAL128C_PRIMITIVE_U256_H
 
+// U256 -- a pure 256-bit arithmetic magnitude (PrimitiveLayer.md Section 4.2): four
+// signed int64_t dwords, dw0 least significant (D23/D28). The field list (names, types,
+// order) is the uniform cross-platform surface.
+//
+// In C: the native backend works on the two 128-bit halves (lo = dw0,dw1; hi = dw2,dw3)
+// via unsigned __int128 (PrimitiveLayer.md Section 8.2); the synth backend works on the
+// four dwords directly.
+
 #include <stdint.h>
 
 #include "U128.h" // u128_pack, DECIMAL128_NATIVE_UINT128
 #include "Verify.h"
 
-// U256 - a pure 256-bit arithmetic magnitude (XPlatformCoreArchitecture
-// Section 4.2). A struct of four signed int64_t dwords, dw0 least significant
-// (D23/D28). The native backend works on the two 128-bit halves (lo = dw0,dw1;
-// hi = dw2,dw3) via `unsigned __int128` (§8.2); the synth backend works on the
-// four dwords directly.
 typedef struct {
     int64_t dw0;
     int64_t dw1;

@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: MIT
-// D48 constants for ln / log10: [11/12] Padé weights + per-digit tables, generated for D48 (D48CWorkOrder.md Phase 3) by
-// decimal128-workorder/d48-prototype/gen_d48_constants.py emit-c: exact rational
-// Padé coefficients and high-precision logarithms, each rounded once to 48 digits
-// (ties-to-even); the same values as the Swift and Zig tables. Do not edit by
-// hand -- regenerate. The trailing comment is the decimal each literal encodes.
 
 #include "D48LogConstants.h"
 

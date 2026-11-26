@@ -7,11 +7,6 @@
 #include "U256Mul.h"
 #include "Verify.h"
 
-// mulPow10 (PrimitiveLayer.md D4): table-driven multiply by 10^pow10. 10^p for
-// p in [0,38] is read as the (lo, hi) i64 dword pair via pow10_128_dw0/dw1(p);
-// 10^p for p in [39,77] as the quad read via the pow10_256_dw0..3(b) accessors
-// with the 0-based quad index b = p - 39.
-
 // Returns the low 128 bits of x * 10^pow10 (wrapping).
 U128 mulPow10_128_128(int64_t xDw0, int64_t xDw1, int pow10) {
     return mul_128_128x128(xDw0, xDw1, pow10_128_dw0(pow10), pow10_128_dw1(pow10));

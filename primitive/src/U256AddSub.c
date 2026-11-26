@@ -7,10 +7,6 @@
 #include "U128.h"
 #include "Verify.h"
 
-// Two backends (§8.2): the native bodies add/subtract the 128-bit halves via
-// `unsigned __int128` and __builtin_{add,sub}_overflow; the synth bodies (MSVC)
-// run the carry/borrow chain across the four dwords with the Native128.h leaves.
-
 U256 add_256_128x128(int64_t xDw0, int64_t xDw1, int64_t yDw0, int64_t yDw1) {
 #if DECIMAL128_NATIVE_UINT128
     unsigned __int128 lo;

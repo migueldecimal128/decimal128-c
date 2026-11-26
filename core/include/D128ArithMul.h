@@ -9,11 +9,14 @@
 #include "D128.h"
 #include "Round.h"
 
-// IEEE 754 decimal128 multiply. The compact 64x64 hot path (both coefficients
-// fit in 64 bits) lives inline in d128_multiply_rnd_ctxnull (below) so it
-// collapses into the caller; every other case tail-calls the out-of-line cold
-// body d128_multiply_slow_rnd_ctxnull. The bare _tte, _rnd, and _ctx forms are
-// thin inline specializations that all share the compact fast path.
+// IEEE 754 multiply and square. `d128_multiply_rnd_ctxnull` is the general body; the
+// `_tte` (bare), `_rnd`, and `_ctx` forms are thin specializations of it (rounding/ctx
+// folded in). Fast/slow split (as in add): the fast entry carries the cheap 64x64
+// compact-product guard inline and tail-calls the slow entry
+// `d128_multiply_slow_rnd_ctxnull` for every other case. The slow entry does the full
+// 128x128->256 product (with its own fits-in-112 early-out before finalize), plus the
+// FNZ and non-finite cases. Square's fast entry carries an x^2-specialized guard and
+// tail-calls the same slow entry.
 
 // Cold path: wide 128x128->256 product (with its own fits-in-112 early-out
 // before finalize), plus the FNZ and non-finite cases. Also called by square's

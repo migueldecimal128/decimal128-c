@@ -4,9 +4,16 @@
 
 #include <stdint.h>
 
-// Division result aggregate (PrimitiveLayer.md D23): 128-bit quotient
-// magnitude paired with a 128-bit remainder, stored as dword limbs
-// (role-major, ascending). Returned by value (XPlatformCoreArchitecture §5).
+// Division result aggregate: quotient magnitude paired with remainder.
+//
+// Stored as dword limbs (PrimitiveLayer.md D23): the field list -- names,
+// types, declaration order (role-major, ascending) -- is the uniform
+// cross-platform surface; constructors and typed accessors are
+// platform-local spellings.
+//
+// Cross-platform shape (CrossPlatformArchitecture.md Section 5): Swift and C
+// return this struct by value; Java and Kotlin value-return an immutable
+// instance.
 typedef struct {
     int64_t quotDw0;
     int64_t quotDw1;

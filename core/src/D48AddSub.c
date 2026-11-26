@@ -11,9 +11,9 @@
 #include "U320Pow10.h"           // cmp_int_320_pow10, digitLen_320, residueFromRemainderPow10_320
 #include "Verify.h"
 
-// Mirrors D38AddSub: aligns operands by exponent, folding the smaller operand's
-// shifted-out digits into a residue, then routes through d48_finalize_320.
-// Intermediates are U320.
+// D48 add/subtract (round-half-even, no flags): aligns the operands by exponent,
+// folding the smaller operand's shifted-out digits into a residue, then routes through
+// d48_finalize_320. Intermediates are U320.
 
 static D48 d48_addAlignedLikeSign(D48 x, D48 y);
 static D48 d48_addAlignedUnlikeSign(D48 x, D48 y);
