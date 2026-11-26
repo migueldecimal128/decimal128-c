@@ -21,6 +21,26 @@ static int imin(int a, int b) { return (a < b) ? a : b; }
 PRIM_NOINLINE D128 d128_subtract_slow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
     // Declared in D128ArithSub.h; the fast entry and the _tte/_rnd/_ctx wrappers are static inline
     // there.
+    // Aligned operands whose coefficients sum below 2^112, ahead of the cold
+    // ladder. hi49Sum < 2^48 proves both operands finite (non-finite
+    // coefficients are >= 10^34, whose bit 48 is set). Opposite signs add the
+    // magnitudes; same signs subtract them unless the difference is zero.
+    int64_t xHi49 = d128_hi49(x);
+    int64_t yHi49 = d128_hi49(y);
+    int64_t hi49Sum = xHi49 + yHi49;
+    if (ushr_64_64(hi49Sum, 48) == 0 && d128_qExp(x) == d128_qExp(y)) {
+        if (d128_qExpAndSignBit(x) != d128_qExpAndSignBit(y)) {
+            // Opposite signs: magnitude addition; x's qExp and sign ride along.
+            U128 sum = add_128_128x128(x.ubdLo64, x.ubdHi64, y.ubdLo64, yHi49);
+            return d128_make(sum.dw0, sum.dw1);
+        }
+        Diff128Swap ds = subAbs_d128swap_128x128(x.ubdLo64, xHi49, y.ubdLo64, yHi49);
+        if (!isZero_bool_128(ds.diffDw0, ds.diffDw1)) {
+            int64_t resultQExpAndSignBit = d128_qExpAndSignBit(x) ^ ((ds.swap) ? 1 : 0);
+            return d128_fromPackedQExpCoeff(resultQExpAndSignBit,
+                                            fromLoHi_128_64x64(ds.diffDw0, ds.diffDw1));
+        }
+    }
     if (d128_isNAN(x) || d128_isNAN(y)) {
         return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }

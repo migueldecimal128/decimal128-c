@@ -12,7 +12,7 @@
 // IEEE 754 add. `d128_add_rnd_ctxnull` is the general body; the `_tte` (bare), `_rnd`,
 // and `_ctx` forms are thin specializations of it (rounding/ctx folded in). Its fast
 // entry returns directly, with no rounding and no flags, for the same sign, the same
-// exponent and a coefficient sum that fits in 112 bits; every other case tail-calls
+// exponent and coefficients that each fit in 64 bits; every other case tail-calls
 // the out-of-line `d128_add_slow_rnd_ctxnull`. Subtract reaches the shared
 // `addFnzFnz_rnd_ctxnull` for its aligned magnitude-add subcase.
 
@@ -33,21 +33,21 @@ PRIM_ALWAYS_INLINE D128 d128_add_ctx(D128 x, D128 y, Context *ctx) {
     return d128_add_rnd_ctxnull(x, y, ctx->round, ctx);
 }
 
-// Fast entry: same sign and exponent, and a coefficient sum that fits in 112
-// bits, returns directly (no rounding, no flags). Every other case tail-calls
-// the out-of-line d128_add_slow_rnd_ctxnull.
+// Fast entry: same sign and exponent, and both coefficients below 2^64,
+// returns directly (no rounding, no flags). Every other case tail-calls the
+// out-of-line d128_add_slow_rnd_ctxnull.
 PRIM_ALWAYS_INLINE D128 d128_add_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
-    int64_t xHi49 = d128_hi49(x);
-    int64_t yHi49 = d128_hi49(y);
-    int64_t hi49Sum = xHi49 + yHi49;
-    if (ushr_64_64(hi49Sum, 48) == 0 && d128_qExpAndSignBit(x) == d128_qExpAndSignBit(y)) {
-        // Add y's coefficient straight onto x's full UBD word. Because
-        // qExpAndSignBit(x) == qExpAndSignBit(y) and hi49Sum < 2^48 (the summed
-        // coefficient never carries into the exponent field), x's exponent/sign
-        // ride along in the high word untouched -- so the raw two-word result
-        // needs no qExpAndSignBit re-extract and no packed-ctor rebuild.
-        U128 sum = add_128_128x128(x.ubdLo64, x.ubdHi64, y.ubdLo64, yHi49);
-        return d128_make(sum.dw0, sum.dw1);
+    // One test: (xh ^ yh) | xh << 15 == 0 holds exactly when the high words
+    // are equal (same qExp and sign) and hold no coefficient bits, which also
+    // excludes the non-finite values (their coefficient bits are set). The
+    // sum is below 2^65, so canonical; its carry goes into x's high word,
+    // whose qExp and sign carry through unchanged.
+    uint64_t xh = (uint64_t)x.ubdHi64;
+    uint64_t gate = (xh ^ (uint64_t)y.ubdHi64) | (xh << 15);
+    if (gate == 0) {
+        uint64_t lo = (uint64_t)x.ubdLo64 + (uint64_t)y.ubdLo64;
+        uint64_t hi = xh + (lo < (uint64_t)x.ubdLo64);
+        return d128_make((int64_t)lo, (int64_t)hi);
     }
     return d128_add_slow_rnd_ctxnull(x, y, rounding, ctxnull);
 }
