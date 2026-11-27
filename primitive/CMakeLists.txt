@@ -23,6 +23,7 @@ add_library(primitive
     src/U128Strip.c
     src/U256Double.c
     src/Residue.c
+    src/ReciprocalDivMG.c
 )
 target_include_directories(primitive PUBLIC include)
 if(NOT WIN32)
@@ -60,6 +61,7 @@ add_library(primitive_synth
     src/U128Strip.c
     src/U256Double.c
     src/Residue.c
+    src/ReciprocalDivMG.c
 )
 target_include_directories(primitive_synth PUBLIC include)
 if(NOT WIN32)

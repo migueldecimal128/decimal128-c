@@ -430,6 +430,16 @@ BENCH_RUNGS_C(add_MIX, dataset(InputClass::FM), d128_add_tte, d128_add_rnd);
 BENCH_RUNGS_C(sub_MIX, dataset(InputClass::FM), d128_subtract_tte, d128_subtract_rnd);
 BENCH_RUNGS_C(mul,    dataset_N(),             d128_multiply_tte, d128_multiply_rnd);
 BENCH_RUNGS_C(div,    dataset_N(),             d128_divide_tte, d128_divide_rnd);
+// Per-band mul/div rungs: the ties-to-even entries have their own one-frame
+// kernels (GoUbdKernelGapWorkOrder.md L1-L3), which the _ctx rows above never reach.
+BENCH_RUNGS_C(mul_CP, dataset(InputClass::CP), d128_multiply_tte, d128_multiply_rnd);
+BENCH_RUNGS_C(mul_WP, dataset(InputClass::WP), d128_multiply_tte, d128_multiply_rnd);
+BENCH_RUNGS_C(mul_XP, dataset(InputClass::XP), d128_multiply_tte, d128_multiply_rnd);
+BENCH_RUNGS_C(div_CD, dataset(InputClass::CD), d128_divide_tte, d128_divide_rnd);
+BENCH_RUNGS_C(div_WD, dataset(InputClass::WD), d128_divide_tte, d128_divide_rnd);
+BENCH_RUNGS_C(div_XD, dataset(InputClass::XD), d128_divide_tte, d128_divide_rnd);
+BENCH_RUNGS_C(div_ET, dataset(InputClass::ET), d128_divide_tte, d128_divide_rnd);
+BENCH_RUNGS_C(div_PT, dataset(InputClass::PT), d128_divide_tte, d128_divide_rnd);
 
 // FMA (self + lhs*rhs) — swept over the 3-operand FN (near ⇒ Barrett) / FF (far ⇒
 // fits-128) regimes. d128_fma_tte(x,y,a) = x*y + a, so pass (lhs, rhs, self). Every

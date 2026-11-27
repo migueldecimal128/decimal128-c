@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "D128ArithAdd.h"
 
+#include "AddSubTte.h" // addSub_slow_tte
+
 #include "D128ArithSub.h" // subMagUnalignedFnzFnz_rnd_ctxnull
 
 #include "CalcBitLenDigitLen.h"
@@ -222,3 +224,8 @@ D128 preferMinimumQExp_exact(D128 x, int otherExp) {
     return d128_fromSignQExpCoeff(xSign, zQ, zCoeff);
 }
 
+
+// d128_add_slow_tte: the shared ties-to-even body (AddSubTte.h), in one frame.
+PRIM_NOINLINE D128 d128_add_slow_tte(D128 x, D128 y) {
+    return addSub_slow_tte(x, y, false);
+}

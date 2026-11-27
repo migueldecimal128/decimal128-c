@@ -176,4 +176,54 @@ static inline Quot64Rem128 divRem_q64r128_192x128x64_v_mg(int64_t n2in, int64_t 
 #endif
 }
 
+// --- Divide-free reciprocals (M&G Alg. 2: a table seed and Newton steps) ---
+
+// RECIP_V0[i] = floor((2^19 - 3*2^8) / (256 + i)), i in [0, 255] (ReciprocalDivMG.c).
+extern const uint16_t RECIP_V0[256];
+
+// Single-word reciprocal `v = floor((2^128 - 1) / d) - 2^64` of a normalized 1-word
+// divisor `d` (top bit set), without a divide: Moller & Granlund 2011, Alg. 2 (a
+// table seed and three Newton steps, then one adjustment). The same value as
+// vReciprocal_64_64_mg, whose 128/64 divide is a software routine on arm64.
+static inline uint64_t vReciprocal_64_64_mgNewton(uint64_t d) {
+    uint64_t d0 = d & 1;
+    uint64_t d40 = (d >> 24) + 1;
+    uint64_t d63 = (d >> 1) + d0;
+    uint64_t v0 = (uint64_t)RECIP_V0[(d >> 55) & 255];
+    uint64_t v1 = (v0 << 11) - ((v0 * v0 * d40) >> 40) - 1;
+    uint64_t v2 = (v1 << 13) + ((v1 * ((UINT64_C(1) << 60) - v1 * d40)) >> 47);
+    uint64_t e = ((v2 >> 1) & (0 - d0)) - v2 * d63; // modulo 2^64
+    uint64_t h, l, z;
+    umulFull_64_64x64(v2, e, &h);
+    uint64_t v3 = (v2 << 31) + (h >> 1);
+    l = umulFull_64_64x64(v3, d, &h);
+    uint64_t c = addCarry64(0, l, d, &z);
+    return v3 - (h + d + c);
+}
+
+// vReciprocal_64_128_mg for the normalized 2-word divisor (d1:d0), started from the
+// divide-free vReciprocal_64_64_mgNewton: the same value, no 128/64 divide.
+static inline uint64_t vReciprocal_64_128_mgNewton(uint64_t d1, uint64_t d0) {
+    uint64_t v = vReciprocal_64_64_mgNewton(d1);
+    uint64_t p = d1 * v + d0;
+    if (p < d0) {
+        v = v - 1;
+        if (p >= d1) {
+            v = v - 1;
+            p = p - d1;
+        }
+        p = p - d1;
+    }
+    uint64_t t1;
+    uint64_t t0 = umulFull_64_64x64(d0, v, &t1);
+    p = p + t1;
+    if (p < t1) {
+        v = v - 1;
+        if ((p >= d1) && ((p > d1) || (t0 >= d0))) {
+            v = v - 1;
+        }
+    }
+    return v;
+}
+
 #endif

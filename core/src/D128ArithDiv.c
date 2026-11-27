@@ -5,6 +5,10 @@
 
 #include "D128ToIntegral.h"       // d128_roundToIntegralTowardZeroSignalInexact_ctxnull
 #include "Finalize.h"             // finalize_128_ctxnull
+#include "FinalizeTte.h"          // bitLen_u64
+#include "Native128.h"            // umulFull_64_64x64, addCarry64, subBorrow64
+#include "ReciprocalDivMG.h"      // vReciprocal_64_64_mgNewton, divRem_q64r64_128x64x64_v_mg
+#include "Tier0.h"                // ctz_int_64, clz_int_64
 #include "MulPow10.h"             // mulPow10_256_128, mulPow10_128_128
 #include "PrimitiveTables.h"      // pow10_128_dw0/dw1 (PT power-of-ten detect)
 #include "Residue.h"              // residueFromRemainderDivisor_64
@@ -24,8 +28,391 @@ static D128 remainderNearFnzFnz(D128 x, D128 y);
 
 static int imin(int a, int b) { return (a < b) ? a : b; }
 
+static int imax3(int a, int b, int c) {
+    int m = (a > b) ? a : b;
+    return (m > c) ? m : c;
+}
+
+// digitLen_word is the number of decimal digits of c (0 for 0): the estimate from
+// the bit length is the count or one short, and it is short exactly when
+// c - 10^t does not borrow.
+static inline int digitLen_word(uint64_t c) {
+    int t = (bitLen_u64(c) * 1233) >> 12;
+    uint64_t z;
+    uint64_t b = subBorrow64(0, c, (uint64_t)pow10_128_dw0(t), &z);
+    return t + 1 - (int)b;
+}
+
+// fives_64 returns how many times 5 divides n (n != 0) and writes n without those
+// factors to *rest. n is a multiple of 5 exactly when n times the inverse of 5
+// modulo 2^64 is at most floor((2^64 - 1) / 5), and that product is then n / 5.
+static inline int fives_64(uint64_t n, uint64_t *rest) {
+    int c = 0;
+    for (;;) {
+        uint64_t m = n * UINT64_C(0xCCCCCCCCCCCCCCCD);
+        if (m > UINT64_C(0x3333333333333333)) {
+            *rest = n;
+            return c;
+        }
+        n = m;
+        c = c + 1;
+    }
+}
+
+// fivesUpTo_128 returns how many times 5 divides (hi:lo), which is not zero, up to
+// limit: the 128-bit form of fives_64's test.
+static inline int fivesUpTo_128(uint64_t lo, uint64_t hi, int limit) {
+    int c = 0;
+    while (c < limit) {
+        // m = (hi:lo) * (2^128 inverse of 5), modulo 2^128.
+        uint64_t mh;
+        uint64_t ml = umulFull_64_64x64(lo, UINT64_C(0xCCCCCCCCCCCCCCCD), &mh);
+        mh += lo * UINT64_C(0xCCCCCCCCCCCCCCCC) + hi * UINT64_C(0xCCCCCCCCCCCCCCCD);
+        if ((mh > UINT64_C(0x3333333333333333))
+            || ((mh == UINT64_C(0x3333333333333333)) && (ml > UINT64_C(0x3333333333333333)))) {
+            return c;
+        }
+        lo = ml;
+        hi = mh;
+        c = c + 1;
+    }
+    return c;
+}
+
+// INV5POW_128[(s<<1)+0..1] is the inverse of 5^s modulo 2^128, lo/hi dwords, for s in
+// [0, 34]; the rest is padding for the index mask.
+static const int64_t INV5POW_128[128] = {
+    INT64_C(1), INT64_C(0), INT64_C(-3689348814741910323), INT64_C(-3689348814741910324),
+    INT64_C(-8116567392432202711), INT64_C(2951479051793528258), INT64_C(2066035336255469781), INT64_C(7968993439842526298),
+    INT64_C(-3276141747490816367), INT64_C(5283147502710415582), INT64_C(6723469279985657373), INT64_C(-2632719314199827207),
+    INT64_C(8723391485480952121), INT64_C(-4215892677581875765), INT64_C(-1944670517645719899), INT64_C(-4532527350258285477),
+    INT64_C(-4078282918271054303), INT64_C(-906505470051657096), INT64_C(-8194354213138031507), INT64_C(-7559998723494152066),
+    INT64_C(5739826786856214345), INT64_C(5866697884784990233), INT64_C(1147965357371242869), INT64_C(8552037206440818693),
+    INT64_C(3918941886216158897), INT64_C(-5668290188195656908), INT64_C(-6594909252240588867), INT64_C(2555690777102778941),
+    INT64_C(6059715779035702873), INT64_C(511138155420555788), INT64_C(8590640785290961221), INT64_C(-3587121183657799166),
+    INT64_C(-1971220657683718079), INT64_C(-717424236731559834), INT64_C(-4083592946278653939), INT64_C(7235212782137508679),
+    INT64_C(-4506067403997641111), INT64_C(-2242306258314408588), INT64_C(2788135333942382101), INT64_C(-7827158881146702364),
+    INT64_C(-3131721747953433903), INT64_C(-8944129405713161120), INT64_C(-8005041979074507427), INT64_C(5589871748341188422),
+    INT64_C(5777689233668919161), INT64_C(-2571374465073672639), INT64_C(-2533810968008126491), INT64_C(-7892972522498555175),
+    INT64_C(3182586621140285025), INT64_C(-1578594504499711035), INT64_C(636517324228057005), INT64_C(-315718900899942207),
+    INT64_C(127303464845611401), INT64_C(7315553849303832205), INT64_C(-3663888121772788043), INT64_C(-2226238044881143883),
+    INT64_C(-8111475253838378255), INT64_C(-445247608976228777), INT64_C(-1622295050767675651), INT64_C(3600299292946664567),
+    INT64_C(3364889804588375193), INT64_C(-6658637770894487733), INT64_C(8051675590401495685), INT64_C(-1331727554178897547),
+    INT64_C(1610335118080299137), INT64_C(7112352118648041137), INT64_C(-7056630605867760819), INT64_C(5111819238471518550),
+    INT64_C(-5100674935915462487), INT64_C(-6356333781789516937), INT64_C(0), INT64_C(0),
+};
+
+// divExactPow10_128 returns (hi:lo) / 10^s for a quotient known to be exact, s in
+// [0, 34]: the factor 2^s is a shift, and the factor 5^s a multiply by its inverse
+// modulo 2^128.
+static inline void divExactPow10_128(uint64_t lo, uint64_t hi, int s, uint64_t *qlo, uint64_t *qhi) {
+    unsigned sh = (unsigned)s;
+    // Go's shift by 64 gives 0; C's is undefined, so a zero shift keeps the word.
+    lo = (lo >> sh) | ((sh != 0) ? hi << (64 - sh) : 0);
+    hi >>= sh;
+    uint64_t i0 = (uint64_t)INV5POW_128[(s << 1) & 127];
+    uint64_t i1 = (uint64_t)INV5POW_128[((s << 1) | 1) & 127];
+    uint64_t qh;
+    uint64_t ql = umulFull_64_64x64(lo, i0, &qh);
+    qh += lo * i1 + hi * i0;
+    *qlo = ql;
+    *qhi = qh;
+}
+
+// divideSlow_tte is what d128_divide_tte's one-word path does not take. A two-word
+// divisor (20 to 34 digits) with finite nonzero operands has the same scale, bias and
+// reading of the remainder as the one-word path, with the division as two
+// Moller-Granlund 3-by-2 steps (Alg. 5). Everything else goes to
+// d128_divide_rnd_ctxnull. It is a function of its own, reached from the one-word
+// path's fallback, as in every port (in Go the other placements slowed the one-word
+// bands).
+static PRIM_NOINLINE D128 divideSlow_tte(D128 x, D128 y) {
+    uint64_t a = (uint64_t)x.ubdLo64, xhi = (uint64_t)d128_hi49(x);
+    uint64_t b = (uint64_t)y.ubdLo64, yhi = (uint64_t)d128_hi49(y);
+    if (!bothFinite(x, y) || (yhi == 0) || ((a | xhi) == 0)) {
+        return d128_divide_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
+    }
+    int64_t signBit = (x.ubdHi64 ^ y.ubdHi64) & (INT64_C(1) << 49);
+    int exp = d128_qExp(x) - d128_qExp(y);
+    int dx = digitLen_u128(a, xhi), dy = digitLen_u128(b, yhi);
+    // lt is 1 when x's leading digits are below y's once aligned: the shorter
+    // coefficient is scaled by the difference, the other by 10^0.
+    int e = dy - dx;
+    int ex = (e < 0) ? 0 : e;
+    int ey = (-e < 0) ? 0 : -e;
+    uint64_t p0 = (uint64_t)pow10_128_dw0(ex), p1 = (uint64_t)pow10_128_dw1(ex);
+    uint64_t xh, yh, z;
+    uint64_t xl = umulFull_64_64x64(a, p0, &xh);
+    xh += a * p1 + xhi * p0;
+    p0 = (uint64_t)pow10_128_dw0(ey);
+    p1 = (uint64_t)pow10_128_dw1(ey);
+    uint64_t yl = umulFull_64_64x64(b, p0, &yh);
+    yh += b * p1 + yhi * p0;
+    uint64_t lt = subBorrow64(0, xl, yl, &z);
+    lt = subBorrow64(lt, xh, yh, &z);
+    int k = 33 + e + (int)lt;
+
+    // n = x * 10^k, four words. Past the last 128-bit power, x takes the excess
+    // first: it has at most dy - 4 digits then, so the product still fits two words.
+    uint64_t ml = a, mh = xhi;
+    int kt = k;
+    if (k > 38) {
+        p0 = (uint64_t)pow10_128_dw0(k - 38);
+        p1 = (uint64_t)pow10_128_dw1(k - 38);
+        ml = umulFull_64_64x64(a, p0, &mh);
+        mh += a * p1 + xhi * p0;
+        kt = 38;
+    }
+    uint64_t t0 = (uint64_t)pow10_128_dw0(kt), t1 = (uint64_t)pow10_128_dw1(kt);
+    uint64_t h00, h01, h10, h11;
+    uint64_t n0 = umulFull_64_64x64(ml, t0, &h00);
+    uint64_t l01 = umulFull_64_64x64(ml, t1, &h01);
+    uint64_t l10 = umulFull_64_64x64(mh, t0, &h10);
+    uint64_t l11 = umulFull_64_64x64(mh, t1, &h11);
+    uint64_t n1, n2, n3;
+    uint64_t c1 = addCarry64(0, h00, l01, &n1);
+    uint64_t c2 = addCarry64(0, n1, l10, &n1);
+    c1 = addCarry64(c1, h01, h10, &n2);
+    c2 = addCarry64(c2, n2, l11, &n2);
+    n3 = h11 + c1 + c2;
+
+    // Biased by half the divisor.
+    uint64_t hl = (b >> 1) | (yhi << 63), hh = yhi >> 1;
+    uint64_t c = addCarry64(0, n0, hl, &n0);
+    c = addCarry64(c, n1, hh, &n1);
+    c = addCarry64(c, n2, 0, &n2);
+    n3 += c;
+
+    // Normalized: the divisor's top bit set (s >= 15, since yhi < 2^49), the
+    // dividend shifted with it. The quotient is below 2^113, so the first step's
+    // quotient word is below 2^49 and its precondition (u2:u1) < (v1:v0) holds.
+    unsigned s = (unsigned)clz_int_64((int64_t)yhi);
+    unsigned rs = 64 - s;
+    uint64_t v1 = (yhi << s) | (b >> rs), v0 = b << s;
+    uint64_t vv = vReciprocal_64_128_mgNewton(v1, v0);
+    Quot64Rem128 st = divRem_q64r128_192x128x64_v_mg((int64_t)((n3 << s) | (n2 >> rs)),
+                                                     (int64_t)((n2 << s) | (n1 >> rs)),
+                                                     (int64_t)((n1 << s) | (n0 >> rs)),
+                                                     (int64_t)v1, (int64_t)v0, (int64_t)vv);
+    uint64_t q1 = (uint64_t)st.quotDw0;
+    st = divRem_q64r128_192x128x64_v_mg(st.remDw1, st.remDw0, (int64_t)(n0 << s),
+                                        (int64_t)v1, (int64_t)v0, (int64_t)vv);
+    uint64_t q0 = (uint64_t)st.quotDw0;
+    uint64_t r0 = (uint64_t)st.remDw0, r1 = (uint64_t)st.remDw1;
+    uint64_t remLo = (r0 >> s) | (r1 << rs), remHi = r1 >> s;
+    int e2 = exp - k;
+    if ((remLo == hl) && (remHi == hh)) {
+        // Exact: q * y = x * 10^k, so q has k - j trailing zeros to strip, j the
+        // least power for which y divides x * 10^j.
+        int ty = ctz_int_64((int64_t)b);
+        if (b == 0) {
+            ty = 64 + ctz_int_64((int64_t)yhi);
+        }
+        int tx = ctz_int_64((int64_t)a);
+        if (a == 0) {
+            tx = 64 + ctz_int_64((int64_t)xhi);
+        }
+        // Go's shift by 64 gives 0; C's is undefined, so a zero shift keeps the word.
+        uint64_t yol = (b >> (ty & 63)) | (((ty & 63) != 0) ? yhi << (64 - (ty & 63)) : 0);
+        uint64_t yoh = yhi >> (ty & 63);
+        if (ty >= 64) {
+            yol = yhi >> (ty - 64);
+            yoh = 0;
+        }
+        int fy = fivesUpTo_128(yol, yoh, 64);
+        int j = imax3(ty - tx, fy - fivesUpTo_128(a, xhi, fy), 0);
+        divExactPow10_128(q0, q1, k - j, &q0, &q1);
+        e2 = exp - j;
+    } else if (((remLo | remHi) == 0) && ((b & 1) == 0)) {
+        q0 &= ~(uint64_t)1; // a tie: the even neighbour
+    }
+    if (((q1 == (uint64_t)pow10_128_dw1(34)) && (q0 == (uint64_t)pow10_128_dw0(34))) || (e2 < -6176) || (e2 > 6111)) {
+        return d128_divide_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
+    }
+    return d128_make((int64_t)q0, (int64_t)((uint64_t)(int64_t)e2 << 50) | signBit | (int64_t)q1);
+}
+
+// d128_divide_tte is the ties-to-even divide without a context, in one frame for a
+// one-word divisor (GoUbdKernelGapWorkOrder.md L2, L3); everything else goes to
+// divideSlow_tte, which takes a two-word divisor in one more frame. Every other case
+// (a special or zero operand, an exponent that leaves the format, a quotient that
+// rounds up to 10^34) goes to d128_divide_rnd_ctxnull, which gives the same value
+// there.
+//
+//   - A power-of-ten divisor moves the point: the dividend, stripped of up to
+//     digits(y) - 1 trailing zeros toward the preferred exponent.
+//   - Otherwise the dividend is scaled by 10^k so that the quotient has exactly 34
+//     digits (k from the digit counts and one branch-free compare), half of the
+//     divisor is added, and the division is two steps of two words by one. The
+//     rounded quotient is then the truncated one; a remainder equal to the half
+//     means the division was exact (the quotient is stripped back toward the
+//     preferred exponent), and a zero remainder with an even divisor is a tie
+//     (made even).
+//   - The two steps divide by 32-bit halves on the hardware divider for a
+//     divisor below 2^32, and otherwise by the Moller-Granlund reciprocal
+//     (vReciprocal_64_64_mgNewton, no divide): a 128/64 divide is a software
+//     routine on arm64.
 D128 d128_divide_tte(D128 x, D128 y) {
-    return d128_divide_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
+    uint64_t a = (uint64_t)x.ubdLo64, xhi = (uint64_t)d128_hi49(x), b = (uint64_t)y.ubdLo64;
+    if (!bothFinite(x, y) || (d128_hi49(y) != 0) || (b == 0) || ((a | xhi) == 0)) {
+        return divideSlow_tte(x, y);
+    }
+    int64_t signBit = (x.ubdHi64 ^ y.ubdHi64) & (INT64_C(1) << 49); // the quotient's sign, at bit 49
+    int exp = d128_qExp(x) - d128_qExp(y);                           // the preferred exponent
+    int db = digitLen_word(b);
+
+    if (b == (uint64_t)pow10_128_dw0(db - 1)) {
+        // A power of ten.
+        uint64_t q0 = a, q1 = xhi;
+        int e = exp - (db - 1);
+        if (db > 1) {
+            Stripped128StripCount ss = strip_s128sc_128((int64_t)a, (int64_t)xhi, db - 1);
+            q0 = (uint64_t)ss.strippedDw0;
+            q1 = (uint64_t)ss.strippedDw1;
+            e = e + ss.stripCount;
+        }
+        if ((e < -6176) || (e > 6111)) {
+            return d128_divide_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
+        }
+        return d128_make((int64_t)q0, (int64_t)((uint64_t)(int64_t)e << 50) | signBit | (int64_t)q1);
+    }
+
+    // An exact quotient of one-word operands, without the long division
+    // (GoUbdKernelGapWorkOrder.md L3). With b = 2^tb * 5^fb * g, b divides
+    // a * 10^j for some j exactly when g divides a; the least such j is then
+    // max(tb - twos(a), fb - fives(a), 0), and a * 10^j / b is the result at j
+    // places below the preferred exponent, already stripped. An inexact division
+    // leaves at the test of g.
+    if (xhi == 0) {
+        int tb = ctz_int_64((int64_t)b);
+        uint64_t g;
+        int fb = fives_64(b >> tb, &g);
+        if (a % g == 0) {
+            int fa = fivesUpTo_128(a, 0, fb);
+            int j = imax3(tb - ctz_int_64((int64_t)a), fb - fa, 0);
+            if (j <= 19) {
+                uint64_t hi;
+                uint64_t lo = umulFull_64_64x64(a, (uint64_t)pow10_128_dw0(j), &hi);
+                if (hi == 0) {
+                    int e = exp - j;
+                    if ((e >= -6176) && (e <= 6111)) {
+                        return d128_make((int64_t)(lo / b), (int64_t)((uint64_t)(int64_t)e << 50) | signBit);
+                    }
+                }
+            }
+        }
+    }
+
+    // The dividend scaled by 10^k, three words, with k such that the quotient has
+    // 34 digits: lt is 1 when the dividend's leading digits are below the
+    // divisor's once both are aligned.
+    uint64_t n0, n1, n2, z;
+    int k;
+    if (xhi == 0) {
+        // One-word dividend: whichever coefficient is shorter is scaled by the
+        // difference in digits, the other by 10^0.
+        int e = db - digitLen_word(a);
+        int ea = (e < 0) ? 0 : e;
+        int eb = (-e < 0) ? 0 : -e;
+        uint64_t ah, bh;
+        uint64_t al = umulFull_64_64x64(a, (uint64_t)pow10_128_dw0(ea), &ah);
+        uint64_t bl = umulFull_64_64x64(b, (uint64_t)pow10_128_dw0(eb), &bh);
+        uint64_t lt = subBorrow64(0, al, bl, &z);
+        lt = subBorrow64(lt, ah, bh, &z);
+        k = 33 + e + (int)lt;
+        uint64_t m = a;
+        int p = k;
+        if (k > 38) {
+            // Past the last 128-bit power: a has at most digits(b) - 4 digits
+            // then, and a * 10^(k - 38) fits one word.
+            m = a * (uint64_t)pow10_128_dw0(k - 38);
+            p = 38;
+        }
+        uint64_t t0 = (uint64_t)pow10_128_dw0(p), t1 = (uint64_t)pow10_128_dw1(p);
+        uint64_t h0, l1;
+        n0 = umulFull_64_64x64(m, t0, &h0);
+        l1 = umulFull_64_64x64(m, t1, &n2);
+        uint64_t c = addCarry64(0, h0, l1, &n1);
+        n2 += c;
+    } else {
+        // Two-word dividend: it is the longer by e >= 0 digits, and the divisor
+        // scaled by 10^e still fits two words.
+        int e = digitLen_int_128((int64_t)a, (int64_t)xhi) - db;
+        uint64_t t0 = (uint64_t)pow10_128_dw0(e), t1 = (uint64_t)pow10_128_dw1(e);
+        uint64_t bh;
+        uint64_t bl = umulFull_64_64x64(b, t0, &bh);
+        bh += b * t1;
+        uint64_t lt = subBorrow64(0, a, bl, &z);
+        lt = subBorrow64(lt, xhi, bh, &z);
+        k = 33 - e + (int)lt;
+        t0 = (uint64_t)pow10_128_dw0(k);
+        t1 = (uint64_t)pow10_128_dw1(k);
+        uint64_t h00, h01, h10;
+        uint64_t l00 = umulFull_64_64x64(a, t0, &h00);
+        uint64_t l01 = umulFull_64_64x64(a, t1, &h01);
+        uint64_t l10 = umulFull_64_64x64(xhi, t0, &h10);
+        n0 = l00;
+        uint64_t c1 = addCarry64(0, h00, l01, &n1);
+        uint64_t c2 = addCarry64(0, n1, l10, &n1);
+        n2 = h01 + h10 + xhi * t1 + c1 + c2;
+    }
+    uint64_t half = b >> 1;
+    uint64_t c = addCarry64(0, n0, half, &n0);
+    c = addCarry64(c, n1, 0, &n1);
+    n2 += c;
+
+    // The quotient is below 2^113, so n2 < b: each step's quotient is one word.
+    uint64_t q1, q0, rem;
+    if ((b >> 32) == 0) {
+        // 32 bits at a time: each partial dividend is below b * 2^32.
+        uint64_t w = (n2 << 32) | (n1 >> 32);
+        uint64_t qa = w / b;
+        w = ((w - qa * b) << 32) | (n1 & UINT64_C(0xFFFFFFFF));
+        uint64_t qb = w / b;
+        w = ((w - qb * b) << 32) | (n0 >> 32);
+        q1 = (qa << 32) | qb;
+        qa = w / b;
+        w = ((w - qa * b) << 32) | (n0 & UINT64_C(0xFFFFFFFF));
+        qb = w / b;
+        q0 = (qa << 32) | qb;
+        rem = w - qb * b;
+    } else {
+        unsigned s = (unsigned)clz_int_64((int64_t)b);
+        uint64_t d = b << s;
+        uint64_t v = vReciprocal_64_64_mgNewton(d);
+        // Go's shift by 64 gives 0; C's is undefined, so a zero shift keeps the word.
+        uint64_t u2 = (n2 << s) | ((s != 0) ? n1 >> (64 - s) : 0);
+        uint64_t u1 = (n1 << s) | ((s != 0) ? n0 >> (64 - s) : 0);
+        Quot64Rem64 st = divRem_q64r64_128x64x64_v_mg((int64_t)u2, (int64_t)u1, (int64_t)d, (int64_t)v);
+        q1 = (uint64_t)st.quotDw0;
+        st = divRem_q64r64_128x64x64_v_mg(st.remDw0, (int64_t)(n0 << s), (int64_t)d, (int64_t)v);
+        q0 = (uint64_t)st.quotDw0;
+        rem = (uint64_t)st.remDw0 >> s;
+    }
+
+    int e = exp - k;
+    if (rem == half) {
+        // Exact: the zeros the scale put in go, as far as the preferred exponent.
+        // q * b = x * 10^k, so q has k - j trailing zeros to strip, with j the
+        // least power for which b divides x * 10^j (see the one-word test above):
+        // one exact division by 10^(k - j).
+        int tb = ctz_int_64((int64_t)b);
+        uint64_t g;
+        int fb = fives_64(b >> tb, &g);
+        int tx = ctz_int_64((int64_t)a);
+        if (a == 0) {
+            tx = 64 + ctz_int_64((int64_t)xhi);
+        }
+        int j = imax3(tb - tx, fb - fivesUpTo_128(a, xhi, fb), 0);
+        divExactPow10_128(q0, q1, k - j, &q0, &q1);
+        e = exp - j;
+    } else if ((rem == 0) && ((b & 1) == 0)) {
+        q0 &= ~(uint64_t)1; // a tie: the even neighbour
+    }
+    if (((q1 == (uint64_t)pow10_128_dw1(34)) && (q0 == (uint64_t)pow10_128_dw0(34))) || (e < -6176) || (e > 6111)) {
+        return d128_divide_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
+    }
+    return d128_make((int64_t)q0, (int64_t)((uint64_t)(int64_t)e << 50) | signBit | (int64_t)q1);
 }
 
 D128 d128_divide_rnd(D128 x, D128 y, Round rnd) {

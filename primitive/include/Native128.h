@@ -36,6 +36,16 @@
 // MSVC build takes the intrinsic branch. The leaves are the only place an MSVC
 // build's wide arithmetic lives. ---
 
+// Clang's add/subtract-with-carry builtins, where the compiler has them.
+#if !defined(_MSC_VER) && defined(__has_builtin)
+#  if __has_builtin(__builtin_addcll) && __has_builtin(__builtin_subcll)
+#    define DECIMAL128C_HAS_CARRY_BUILTINS 1
+#  endif
+#endif
+#if !defined(DECIMAL128C_HAS_CARRY_BUILTINS)
+#  define DECIMAL128C_HAS_CARRY_BUILTINS 0
+#endif
+
 // Full unsigned 64x64 -> 128 product: returns the low 64, writes the high 64.
 static inline uint64_t umulFull_64_64x64(uint64_t a, uint64_t b, uint64_t *hi) {
 #if defined(_MSC_VER)
@@ -51,6 +61,12 @@ static inline uint64_t umulFull_64_64x64(uint64_t a, uint64_t b, uint64_t *hi) {
 static inline uint64_t addCarry64(uint64_t cIn, uint64_t a, uint64_t b, uint64_t *out) {
 #if defined(_MSC_VER)
     return (uint64_t)_addcarry_u64((unsigned char)cIn, a, b, (unsigned long long *)out);
+#elif DECIMAL128C_HAS_CARRY_BUILTINS
+    // Clang's carry builtins: a chain compiles to adds/adcs (the __int128 form
+    // below leaves the carry in a register between steps).
+    unsigned long long co;
+    *out = __builtin_addcll(a, b, cIn, &co);
+    return co;
 #else
     unsigned __int128 s = (unsigned __int128)a + b + cIn;
     *out = (uint64_t)s;
@@ -62,6 +78,10 @@ static inline uint64_t addCarry64(uint64_t cIn, uint64_t a, uint64_t b, uint64_t
 static inline uint64_t subBorrow64(uint64_t bIn, uint64_t a, uint64_t b, uint64_t *out) {
 #if defined(_MSC_VER)
     return (uint64_t)_subborrow_u64((unsigned char)bIn, a, b, (unsigned long long *)out);
+#elif DECIMAL128C_HAS_CARRY_BUILTINS
+    unsigned long long bo;
+    *out = __builtin_subcll(a, b, bIn, &bo);
+    return bo;
 #else
     unsigned __int128 d = (unsigned __int128)a - b - bIn;
     *out = (uint64_t)d;

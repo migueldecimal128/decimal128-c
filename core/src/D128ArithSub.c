@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "D128ArithSub.h"
 
+#include "AddSubTte.h" // addSub_slow_tte
+
 #include "CalcBitLenDigitLen.h"
 #include "D128ArithAdd.h"        // d128_add_rnd_ctxnull, addFnzFnz_rnd_ctxnull
 #include "D128ArithCompare.h"    // cmpMagFnzFnz
@@ -158,4 +160,9 @@ D128 subMagUnalignedFnzFnz_rnd_ctxnull(bool zSign, D128 m, D128 s, Round roundin
         zCoeff = sub_128_128x128(zCoeff.dw0, zCoeff.dw1, 1, 0);
     }
     return finalizeAddSubFnz_128_ctxnull(zSign, qAlign, zCoeff, residue, rounding, ctxnull);
+}
+
+// d128_subtract_slow_tte: the shared ties-to-even body (AddSubTte.h), in one frame.
+PRIM_NOINLINE D128 d128_subtract_slow_tte(D128 x, D128 y) {
+    return addSub_slow_tte(x, y, true);
 }

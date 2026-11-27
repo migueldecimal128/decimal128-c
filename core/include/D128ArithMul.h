@@ -10,8 +10,9 @@
 #include "Round.h"
 
 // IEEE 754 multiply and square. `d128_multiply_rnd_ctxnull` is the general body; the
-// `_tte` (bare), `_rnd`, and `_ctx` forms are thin specializations of it (rounding/ctx
-// folded in). Fast/slow split (as in add): the fast entry carries the cheap 64x64
+// `_rnd` and `_ctx` forms are thin specializations of it (rounding/ctx folded in). The
+// bare `_tte` multiply has its own compact entry and one-frame wide path (D128ArithMul.c); `d128_square_tte`
+// is the general body at ties to even. Fast/slow split (as in add): the fast entry carries the cheap 64x64
 // compact-product guard inline and tail-calls the slow entry
 // `d128_multiply_slow_rnd_ctxnull` for every other case. The slow entry does the full
 // 128x128->256 product (with its own fits-in-112 early-out before finalize), plus the
@@ -26,8 +27,27 @@ D128 d128_multiply_slow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctx
 PRIM_ALWAYS_INLINE D128 d128_multiply_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
 PRIM_ALWAYS_INLINE D128 d128_square_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull);
 
+// The ties-to-even wide product, in one frame (D128ArithMul.c): the 128x128 product
+// rounded by half of 10^j and one reciprocal division (GoUbdKernelGapWorkOrder.md L1).
+D128 d128_multiply_slow_tte(D128 x, D128 y);
+
+// The ties-to-even multiply without a context. The compact product (both
+// coefficients one word, the 64x64 product below 2^112, the exponent sum in
+// [-4096, 4095]) is three tests folded into one, without a branch, with the sign
+// XORed in place; everything else goes to d128_multiply_slow_tte. Go writes both into
+// one frame; C keeps the compact product inline in the caller, as its other fast
+// entries do (one frame out of line cost the compact band 0.5 ns, P-gen mul CP
+// 1.51 -> 2.02 ns).
 PRIM_ALWAYS_INLINE D128 d128_multiply_tte(D128 x, D128 y) {
-    return d128_multiply_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
+    U128 prod = mul_128_64x64(x.ubdLo64, y.ubdLo64);
+    int prodQExp = d128_qExp(x) + d128_qExp(y);
+    if (((((uint64_t)x.ubdHi64 | (uint64_t)y.ubdHi64) << 15) | ((uint64_t)prod.dw1 >> 48)
+         | ((uint64_t)(int64_t)(prodQExp + 4096) >> 13)) == 0) {
+        // The sign is the XOR of the operands' sign bits (bit 49), taken in place.
+        return d128_make(prod.dw0, (int64_t)((uint64_t)(int64_t)prodQExp << 50)
+                                       | ((x.ubdHi64 ^ y.ubdHi64) & (INT64_C(1) << 49)) | prod.dw1);
+    }
+    return d128_multiply_slow_tte(x, y);
 }
 
 PRIM_ALWAYS_INLINE D128 d128_multiply_rnd(D128 x, D128 y, Round rnd) {
