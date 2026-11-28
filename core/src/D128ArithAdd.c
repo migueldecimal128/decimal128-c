@@ -15,6 +15,7 @@
 #include "U128Arith.h"         // add/sub/isZero/subAbs/Diff128Swap
 #include "U256AddSub.h"  // subAbs_d128swap_128x128
 #include "Verify.h"
+#include "Round05Up.h"
 
 static int imin(int a, int b) { return (a < b) ? a : b; }
 static int imax(int a, int b) { return (a > b) ? a : b; }
@@ -228,4 +229,11 @@ D128 preferMinimumQExp_exact(D128 x, int otherExp) {
 // d128_add_slow_tte: the shared ties-to-even body (AddSubTte.h), in one frame.
 PRIM_NOINLINE D128 d128_add_slow_tte(D128 x, D128 y) {
     return addSub_slow_tte(x, y, false);
+}
+
+PRIM_NOINLINE D128 d128_add05Up_ctxnull(D128 x, D128 y, Context *ctxnull) {
+    Flags local = flags_make();
+    Context tz = context_make(ROUND_TOWARD_ZERO, &local);
+    D128 t = d128_add_slow_rnd_ctxnull(x, y, ROUND_TOWARD_ZERO, &tz);
+    return round05Up_finish_ctxnull(t, &local, ctxnull);
 }

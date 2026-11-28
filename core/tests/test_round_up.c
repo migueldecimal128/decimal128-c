@@ -92,6 +92,23 @@ static void test_ulpBiasCase(void) {
         {ROUND_TOWARD_NEGATIVE, RESIDUE_EXACT, 0, true, false},
         {ROUND_TOWARD_NEGATIVE, RESIDUE_EXACT, 9, false, false},
         {ROUND_TOWARD_NEGATIVE, RESIDUE_EXACT, 1, true, false},
+        // roundAwayFromZero (GDAS round-up): up on any nonzero residue, either sign
+        {ROUND_AWAY_FROM_ZERO, RESIDUE_LT_HALF, 0, false, true},
+        {ROUND_AWAY_FROM_ZERO, RESIDUE_LT_HALF, 3, true, true},
+        {ROUND_AWAY_FROM_ZERO, RESIDUE_LT_HALF, 5, false, true},
+        {ROUND_AWAY_FROM_ZERO, RESIDUE_LT_HALF, 8, true, true},
+        {ROUND_AWAY_FROM_ZERO, RESIDUE_HALF, 0, false, true},
+        {ROUND_AWAY_FROM_ZERO, RESIDUE_HALF, 3, true, true},
+        {ROUND_AWAY_FROM_ZERO, RESIDUE_HALF, 5, false, true},
+        {ROUND_AWAY_FROM_ZERO, RESIDUE_HALF, 8, true, true},
+        {ROUND_AWAY_FROM_ZERO, RESIDUE_GT_HALF, 0, false, true},
+        {ROUND_AWAY_FROM_ZERO, RESIDUE_GT_HALF, 3, true, true},
+        {ROUND_AWAY_FROM_ZERO, RESIDUE_GT_HALF, 5, false, true},
+        {ROUND_AWAY_FROM_ZERO, RESIDUE_GT_HALF, 8, true, true},
+        {ROUND_AWAY_FROM_ZERO, RESIDUE_EXACT, 0, false, false},
+        {ROUND_AWAY_FROM_ZERO, RESIDUE_EXACT, 3, true, false},
+        {ROUND_AWAY_FROM_ZERO, RESIDUE_EXACT, 5, false, false},
+        {ROUND_AWAY_FROM_ZERO, RESIDUE_EXACT, 8, true, false},
     };
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
         bool isOdd = (cases[i].lsdw & 1) != 0;

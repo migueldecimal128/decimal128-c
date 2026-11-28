@@ -14,6 +14,7 @@
 #include "Residue.h"             // residueSubtractionInverse
 #include "U128Arith.h"
 #include "Verify.h"
+#include "Round05Up.h"
 
 static int imin(int a, int b) { return (a < b) ? a : b; }
 
@@ -165,4 +166,11 @@ D128 subMagUnalignedFnzFnz_rnd_ctxnull(bool zSign, D128 m, D128 s, Round roundin
 // d128_subtract_slow_tte: the shared ties-to-even body (AddSubTte.h), in one frame.
 PRIM_NOINLINE D128 d128_subtract_slow_tte(D128 x, D128 y) {
     return addSub_slow_tte(x, y, true);
+}
+
+PRIM_NOINLINE D128 d128_subtract05Up_ctxnull(D128 x, D128 y, Context *ctxnull) {
+    Flags local = flags_make();
+    Context tz = context_make(ROUND_TOWARD_ZERO, &local);
+    D128 t = d128_subtract_slow_rnd_ctxnull(x, y, ROUND_TOWARD_ZERO, &tz);
+    return round05Up_finish_ctxnull(t, &local, ctxnull);
 }

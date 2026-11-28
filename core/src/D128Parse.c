@@ -13,6 +13,7 @@
 #include "Tier0.h"         // ushr_64_64
 #include "U128Arith.h"     // mul_128_128x128, add_128_128x128
 #include "MulPow10.h"      // mulPow10_128_128
+#include "Round05Up.h"
 
 // MARK: - Parse result packets
 //
@@ -184,7 +185,16 @@ static D128ParseResult parseDec34_ctxnull(Txt *txt, Context *ctxnull) {
         FiniteParseResult r = parseFiniteValueText(sign, ch, txt, 34);
         if (r.status == PARSE_STATUS_SUCCESS) {
             Round rounding = (ctxnull != NULL) ? ctxnull->round : ROUND_TIES_TO_EVEN;
-            D128 value = finalize_128_ctxnull(r.sign, r.qExp, r.coeff, r.residue, rounding, ctxnull);
+            D128 value;
+            if (rounding == ROUND_05_UP) {
+                // Cold route: toward zero, then fix the last digit (Round05Up.h).
+                Flags local = flags_make();
+                Context tz = context_make(ROUND_TOWARD_ZERO, &local);
+                D128 t = finalize_128_ctxnull(r.sign, r.qExp, r.coeff, r.residue, ROUND_TOWARD_ZERO, &tz);
+                value = round05Up_finish_ctxnull(t, &local, ctxnull);
+            } else {
+                value = finalize_128_ctxnull(r.sign, r.qExp, r.coeff, r.residue, rounding, ctxnull);
+            }
             return D128ParseResult_success(value);
         }
         return D128ParseResult_failure(r.status);

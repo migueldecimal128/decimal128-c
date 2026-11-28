@@ -5,6 +5,7 @@
 
 #include "D128ExpD48.h" // expImplFNZ_d48, exp10ImplFNZ_d48
 #include "Verify.h"
+#include "Round05Up.h"
 
 static D128 expDispatch(D128 x, bool isExp10, Round rounding, Context *ctxnull);
 
@@ -19,6 +20,13 @@ D128 d128_exp_rnd(D128 x, Round rnd) { return d128_exp_rnd_ctxnull(x, rnd, NULL)
 D128 d128_exp_ctx(D128 x, Context *ctx) { return d128_exp_rnd_ctxnull(x, ctx->round, ctx); }
 
 D128 d128_exp_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
+    if (rounding == ROUND_05_UP) {
+        // Cold route: toward zero, then fix the last digit (Round05Up.h).
+        Flags local = flags_make();
+        Context tz = context_make(ROUND_TOWARD_ZERO, &local);
+        D128 t = d128_exp_rnd_ctxnull(x, ROUND_TOWARD_ZERO, &tz);
+        return round05Up_finish_ctxnull(t, &local, ctxnull);
+    }
     return expDispatch(x, false, rounding, ctxnull);
 }
 D128 d128_exp10_tte(D128 x) { return d128_exp10_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, NULL); }
@@ -26,6 +34,13 @@ D128 d128_exp10_rnd(D128 x, Round rnd) { return d128_exp10_rnd_ctxnull(x, rnd, N
 D128 d128_exp10_ctx(D128 x, Context *ctx) { return d128_exp10_rnd_ctxnull(x, ctx->round, ctx); }
 
 D128 d128_exp10_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
+    if (rounding == ROUND_05_UP) {
+        // Cold route: toward zero, then fix the last digit (Round05Up.h).
+        Flags local = flags_make();
+        Context tz = context_make(ROUND_TOWARD_ZERO, &local);
+        D128 t = d128_exp10_rnd_ctxnull(x, ROUND_TOWARD_ZERO, &tz);
+        return round05Up_finish_ctxnull(t, &local, ctxnull);
+    }
     return expDispatch(x, true, rounding, ctxnull);
 }
 

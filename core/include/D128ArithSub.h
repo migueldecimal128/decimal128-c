@@ -20,6 +20,8 @@
 // Cold path: NaN, non-finite, zero, and general (unaligned / equal-magnitude)
 // cases.
 D128 d128_subtract_slow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
+// The round-05up route for subtract (Round05Up.h): toward zero, then fix the last digit.
+D128 d128_subtract05Up_ctxnull(D128 x, D128 y, Context *ctxnull);
 
 D128 subMagUnalignedFnzFnz_rnd_ctxnull(bool zSign, D128 m, D128 s, Round rounding,
                                        Context *ctxnull);
@@ -73,6 +75,10 @@ PRIM_ALWAYS_INLINE D128 d128_subtract_rnd_ctxnull(D128 x, D128 y, Round rounding
             uint64_t hi = xh ^ (m & ((uint64_t)1 << 49));
             return d128_make((int64_t)lo, (int64_t)hi);
         }
+    }
+    if (rounding == ROUND_05_UP) {
+        // Checked here, not in the slow entry, so that entry stays as it was.
+        return d128_subtract05Up_ctxnull(x, y, ctxnull);
     }
     return d128_subtract_slow_rnd_ctxnull(x, y, rounding, ctxnull);
 }

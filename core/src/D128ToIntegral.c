@@ -10,6 +10,7 @@
 #include "Residue.h"         // residueFromDecadeWithDigitLen_128
 #include "U128Arith.h"
 #include "Verify.h"
+#include "Round05Up.h"
 
 // MARK: - roundToIntegral core
 
@@ -73,6 +74,19 @@ D128 d128_roundToIntegralSignalInexact(D128 x, Context *ctx) {
 }
 
 D128 roundToIntegral128_ctxnull(D128 x, Round rounding, Context *ctxnull, bool suppressInexact) {
+    if (rounding == ROUND_05_UP) {
+        // Cold route: toward zero, then fix the last digit (Round05Up.h). The
+        // fix needs the inexact flag even when the caller suppresses it.
+        Flags local = flags_make();
+        Context tz = context_make(ROUND_TOWARD_ZERO, &local);
+        D128 t = roundToIntegral128_ctxnull(x, ROUND_TOWARD_ZERO, &tz, false);
+        D128 r = round05Up_fromTowardZero(t, flags_isSet(&local, EXC754_INEXACT));
+        if (suppressInexact) {
+            flags_clear(&local, EXC754_INEXACT);
+        }
+        round05Up_mergeFlags_ctxnull(&local, ctxnull);
+        return r;
+    }
     if (d128_isNAN(x)) {
         return ctxNanOperand1_ctxnull(ctxnull, x);
     }
@@ -150,8 +164,34 @@ int64_t d128_toInt64TowardPositiveSignalInexact_ctxnull(D128 x, Context *ctxnull
 int64_t d128_toInt64TowardNegativeSignalInexact_ctxnull(D128 x, Context *ctxnull) {
     return d128ConvertToInt64_ctxnull(x, ROUND_TOWARD_NEGATIVE, false, ctxnull);
 }
+int64_t d128_toInt64_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
+    return d128ConvertToInt64_ctxnull(x, rounding, true, ctxnull);
+}
+int64_t d128_toInt64SignalInexact_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
+    return d128ConvertToInt64_ctxnull(x, rounding, false, ctxnull);
+}
 
 int64_t d128ConvertToInt64_ctxnull(D128 x, Round rounding, bool suppressInexact, Context *ctxnull) {
+    if (rounding == ROUND_05_UP) {
+        // Cold route: round to an integral value in round-05up, then convert
+        // that value, which is exact. A value that rounds out of range is
+        // invalid only, so the rounding step's inexact is dropped then.
+        Flags local = flags_make();
+        Context c05 = context_make(ROUND_05_UP, &local);
+        D128 t = roundToIntegral128_ctxnull(x, ROUND_05_UP, &c05, false);
+        Flags conv = flags_make();
+        Context tz = context_make(ROUND_TOWARD_ZERO, &conv);
+        int64_t r = d128ConvertToInt64_ctxnull(t, ROUND_TOWARD_ZERO, true, &tz);
+        if (flags_isSet(&conv, EXC754_INVALID_OPERATION)) {
+            round05Up_mergeFlags_ctxnull(&conv, ctxnull);
+            return r;
+        }
+        if (suppressInexact) {
+            flags_clear(&local, EXC754_INEXACT);
+        }
+        round05Up_mergeFlags_ctxnull(&local, ctxnull);
+        return r;
+    }
     if (d128_isFIN(x)) {
         int64_t signMask = (int64_t)d128_signMask(x); // 0 (pos) or -1 (neg)
         bool sign = d128_signFlag(x);
@@ -286,6 +326,8 @@ uint64_t d128ConvertToUInt64_ctxnull(D128 x, Round rounding, bool suppressInexac
     // toUInt64TiesToEven, _int -> TowardZero, _ceil -> TowardPositive, _floor ->
     // TowardNegative, _x* -> the SignalInexact variants).
     // Round to integral QUIETLY (no flags yet), then range-check the result.
+    // Round-05up needs no route of its own here: d128_roundToIntegral_rnd routes
+    // it, and every later step is exact.
     // NaN/infinity survive as non-finite and are rejected by fitsUInt64, so the
     // out-of-range branch is the single INVALID signal (an sNaN is quieted here
     // without a separate signal -- the invalid it deserves is raised below).
@@ -348,6 +390,12 @@ uint64_t d128_toUInt64TowardPositiveSignalInexact_ctxnull(D128 x, Context *ctxnu
 }
 uint64_t d128_toUInt64TowardNegativeSignalInexact_ctxnull(D128 x, Context *ctxnull) {
     return d128ConvertToUInt64_ctxnull(x, ROUND_TOWARD_NEGATIVE, false, ctxnull);
+}
+uint64_t d128_toUInt64_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
+    return d128ConvertToUInt64_ctxnull(x, rounding, true, ctxnull);
+}
+uint64_t d128_toUInt64SignalInexact_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
+    return d128ConvertToUInt64_ctxnull(x, rounding, false, ctxnull);
 }
 
 // MARK: - Range predicates

@@ -36,7 +36,8 @@ static bool parseMode(const char *s, Round *out) {
         Round mode;
     } MODES[] = {{"TIES_TO_EVEN", ROUND_TIES_TO_EVEN}, {"TIES_TO_AWAY", ROUND_TIES_TO_AWAY},
                  {"TOWARD_ZERO", ROUND_TOWARD_ZERO},   {"TOWARD_POSITIVE", ROUND_TOWARD_POSITIVE},
-                 {"TOWARD_NEGATIVE", ROUND_TOWARD_NEGATIVE}};
+                 {"TOWARD_NEGATIVE", ROUND_TOWARD_NEGATIVE}, {"AWAY_FROM_ZERO", ROUND_AWAY_FROM_ZERO},
+                 {"05_UP", ROUND_05_UP}};
     for (size_t i = 0; i < sizeof MODES / sizeof MODES[0]; i++) {
         if (strcmp(s, MODES[i].name) == 0) {
             *out = MODES[i].mode;

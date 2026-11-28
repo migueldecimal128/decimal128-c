@@ -636,7 +636,8 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
         case ROUND_TOWARD_POSITIVE: return decUnary(tc, d128_roundToIntegralTowardPositive_ctx(x, ctx));
         case ROUND_TOWARD_ZERO: return decUnary(tc, d128_roundToIntegralTowardZero_ctx(x, ctx));
         case ROUND_TIES_TO_AWAY: return decUnary(tc, d128_roundToIntegralTiesToAway_ctx(x, ctx));
-        default: return decUnary(tc, d128_roundToIntegralTiesToEven_ctx(x, ctx));
+        case ROUND_TIES_TO_EVEN: return decUnary(tc, d128_roundToIntegralTiesToEven_ctx(x, ctx));
+        default: return decUnary(tc, d128_roundToIntegralSignalInexact(x, ctx));
         }
     }
     case OP_d128_toInt64SignalInexact_ctx: {
@@ -646,7 +647,8 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
         case ROUND_TOWARD_POSITIVE: return intResult(tc, d128_toInt64TowardPositiveSignalInexact_ctxnull(x, ctx));
         case ROUND_TOWARD_ZERO: return intResult(tc, d128_toInt64TowardZeroSignalInexact_ctxnull(x, ctx));
         case ROUND_TIES_TO_AWAY: return intResult(tc, d128_toInt64TiesToAwaySignalInexact_ctxnull(x, ctx));
-        default: return intResult(tc, d128_toInt64TiesToEvenSignalInexact_ctxnull(x, ctx));
+        case ROUND_TIES_TO_EVEN: return intResult(tc, d128_toInt64TiesToEvenSignalInexact_ctxnull(x, ctx));
+        default: return intResult(tc, d128_toInt64SignalInexact_rnd_ctxnull(x, ctx->round, ctx));
         }
     }
 

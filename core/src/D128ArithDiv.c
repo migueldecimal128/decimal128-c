@@ -18,6 +18,7 @@
 #include "U256Div.h"              // u256DivResidue_128, u256DivRem_128
 #include "U256Mul.h"              // mul_256_128x128
 #include "Verify.h"
+#include "Round05Up.h"
 
 static D128 divFnzFnz_rnd_ctx(D128 x, D128 y, bool resultSign, Round rounding, Context *ctxnull);
 static D128 divPow10Divisor_rnd_ctx(D128 x, bool resultSign, int qPreferred, int m,
@@ -431,6 +432,13 @@ D128 d128_divideInteger_ctx(D128 x, D128 y, Context *ctx) {
 }
 
 D128 d128_divide_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
+    if (rounding == ROUND_05_UP) {
+        // Cold route: toward zero, then fix the last digit (Round05Up.h).
+        Flags local = flags_make();
+        Context tz = context_make(ROUND_TOWARD_ZERO, &local);
+        D128 t = d128_divide_rnd_ctxnull(x, y, ROUND_TOWARD_ZERO, &tz);
+        return round05Up_finish_ctxnull(t, &local, ctxnull);
+    }
     bool resultSign = d128_signFlag(x) != d128_signFlag(y);
     if (bothFinite(x, y)) {
         if (d128_isNotZER(x) && d128_isNotZER(y)) {

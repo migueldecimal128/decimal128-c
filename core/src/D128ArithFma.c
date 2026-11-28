@@ -17,6 +17,7 @@
 #include "U256AddSub.h"         // add/sub_256_256x256, subAbs_d256swap_256x256, Diff256Swap
 #include "U256Mul.h"            // mul_256_128x128
 #include "Verify.h"
+#include "Round05Up.h"
 
 static int imin(int a, int b) { return (a < b) ? a : b; }
 static int imax(int a, int b) { return (a > b) ? a : b; }
@@ -38,6 +39,13 @@ static D128 addWideAndFinalizeUnlikeSign_rnd_ctxnull(bool mSign, int mQ, U256 mC
                                                  Round rounding, Context *ctxnull);
 
 D128 d128_fma_rnd_ctxnull(D128 x, D128 y, D128 a, Round rounding, Context *ctxnull) {
+    if (rounding == ROUND_05_UP) {
+        // Cold route: toward zero, then fix the last digit (Round05Up.h).
+        Flags local = flags_make();
+        Context tz = context_make(ROUND_TOWARD_ZERO, &local);
+        D128 t = d128_fma_rnd_ctxnull(x, y, a, ROUND_TOWARD_ZERO, &tz);
+        return round05Up_finish_ctxnull(t, &local, ctxnull);
+    }
     U256 prod = mul_256_128x128(x.ubdLo64, d128_hi49(x), y.ubdLo64, d128_hi49(y));
     int prodQExp = (int)d128_qExp(x) + (int)d128_qExp(y);
     bool prodSignFlag = d128_signFlag(x) != d128_signFlag(y);

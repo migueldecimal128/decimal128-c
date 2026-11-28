@@ -15,6 +15,7 @@
 #include "U320Mul.h"              // mulPow10_320
 #include "U320Pow10.h"            // digitLen_320
 #include "Verify.h"
+#include "Round05Up.h"
 
 static const D48 D48_COMPOUND_ONE = {.coeffDw0 = 1, .coeffDw1 = 0, .coeffDw2 = 0, .qExpAndSignBit = 0};
 
@@ -52,6 +53,13 @@ D128 d128_compound_rnd(D128 x, int n, Round rnd) { return d128_compound_rnd_ctxn
 D128 d128_compound_ctx(D128 x, int n, Context *ctx) { return d128_compound_rnd_ctxnull(x, n, ctx->round, ctx); }
 
 D128 d128_compound_rnd_ctxnull(D128 x, int n, Round rounding, Context *ctxnull) {
+    if (rounding == ROUND_05_UP) {
+        // Cold route: toward zero, then fix the last digit (Round05Up.h).
+        Flags local = flags_make();
+        Context tz = context_make(ROUND_TOWARD_ZERO, &local);
+        D128 t = d128_compound_rnd_ctxnull(x, n, ROUND_TOWARD_ZERO, &tz);
+        return round05Up_finish_ctxnull(t, &local, ctxnull);
+    }
     if (d128_isFIN(x)) {
         if (d128_isZER(x)) {
             return d128_fromInt64(1); // (1 +- 0)^n = 1

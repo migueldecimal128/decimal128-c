@@ -23,6 +23,8 @@
 // before finalize), plus the FNZ and non-finite cases. Also called by square's
 // fast entry.
 D128 d128_multiply_slow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
+// The round-05up route for multiply (Round05Up.h): toward zero, then fix the last digit.
+D128 d128_multiply05Up_ctxnull(D128 x, D128 y, Context *ctxnull);
 
 PRIM_ALWAYS_INLINE D128 d128_multiply_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
 PRIM_ALWAYS_INLINE D128 d128_square_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull);
@@ -76,6 +78,10 @@ PRIM_ALWAYS_INLINE D128 d128_multiply_rnd_ctxnull(D128 x, D128 y, Round rounding
             return d128_fromSignQExpCoeff(prodSignFlag, prodQExp, prod);
         }
     }
+    if (rounding == ROUND_05_UP) {
+        // Checked here, not in the slow entry, so that entry stays as it was.
+        return d128_multiply05Up_ctxnull(x, y, ctxnull);
+    }
     return d128_multiply_slow_rnd_ctxnull(x, y, rounding, ctxnull);
 }
 
@@ -105,6 +111,10 @@ PRIM_ALWAYS_INLINE D128 d128_square_rnd_ctxnull(D128 x, Round rounding, Context 
         if (ushr_64_64(prod.dw1, 48) == 0) {
             return d128_fromSignQExpCoeff(false, prodQExp, prod); // a square is always non-negative
         }
+    }
+    if (rounding == ROUND_05_UP) {
+        // Checked here, not in the slow entry, so that entry stays as it was.
+        return d128_multiply05Up_ctxnull(x, x, ctxnull);
     }
     return d128_multiply_slow_rnd_ctxnull(x, x, rounding, ctxnull);
 }

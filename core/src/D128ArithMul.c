@@ -10,6 +10,7 @@
 #include "Tier0.h"     // ushr_64_64
 #include "U256Mul.h"   // mul_256_128x128
 #include "Verify.h"
+#include "Round05Up.h"
 
 // Slow entry: the wide 128*128->256 product (with its own fits-in-112
 // early-out before finalize), plus the zero and non-finite cases. Kept out of
@@ -156,4 +157,11 @@ PRIM_NOINLINE D128 d128_multiply_slow_tte(D128 x, D128 y) {
         return d128_multiply_slow_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
     }
     return d128_make((int64_t)q0, (int64_t)((uint64_t)(int64_t)exp << 50) | signBit | (int64_t)q1);
+}
+
+PRIM_NOINLINE D128 d128_multiply05Up_ctxnull(D128 x, D128 y, Context *ctxnull) {
+    Flags local = flags_make();
+    Context tz = context_make(ROUND_TOWARD_ZERO, &local);
+    D128 t = d128_multiply_slow_rnd_ctxnull(x, y, ROUND_TOWARD_ZERO, &tz);
+    return round05Up_finish_ctxnull(t, &local, ctxnull);
 }

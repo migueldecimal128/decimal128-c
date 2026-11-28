@@ -29,6 +29,7 @@
 #include "U320.h"                 // add/sub_320_320x320, u320_fromDw0
 #include "U320Mul.h"              // mulPow10_320
 #include "Verify.h"
+#include "Round05Up.h"
 
 static const D48 D48_EXP10M1_MINUS_ONE = {.coeffDw0 = 50, .coeffDw1 = 0, .coeffDw2 = 0, .qExpAndSignBit = 0};
 
@@ -89,6 +90,13 @@ D128 d128_lnp1_rnd(D128 x, Round rnd) { return d128_lnp1_rnd_ctxnull(x, rnd, NUL
 D128 d128_lnp1_ctx(D128 x, Context *ctx) { return d128_lnp1_rnd_ctxnull(x, ctx->round, ctx); }
 
 D128 d128_lnp1_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
+    if (rounding == ROUND_05_UP) {
+        // Cold route: toward zero, then fix the last digit (Round05Up.h).
+        Flags local = flags_make();
+        Context tz = context_make(ROUND_TOWARD_ZERO, &local);
+        D128 t = d128_lnp1_rnd_ctxnull(x, ROUND_TOWARD_ZERO, &tz);
+        return round05Up_finish_ctxnull(t, &local, ctxnull);
+    }
     return logP1Dispatch(x, LOGP1_BASE_E, rounding, ctxnull);
 }
 D128 d128_log2p1_tte(D128 x) { return d128_log2p1_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, NULL); }
@@ -96,6 +104,13 @@ D128 d128_log2p1_rnd(D128 x, Round rnd) { return d128_log2p1_rnd_ctxnull(x, rnd,
 D128 d128_log2p1_ctx(D128 x, Context *ctx) { return d128_log2p1_rnd_ctxnull(x, ctx->round, ctx); }
 
 D128 d128_log2p1_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
+    if (rounding == ROUND_05_UP) {
+        // Cold route: toward zero, then fix the last digit (Round05Up.h).
+        Flags local = flags_make();
+        Context tz = context_make(ROUND_TOWARD_ZERO, &local);
+        D128 t = d128_log2p1_rnd_ctxnull(x, ROUND_TOWARD_ZERO, &tz);
+        return round05Up_finish_ctxnull(t, &local, ctxnull);
+    }
     return logP1Dispatch(x, LOGP1_BASE_2, rounding, ctxnull);
 }
 D128 d128_log10p1_tte(D128 x) { return d128_log10p1_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, NULL); }
@@ -103,6 +118,13 @@ D128 d128_log10p1_rnd(D128 x, Round rnd) { return d128_log10p1_rnd_ctxnull(x, rn
 D128 d128_log10p1_ctx(D128 x, Context *ctx) { return d128_log10p1_rnd_ctxnull(x, ctx->round, ctx); }
 
 D128 d128_log10p1_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
+    if (rounding == ROUND_05_UP) {
+        // Cold route: toward zero, then fix the last digit (Round05Up.h).
+        Flags local = flags_make();
+        Context tz = context_make(ROUND_TOWARD_ZERO, &local);
+        D128 t = d128_log10p1_rnd_ctxnull(x, ROUND_TOWARD_ZERO, &tz);
+        return round05Up_finish_ctxnull(t, &local, ctxnull);
+    }
     return logP1Dispatch(x, LOGP1_BASE_10, rounding, ctxnull);
 }
 D128 d128_expm1_tte(D128 x) { return d128_expm1_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, NULL); }
@@ -110,6 +132,13 @@ D128 d128_expm1_rnd(D128 x, Round rnd) { return d128_expm1_rnd_ctxnull(x, rnd, N
 D128 d128_expm1_ctx(D128 x, Context *ctx) { return d128_expm1_rnd_ctxnull(x, ctx->round, ctx); }
 
 D128 d128_expm1_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
+    if (rounding == ROUND_05_UP) {
+        // Cold route: toward zero, then fix the last digit (Round05Up.h).
+        Flags local = flags_make();
+        Context tz = context_make(ROUND_TOWARD_ZERO, &local);
+        D128 t = d128_expm1_rnd_ctxnull(x, ROUND_TOWARD_ZERO, &tz);
+        return round05Up_finish_ctxnull(t, &local, ctxnull);
+    }
     if (d128_isFIN(x)) {
         if (d128_isZER(x)) { return x; } // expm1(+-0) = +-0
         return expM1FNZ(x, rounding, ctxnull);
@@ -121,6 +150,13 @@ D128 d128_exp10m1_rnd(D128 x, Round rnd) { return d128_exp10m1_rnd_ctxnull(x, rn
 D128 d128_exp10m1_ctx(D128 x, Context *ctx) { return d128_exp10m1_rnd_ctxnull(x, ctx->round, ctx); }
 
 D128 d128_exp10m1_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
+    if (rounding == ROUND_05_UP) {
+        // Cold route: toward zero, then fix the last digit (Round05Up.h).
+        Flags local = flags_make();
+        Context tz = context_make(ROUND_TOWARD_ZERO, &local);
+        D128 t = d128_exp10m1_rnd_ctxnull(x, ROUND_TOWARD_ZERO, &tz);
+        return round05Up_finish_ctxnull(t, &local, ctxnull);
+    }
     if (d128_isFIN(x)) {
         if (d128_isZER(x)) { return x; } // exp10m1(+-0) = +-0
         return exp10M1FNZ(x, rounding, ctxnull);

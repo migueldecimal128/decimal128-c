@@ -13,11 +13,17 @@
 //   code 2 (TOWARD_ZERO)      0x00
 //   code 3 (TOWARD_POSITIVE)  0x0E
 //   code 4 (TOWARD_NEGATIVE)  0x00
-static const int64_t ULP_BIAS_MAP = INT64_C(0x0E000C08);
+//   code 5 (AWAY_FROM_ZERO)   0x0E
+//
+// ROUND_05_UP (code 6) has no entry: it never reaches the rounding engine. Each
+// operation's entry sends it to a cold route that rounds toward zero and then
+// fixes the last digit (Round05Up.h).
+static const int64_t ULP_BIAS_MAP = INT64_C(0x0E000E000C08);
 
 static int64_t ulpBias(Round rounding, bool isOdd, Residue residue);
 
 bool needsRoundUp(Round rounding, bool sign, bool isOdd, Residue residue) {
+    verify("", rounding != ROUND_05_UP);
     return ulpBias(forMagnitude(rounding, sign), isOdd, residue) != 0;
 }
 
@@ -49,10 +55,11 @@ static int64_t ulpBias(Round roundingCode, bool isOdd, Residue residue) {
 // | `towardZero`       | unchanged     | unchanged         |
 // | `towardPositive`   | unchanged     | `towardNegative`  |
 // | `towardNegative`   | unchanged     | `towardPositive`  |
+// | `awayFromZero`     | unchanged     | unchanged         |
 //
 // Rounding toward +inf on a negative value moves toward zero in magnitude
 // space -- equivalent to rounding toward -inf on the magnitude. The two
-// directional rules swap; the three sign-symmetric rules are unchanged.
+// directional rules swap; the sign-symmetric rules are unchanged.
 //
 // Operates on raw codes (in and out): the result immediately indexes the
 // ulp-bias table in `ulpBias`, so composing in `Int` space avoids an
@@ -63,12 +70,12 @@ static int64_t ulpBias(Round roundingCode, bool isOdd, Residue residue) {
 // Branchless via a packed lookup. The map holds 4-bit nybbles indexed by
 // `(sign ? 8 : 0) | code`:
 //
-//   Positive sign (indices 0..4):  identity map (low 32 bits)
-//   Negative sign (indices 8..12): swap of 3 and 4 (high 32 bits)
+//   Positive sign (indices 0..5):  identity map (low 32 bits)
+//   Negative sign (indices 8..13): swap of 3 and 4 (high 32 bits)
 //
 // - Parameter sign: `true` if the operand is negative, `false` if positive.
 Round forMagnitude(Round roundingCode, bool sign) {
-    const int64_t magnitudeMap = INT64_C(0x0003421000043210);
+    const int64_t magnitudeMap = INT64_C(0x0053421000543210);
     int index = ((sign) ? 8 : 0) | roundingCode;
     int shift = index << 2; // index * 4
     return (Round)((magnitudeMap >> shift) & 0xF);
@@ -84,6 +91,7 @@ Round forMagnitude(Round roundingCode, bool sign) {
 // | `towardZero`       | `false`   |
 // | `towardPositive`   | `!sign`   |
 // | `towardNegative`   | `sign`    |
+// | `awayFromZero`     | `true`    |
 //
 // ## Encoding
 //
@@ -103,22 +111,25 @@ Round forMagnitude(Round roundingCode, bool sign) {
 // | `towardZero`     (2) | 0          | 0         | `0x0`  |
 // | `towardPositive` (3) | 1          | 0         | `0x1`  |
 // | `towardNegative` (4) | 0          | 1         | `0x2`  |
+// | `awayFromZero`   (5) | 1          | 1         | `0x3`  |
 //
 // Nybbles are packed with code 0 in the lowest nybble:
 //
-//     code:     4     3     2     1     0
-//     nybble:  0x2   0x1   0x0   0x3   0x3
-//     table = 0x21033
+//     code:     5     4     3     2     1     0
+//     nybble:  0x3   0x2   0x1   0x0   0x3   0x3
+//     table = 0x321033
 //
 // Lookup is `(table >> (code * 4 + signBit)) & 1`.
 bool roundingOverflowsToInfinity(Round rounding, bool sign) {
-    const int table = 0x21033;
+    verify("", rounding != ROUND_05_UP);
+    const int table = 0x321033;
     int signBit = (sign) ? 1 : 0;
     int shift = (rounding << 2) + signBit;
     return ((table >> shift) & 1) != 0;
 }
 
 bool roundingUnderflowsToZero(Round rounding, bool sign) {
+    verify("", rounding != ROUND_05_UP);
     const int table = 0x12333;
     int signBit = (sign) ? 1 : 0;
     int shift = (rounding << 2) + signBit;

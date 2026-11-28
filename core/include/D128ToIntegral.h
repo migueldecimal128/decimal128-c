@@ -140,6 +140,12 @@ int64_t d128_toInt64TowardPositiveSignalInexact_ctxnull(D128 x, Context *ctxnull
 // IEEE 754-2019 Section 5.4.1 `convertToIntegerExactTowardNegative`.
 int64_t d128_toInt64TowardNegativeSignalInexact_ctxnull(D128 x, Context *ctxnull);
 
+// `convertToInteger` (signed) in any rounding direction, including the GDAS
+// extensions that have no IEEE 754 named operation (round-up, round-05up).
+int64_t d128_toInt64_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull);
+// `convertToIntegerExact` (signed) in any rounding direction.
+int64_t d128_toInt64SignalInexact_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull);
+
 // MARK: - convertToInteger unsigned (UInt64)
 
 // The unsigned mirror of the signed convertToInteger family: a directed form per
@@ -169,6 +175,12 @@ uint64_t d128_toUInt64TowardZeroSignalInexact_ctxnull(D128 x, Context *ctxnull);
 uint64_t d128_toUInt64TowardPositiveSignalInexact_ctxnull(D128 x, Context *ctxnull);
 // IEEE 754-2019 Section 5.4.1 `convertToIntegerExactTowardNegative` (unsigned).
 uint64_t d128_toUInt64TowardNegativeSignalInexact_ctxnull(D128 x, Context *ctxnull);
+
+// `convertToInteger` (unsigned) in any rounding direction, including the GDAS
+// extensions that have no IEEE 754 named operation (round-up, round-05up).
+uint64_t d128_toUInt64_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull);
+// `convertToIntegerExact` (unsigned) in any rounding direction.
+uint64_t d128_toUInt64SignalInexact_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull);
 
 // MARK: - Range predicates
 

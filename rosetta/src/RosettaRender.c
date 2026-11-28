@@ -13,6 +13,8 @@ const char *rr_roundName(Round r) {
     case ROUND_TOWARD_ZERO: return "TOWARD_ZERO";
     case ROUND_TOWARD_POSITIVE: return "TOWARD_POSITIVE";
     case ROUND_TOWARD_NEGATIVE: return "TOWARD_NEGATIVE";
+    case ROUND_AWAY_FROM_ZERO: return "AWAY_FROM_ZERO";
+    case ROUND_05_UP: return "05_UP";
     default: impossible("unmapped Round");
     }
 }
@@ -23,6 +25,8 @@ Round rr_roundFromName(const char *name) {
     if (strcmp(name, "TOWARD_ZERO") == 0) { return ROUND_TOWARD_ZERO; }
     if (strcmp(name, "TOWARD_POSITIVE") == 0) { return ROUND_TOWARD_POSITIVE; }
     if (strcmp(name, "TOWARD_NEGATIVE") == 0) { return ROUND_TOWARD_NEGATIVE; }
+    if (strcmp(name, "AWAY_FROM_ZERO") == 0) { return ROUND_AWAY_FROM_ZERO; }
+    if (strcmp(name, "05_UP") == 0) { return ROUND_05_UP; }
     impossible("unknown rounding name");
 }
 

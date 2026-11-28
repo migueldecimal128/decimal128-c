@@ -18,6 +18,8 @@
 
 // Cold path: non-finite, zero, and general (aligned/unaligned Fnz+Fnz) cases.
 D128 d128_add_slow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
+// The round-05up route for add (Round05Up.h): toward zero, then fix the last digit.
+D128 d128_add05Up_ctxnull(D128 x, D128 y, Context *ctxnull);
 
 PRIM_ALWAYS_INLINE D128 d128_add_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
 
@@ -62,6 +64,10 @@ PRIM_ALWAYS_INLINE D128 d128_add_rnd_ctxnull(D128 x, D128 y, Round rounding, Con
         uint64_t lo = (uint64_t)x.ubdLo64 + (uint64_t)y.ubdLo64;
         uint64_t hi = xh + (lo < (uint64_t)x.ubdLo64);
         return d128_make((int64_t)lo, (int64_t)hi);
+    }
+    if (rounding == ROUND_05_UP) {
+        // Checked here, not in the slow entry, so that entry stays as it was.
+        return d128_add05Up_ctxnull(x, y, ctxnull);
     }
     return d128_add_slow_rnd_ctxnull(x, y, rounding, ctxnull);
 }

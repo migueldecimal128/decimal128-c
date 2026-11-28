@@ -8,6 +8,7 @@
 #include <stddef.h> // NULL
 
 #include "U128Arith.h" // isZero_bool_128, fromLoHi
+#include "Round05Up.h"
 
 static int imin(int a, int b) { return (a < b) ? a : b; }
 static int imax(int a, int b) { return (a > b) ? a : b; }
@@ -30,6 +31,14 @@ D128 d128_scaleB_ctxnull(D128 x, int pow10Delta, Context *ctxnull) {
         int pow10DeltaCapped = imax(imin(pow10Delta, 100000), -100000);
         int qNew = d128_qExp(x) + pow10DeltaCapped;
         Round rounding = (ctxnull != NULL) ? ctxnull->round : ROUND_TIES_TO_EVEN;
+        if (rounding == ROUND_05_UP) {
+            // Cold route: toward zero, then fix the last digit (Round05Up.h).
+            Flags local = flags_make();
+            Context tz = context_make(ROUND_TOWARD_ZERO, &local);
+            D128 t = finalize_128_ctxnull(d128_signFlag(x), qNew, d128_u128(x), RESIDUE_EXACT,
+                                          ROUND_TOWARD_ZERO, &tz);
+            return round05Up_finish_ctxnull(t, &local, ctxnull);
+        }
         return finalize_128_ctxnull(d128_signFlag(x), qNew, d128_u128(x), RESIDUE_EXACT, rounding,
                                 ctxnull);
     }
@@ -94,6 +103,13 @@ D128 d128_quantize_ctx(D128 x, D128 y, Context *ctx) {
 }
 
 D128 d128_quantize_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
+    if (rounding == ROUND_05_UP) {
+        // Cold route: toward zero, then fix the last digit (Round05Up.h).
+        Flags local = flags_make();
+        Context tz = context_make(ROUND_TOWARD_ZERO, &local);
+        D128 t = d128_quantize_rnd_ctxnull(x, y, ROUND_TOWARD_ZERO, &tz);
+        return round05Up_finish_ctxnull(t, &local, ctxnull);
+    }
     if (d128_isNAN(x) || d128_isNAN(y)) {
         return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }

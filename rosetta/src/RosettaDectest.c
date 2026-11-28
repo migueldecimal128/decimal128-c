@@ -64,8 +64,8 @@ static void stripCommentTrim(const char *line, char *out, size_t outSize) {
     rt_trim(tmp, out, outSize);
 }
 
-// Map a dectest rounding-mode name (lower-cased) onto env. up / 05up / half_down
-// are unsupported (cases under them are skipped); an unknown mode is a loud
+// Map a dectest rounding-mode name (lower-cased) onto env. half_down is
+// unsupported (cases under it are skipped); an unknown mode is a loud
 // parser-drift error.
 static void applyRounding(DectestEnv *env, const char *value) {
     if (strcmp(value, "half_even") == 0) { env->rounding = ROUND_TIES_TO_EVEN; env->roundingSupported = true; return; }
@@ -73,7 +73,9 @@ static void applyRounding(DectestEnv *env, const char *value) {
     if (strcmp(value, "ceiling") == 0) { env->rounding = ROUND_TOWARD_POSITIVE; env->roundingSupported = true; return; }
     if (strcmp(value, "floor") == 0) { env->rounding = ROUND_TOWARD_NEGATIVE; env->roundingSupported = true; return; }
     if (strcmp(value, "down") == 0) { env->rounding = ROUND_TOWARD_ZERO; env->roundingSupported = true; return; }
-    if (strcmp(value, "up") == 0 || strcmp(value, "05up") == 0 || strcmp(value, "half_down") == 0) {
+    if (strcmp(value, "up") == 0) { env->rounding = ROUND_AWAY_FROM_ZERO; env->roundingSupported = true; return; }
+    if (strcmp(value, "05up") == 0) { env->rounding = ROUND_05_UP; env->roundingSupported = true; return; }
+    if (strcmp(value, "half_down") == 0) {
         env->roundingSupported = false;
         return;
     }

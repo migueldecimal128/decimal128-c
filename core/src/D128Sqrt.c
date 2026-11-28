@@ -9,6 +9,7 @@
 #include "U256Div.h"                // u256DivRem128
 #include "U256Sqrt.h"               // sqrtFloorScaled, SqrtFloor
 #include "Verify.h"
+#include "Round05Up.h"
 
 static D128 sqrtMagnitudeFnz_ctxnull(D128 x, Round rounding, Context *ctxnull);
 static bool isMultipleOfPow10_4(U256 s);
@@ -18,6 +19,13 @@ D128 d128_sqrt_rnd(D128 x, Round rnd) { return d128_sqrt_rnd_ctxnull(x, rnd, NUL
 D128 d128_sqrt_ctx(D128 x, Context *ctx) { return d128_sqrt_rnd_ctxnull(x, ctx->round, ctx); }
 
 D128 d128_sqrt_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
+    if (rounding == ROUND_05_UP) {
+        // Cold route: toward zero, then fix the last digit (Round05Up.h).
+        Flags local = flags_make();
+        Context tz = context_make(ROUND_TOWARD_ZERO, &local);
+        D128 t = d128_sqrt_rnd_ctxnull(x, ROUND_TOWARD_ZERO, &tz);
+        return round05Up_finish_ctxnull(t, &local, ctxnull);
+    }
     if (d128_isFIN(x)) {
         if (d128_isZER(x)) {
             // squareRoot(+-0) = +-0; exponent is the preferred floor(Q/2).

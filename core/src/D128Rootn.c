@@ -22,6 +22,7 @@
 #include "U256Mul.h"            // mul_256_128x128
 #include "U320Mul.h"            // mulPow10_320
 #include "Verify.h"
+#include "Round05Up.h"
 
 static const D128 D128_ROOTN_ONE = {.ubdLo64 = 1, .ubdHi64 = 0};
 
@@ -73,6 +74,13 @@ D128 d128_rootn_rnd(D128 x, int n, Round rnd) { return d128_rootn_rnd_ctxnull(x,
 D128 d128_rootn_ctx(D128 x, int n, Context *ctx) { return d128_rootn_rnd_ctxnull(x, n, ctx->round, ctx); }
 
 D128 d128_rootn_rnd_ctxnull(D128 x, int n, Round rounding, Context *ctxnull) {
+    if (rounding == ROUND_05_UP) {
+        // Cold route: toward zero, then fix the last digit (Round05Up.h).
+        Flags local = flags_make();
+        Context tz = context_make(ROUND_TOWARD_ZERO, &local);
+        D128 t = d128_rootn_rnd_ctxnull(x, n, ROUND_TOWARD_ZERO, &tz);
+        return round05Up_finish_ctxnull(t, &local, ctxnull);
+    }
     if (n == 0) {
         return ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_ROOTN_BAD_ARGS, D128_QNAN0);
     }

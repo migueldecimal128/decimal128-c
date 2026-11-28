@@ -21,6 +21,7 @@
 #include "U256Mul.h"                // mul_256_128x128
 #include "U320Isqrt.h"              // isqrt_320
 #include "U320Mul.h"                // mulPow10_320
+#include "Round05Up.h"
 
 static const D128 D128_POW_ONE = {.ubdLo64 = 1, .ubdHi64 = 0};
 
@@ -66,6 +67,13 @@ D128 d128_pow_rnd(D128 x, D128 y, Round rnd) { return d128_pow_rnd_ctxnull(x, y,
 D128 d128_pow_ctx(D128 x, D128 y, Context *ctx) { return d128_pow_rnd_ctxnull(x, y, ctx->round, ctx); }
 
 D128 d128_pow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
+    if (rounding == ROUND_05_UP) {
+        // Cold route: toward zero, then fix the last digit (Round05Up.h).
+        Flags local = flags_make();
+        Context tz = context_make(ROUND_TOWARD_ZERO, &local);
+        D128 t = d128_pow_rnd_ctxnull(x, y, ROUND_TOWARD_ZERO, &tz);
+        return round05Up_finish_ctxnull(t, &local, ctxnull);
+    }
     // Integer exponent -> pown. Covers y = 0 (-> 1 for any x), every integer
     // power, and zero/inf/nan bases with integer y (pown owns those classes).
     if (d128_isExactIntegral(y)) {
