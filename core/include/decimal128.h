@@ -103,6 +103,7 @@
 
 // --- Sign manipulation (never signals) ---------------------------------------
 #include "D128NonComputational.h" // negate / negateIf / abs / copy / copySign
+#include "D128HashKey.h"          // hashKey: canonical key consistent with IEEE ==
 
 // --- Elementary functions (IEEE 754-2019 Section 9.2) ------------------------
 #include "D128Sqrt.h"
