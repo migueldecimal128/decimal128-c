@@ -13,7 +13,6 @@ add_library(core
     src/Context.c
     src/DivPow10.c
     src/Finalize.c
-    src/FinalizeTte.c
     src/D128Parse.c
     src/BExpMinMax.c
     src/D128ArithCompare.c

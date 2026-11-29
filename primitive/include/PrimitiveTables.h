@@ -125,6 +125,17 @@ static inline int cmp_int_128x128_pow10(int64_t dw0, int64_t dw1, int p) {
 // Barrett reciprocals mu[i] = floor(2^64 / 5^i) (D20).
 extern const int64_t BARRETT_POW5_MU[14];
 
+// The ties-to-even kernels' reciprocals of 10^j (FinalizeTte.h). Each read is masked,
+// so it is provably in bounds.
+extern const int64_t RECIP10_128_M[256];
+extern const uint8_t RECIP10_128_S[128];
+
+// The reciprocal m = floor(2^(128+s) / 10^j) as dwords: index (j<<1) is the low dword, (j<<1)|1
+// the high, for j in [1, 76].
+static inline uint64_t recip10_128_m(int i) { return (uint64_t)RECIP10_128_M[i & 255]; }
+// The shift s of recip10_128_m's entry j.
+static inline int recip10_128_s(int j) { return RECIP10_128_S[j & 127]; }
+
 // The 5^k reciprocal tables for the recipmul divPow10 kernels live alongside
 // their kernels (DivPow10RecipMul128.c, DivPow10RecipMul256Tables.h) per D45/D47.
 

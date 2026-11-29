@@ -30,7 +30,7 @@
 #include "D128.h"
 #include "D128ArithAdd.h"    // d128_add_slow_rnd_ctxnull
 #include "D128ArithSub.h"    // d128_subtract_slow_rnd_ctxnull
-#include "FinalizeTte.h"     // RECIP10_128_M/S, divRemPow10_recip128, digitLen_u128
+#include "FinalizeTte.h"     // divRemPow10_recip128, digitLen_u128
 #include "Native128.h"       // umulFull_64_64x64, addCarry64, subBorrow64
 #include "PrimitiveTables.h" // pow10_128_dw0/dw1
 

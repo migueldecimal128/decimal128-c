@@ -4,7 +4,7 @@
 #include <stddef.h> // NULL
 
 #include "Finalize.h"  // finalize_256_ctxnull
-#include "FinalizeTte.h" // RECIP10_128_M/S, digitLen_u256
+#include "FinalizeTte.h" // digitLen_u256 (and recip10_128_m/s via PrimitiveTables.h)
 #include "Native128.h"   // umulFull_64_64x64, addCarry64, subBorrow64
 #include "PrimitiveTables.h" // pow10_128_dw0/dw1
 #include "Tier0.h"     // ushr_64_64
@@ -102,7 +102,7 @@ PRIM_NOINLINE D128 d128_multiply_slow_tte(D128 x, D128 y) {
     p3 += c;
 
     // a = floor(p / 2^s), below 2^127.
-    unsigned s = RECIP10_128_S[j & 63];
+    unsigned s = (unsigned)recip10_128_s(j & 63);
     uint64_t u0 = p0, u1 = p1, u2 = p2;
     if (s >= 64) {
         u0 = p1;
@@ -115,8 +115,8 @@ PRIM_NOINLINE D128 d128_multiply_slow_tte(D128 x, D128 y) {
     uint64_t a1 = (u1 >> sh) | ((sh != 0) ? u2 << (64 - sh) : 0);
 
     // qe = floor(a * m / 2^128).
-    uint64_t m0 = (uint64_t)RECIP10_128_M[(j << 1) & 127];
-    uint64_t m1 = (uint64_t)RECIP10_128_M[((j << 1) | 1) & 127];
+    uint64_t m0 = recip10_128_m((j << 1) & 127);
+    uint64_t m1 = recip10_128_m(((j << 1) | 1) & 127);
     uint64_t h00, h01, h10, h11, mid, z;
     umulFull_64_64x64(a0, m0, &h00);
     uint64_t l01 = umulFull_64_64x64(a0, m1, &h01);
