@@ -7,6 +7,7 @@
 #include "Native128.h" // DECIMAL128_NATIVE_UINT128 + udiv128 / umulFull / addCarry64 / subBorrow64
 #include "Quot64Rem128.h"
 #include "Quot64Rem64.h"
+#include "PrimitiveTables.h" // recip_v0
 
 // Moller & Granlund 2011 ("Improved division by invariant integers") reciprocal
 // division primitives (tier-1, like barrettStep). Each division STEP estimates a
@@ -178,8 +179,6 @@ static inline Quot64Rem128 divRem_q64r128_192x128x64_v_mg(int64_t n2in, int64_t 
 
 // --- Divide-free reciprocals (M&G Alg. 2: a table seed and Newton steps) ---
 
-// RECIP_V0[i] = floor((2^19 - 3*2^8) / (256 + i)), i in [0, 255] (ReciprocalDivMG.c).
-extern const uint16_t RECIP_V0[256];
 
 // Single-word reciprocal `v = floor((2^128 - 1) / d) - 2^64` of a normalized 1-word
 // divisor `d` (top bit set), without a divide: Moller & Granlund 2011, Alg. 2 (a
@@ -189,7 +188,7 @@ static inline uint64_t vReciprocal_64_64_mgNewton(uint64_t d) {
     uint64_t d0 = d & 1;
     uint64_t d40 = (d >> 24) + 1;
     uint64_t d63 = (d >> 1) + d0;
-    uint64_t v0 = (uint64_t)RECIP_V0[(d >> 55) & 255];
+    uint64_t v0 = recip_v0((int)(d >> 55));
     uint64_t v1 = (v0 << 11) - ((v0 * v0 * d40) >> 40) - 1;
     uint64_t v2 = (v1 << 13) + ((v1 * ((UINT64_C(1) << 60) - v1 * d40)) >> 47);
     uint64_t e = ((v2 >> 1) & (0 - d0)) - v2 * d63; // modulo 2^64

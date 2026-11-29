@@ -136,6 +136,14 @@ static inline uint64_t recip10_128_m(int i) { return (uint64_t)RECIP10_128_M[i &
 // The shift s of recip10_128_m's entry j.
 static inline int recip10_128_s(int j) { return RECIP10_128_S[j & 127]; }
 
+extern const int64_t INV5POW_128[128];
+extern const uint16_t RECIP_V0[256];
+
+// The inverse of 5^s modulo 2^128 as dwords: index (s<<1) low, (s<<1)|1 high, s in [0, 34].
+static inline uint64_t inv5pow_128(int i) { return (uint64_t)INV5POW_128[i & 127]; }
+// The Moller & Granlund Alg. 2 seed floor((2^19 - 3*2^8) / (256 + i)), i in [0, 255].
+static inline uint64_t recip_v0(int i) { return (uint64_t)RECIP_V0[i & 255]; }
+
 // The 5^k reciprocal tables for the recipmul divPow10 kernels live alongside
 // their kernels (DivPow10RecipMul128.c, DivPow10RecipMul256Tables.h) per D45/D47.
 
