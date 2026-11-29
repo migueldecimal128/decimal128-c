@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
-// Exercises the canonical hash key: values equal under d128_isEqual have equal
-// keys (cohort members, both zeros), every NaN has one key, and the stripped
-// key matches an independent reference across one- and two-word coefficients.
+// Exercises d128_hash64 and the canonical hash key it is built on: values equal
+// under d128_isEqual hash equal (cohort members, both zeros), every NaN hashes
+// alike, d128_hash64 is a fixed function of the value, and the stripped key
+// matches an independent reference across one- and two-word coefficients.
 
 #include "wrapper_test.h"
 
@@ -27,12 +28,14 @@ static void test_hashEqualValuesHashEqual(void) {
     for (int g = 0; g < GROUPS; g++) {
         D128 first = dec(groups[g][0]);
         HashKey k0 = d128_hashKey(first);
+        uint64_t h0 = d128_hash64(first);
         for (int i = 1; groups[g][i] != NULL; i++) {
             D128 d = dec(groups[g][i]);
             if (!d128_isNAN(first)) {
                 CHECK(d128_isEqual(first, d), "test premise: %s != %s", groups[g][0], groups[g][i]);
             }
             CHECK(hashKey_equal(d128_hashKey(d), k0), "key %s != key %s", groups[g][i], groups[g][0]);
+            CHECK(d128_hash64(d) == h0, "hash %s != hash %s", groups[g][i], groups[g][0]);
         }
         for (int e = 0; e < g; e++) {
             CHECK(!hashKey_equal(keys[e], k0), "group %s shares a key with group %s", groups[g][0], groups[e][0]);
@@ -97,8 +100,31 @@ static void test_hashKeyMatchesReference(void) {
 static void test_hashDistinguishesSignAndExponent(void) {
     static const char *const pairs[][2] = {{"1", "-1"}, {"1", "10"}, {"Inf", "-Inf"}, {"Inf", "NaN"}, {"0", "NaN"}, {"1E-6176", "0"}};
     for (size_t i = 0; i < sizeof(pairs) / sizeof(pairs[0]); i++) {
+        CHECK(d128_hash64(dec(pairs[i][0])) != d128_hash64(dec(pairs[i][1])), "%s and %s hash alike", pairs[i][0],
+              pairs[i][1]);
         CHECK(!hashKey_equal(d128_hashKey(dec(pairs[i][0])), d128_hashKey(dec(pairs[i][1]))), "%s and %s have one key",
               pairs[i][0], pairs[i][1]);
+    }
+}
+
+// d128_hash64 is unseeded: a fixed function of the value, the same in every
+// process and build. These pinned values catch a change to the mixing.
+static void test_hash64IsFixed(void) {
+    static const struct {
+        const char *text;
+        uint64_t hash;
+    } pins[] = {
+        {"1", UINT64_C(0x5AB63AD545355D6A)},
+        {"-1", UINT64_C(0x65C14DD919AD0E1F)},
+        {"0", UINT64_C(0x0000000000000000)},
+        {"Inf", UINT64_C(0x3ABF2A20650683E7)},
+        {"NaN", UINT64_C(0x47900468A8F01875)},
+        {"9999999999999999999999999999999999E-6176", UINT64_C(0x6207159FCDB51949)},
+    };
+    for (size_t i = 0; i < sizeof(pins) / sizeof(pins[0]); i++) {
+        uint64_t h = d128_hash64(dec(pins[i].text));
+        CHECK(h == pins[i].hash, "%s: hash 0x%016llX, want 0x%016llX", pins[i].text, (unsigned long long)h,
+              (unsigned long long)pins[i].hash);
     }
 }
 
@@ -106,5 +132,6 @@ int main(void) {
     test_hashEqualValuesHashEqual();
     test_hashKeyMatchesReference();
     test_hashDistinguishesSignAndExponent();
+    test_hash64IsFixed();
     return finish("test_hash");
 }

@@ -43,6 +43,12 @@ typedef struct HashKey {
 // `d128_isEqual(x, y)`, or both are NaN.
 HashKey d128_hashKey(D128 x);
 
+// Returns a 64-bit hash of `x` consistent with IEEE equality: equal hashes when
+// `d128_isEqual(x, y)`, and one hash for every NaN. It is a fixed function of
+// the value (unseeded, the same in every process): the four fields of
+// `d128_hashKey(x)` mixed by the murmur3 64-bit finalizer.
+uint64_t d128_hash64(D128 x);
+
 // Whether two keys are equal, field by field.
 static inline bool hashKey_equal(HashKey a, HashKey b) {
     return (a.coeffDw0 == b.coeffDw0) && (a.coeffDw1 == b.coeffDw1) && (a.exp == b.exp) && (a.tag == b.tag);

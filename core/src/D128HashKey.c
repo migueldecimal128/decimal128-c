@@ -98,3 +98,24 @@ HashKey d128_hashKey(D128 x) {
     Stripped128StripCount ss = strip_s128sc_128(cDw0, cDw1, 33);
     return hashKeyOf(ss.strippedDw0, ss.strippedDw1, exp + ss.stripCount, tag);
 }
+
+// The murmur3 64-bit finalizer: every input bit affects every output bit.
+static inline uint64_t fmix64(uint64_t h) {
+    h ^= h >> 33;
+    h *= UINT64_C(0xFF51AFD7ED558CCD);
+    h ^= h >> 33;
+    h *= UINT64_C(0xC4CEB9FE1A85EC53);
+    h ^= h >> 33;
+    return h;
+}
+
+// The key's four fields are folded in order, each into the running state and
+// then mixed: the coefficient low word, the high word, and the exponent and the
+// tag packed into one word (the exponent's 32 bits above the tag's).
+uint64_t d128_hash64(D128 x) {
+    HashKey k = d128_hashKey(x);
+    uint64_t expTag = ((uint64_t)(uint32_t)k.exp << 32) | (uint32_t)k.tag;
+    uint64_t h = fmix64((uint64_t)k.coeffDw0);
+    h = fmix64(h ^ (uint64_t)k.coeffDw1);
+    return fmix64(h ^ expTag);
+}
