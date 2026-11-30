@@ -23,9 +23,14 @@ D128 d128_add05Up_ctxnull(D128 x, D128 y, Context *ctxnull);
 
 PRIM_ALWAYS_INLINE D128 d128_add_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
 
-// The ties-to-even add past its first path, in one frame (D128ArithAdd.c, the body in
-// AddSubTte.h; GoUbdKernelGapWorkOrder.md L4, L5).
+// The ties-to-even add past its first path: the word paths, in a frameless leaf
+// (D128ArithAdd.c, the body in AddSubTte.h; GoUbdKernelGapWorkOrder.md L4, L5).
+// Everything else goes on to d128_add_rest_tte.
 D128 d128_add_slow_tte(D128 x, D128 y);
+
+// The ties-to-even add past its word paths, in one frame (D128ArithAdd.c, the body in
+// AddSubTte.h).
+D128 d128_add_rest_tte(D128 x, D128 y);
 
 // The ties-to-even add without a context. One exponent and one sign, coefficients of
 // one word: the sum and its carry into x's high word, inline in the caller as C's

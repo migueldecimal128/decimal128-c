@@ -163,9 +163,16 @@ D128 subMagUnalignedFnzFnz_rnd_ctxnull(bool zSign, D128 m, D128 s, Round roundin
     return finalizeAddSubFnz_128_ctxnull(zSign, qAlign, zCoeff, residue, rounding, ctxnull);
 }
 
-// d128_subtract_slow_tte: the shared ties-to-even body (AddSubTte.h), in one frame.
+// d128_subtract_slow_tte: the shared ties-to-even word paths (AddSubTte.h), a frameless
+// leaf.
 PRIM_NOINLINE D128 d128_subtract_slow_tte(D128 x, D128 y) {
     return addSub_slow_tte(x, y, true);
+}
+
+// d128_subtract_rest_tte: the shared ties-to-even body past the word paths (AddSubTte.h),
+// in one frame.
+PRIM_NOINLINE D128 d128_subtract_rest_tte(D128 x, D128 y) {
+    return addSub_rest_tte(x, y, true);
 }
 
 PRIM_NOINLINE D128 d128_subtract05Up_ctxnull(D128 x, D128 y, Context *ctxnull) {

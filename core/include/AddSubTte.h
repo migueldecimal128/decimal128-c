@@ -3,10 +3,12 @@
 #define DECIMAL128C_CORE_ADDSUBTTE_H
 
 // The ties-to-even add and subtract without a context past their inline first path
-// (GoUbdKernelGapWorkOrder.md L4, L5): one body, force-inlined into
-// d128_add_slow_tte (D128ArithAdd.c) and d128_subtract_slow_tte (D128ArithSub.c). Go
-// writes the body twice (its inliner stops at cost 80); C shares it. Internal to the
-// core: include only from those two files.
+// (GoUbdKernelGapWorkOrder.md L4, L5), in two bodies. addSub_slow_tte, the word
+// paths, is force-inlined into d128_add_slow_tte (D128ArithAdd.c) and
+// d128_subtract_slow_tte (D128ArithSub.c); addSub_rest_tte, everything past them, into
+// d128_add_rest_tte and d128_subtract_rest_tte. Go writes the body twice (its inliner
+// stops at cost 80); C shares it. Internal to the core: include only from those two
+// files.
 //
 // The word paths take two finite operands with one-word coefficients (their high
 // words hold no coefficient bits, which also excludes the specials): one exponent
@@ -15,13 +17,13 @@
 // the other added or subtracted: no magnitude comparison and no digit count. The
 // result is at the smaller exponent, the preferred one, so it is exact; one that
 // needs 35 digits or more (it would round) goes on. An exact cancellation is +0, as
-// rounding ties to even gives. Then coefficients of up to two words at one
-// exponent: the two-word sum, or the two-word difference chosen by selects, which
-// cannot reach 10^34. Then those whose exponents are close enough that the scaled
-// operand still has at most 34 digits: the same arithmetic in two words, also exact. Then the rounding case (L5). Everything else
-// goes to the general slow entry, which gets y itself: a NaN y never reaches the
-// paths here (its high word holds coefficient bits), so subtract's flip of y's sign
-// never changes which NaN is returned.
+// rounding ties to even gives.
+//
+// Everything else is one tail call to d128_add_rest_tte or d128_subtract_rest_tte, a
+// frame of its own: the word paths need no callee-saved registers, so the slow
+// entries stay frameless leaves and do not pay the general body's register saves
+// (DecimalAnnexComparisonWorkOrder.md §3.2). On same-exponent data the word paths
+// are most of the slow-path traffic.
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -106,6 +108,22 @@ PRIM_ALWAYS_INLINE D128 addSub_slow_tte(D128 x, D128 y, bool isSub) {
             }
         }
     }
+    return (isSub) ? d128_subtract_rest_tte(x, y) : d128_add_rest_tte(x, y);
+}
+
+// The ties-to-even add and subtract past the word paths of addSub_slow_tte: one body,
+// force-inlined into d128_add_rest_tte and d128_subtract_rest_tte. isSub flips y's
+// sign, as there. First coefficients of up to two words at one exponent: the two-word
+// sum, or the two-word difference chosen by selects, which cannot reach 10^34. Then
+// those whose exponents are close enough that the scaled operand still has at most 34
+// digits: the same arithmetic in two words, also exact. Then the rounding case (L5).
+// Everything else goes to the general slow entry, which gets y itself: a NaN y never
+// reaches the paths here (its high word holds coefficient bits), so subtract's flip of
+// y's sign never changes which NaN is returned.
+PRIM_ALWAYS_INLINE D128 addSub_rest_tte(D128 x, D128 y, bool isSub) {
+    int64_t xh = x.ubdHi64;
+    int64_t yh = (isSub) ? (y.ubdHi64 ^ ADDSUB_TTE_SIGN) : y.ubdHi64;
+    uint64_t z;
     if (bothFinite(x, y)) {
         // Coefficients of up to two words, exponents close enough that the one
         // with the larger exponent, scaled to the other's, still has at most 34

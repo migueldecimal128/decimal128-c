@@ -28,9 +28,14 @@ D128 subMagUnalignedFnzFnz_rnd_ctxnull(bool zSign, D128 m, D128 s, Round roundin
 
 PRIM_ALWAYS_INLINE D128 d128_subtract_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
 
-// The ties-to-even subtract past its first path, in one frame (D128ArithSub.c, the
-// body in AddSubTte.h; GoUbdKernelGapWorkOrder.md L4, L5).
+// The ties-to-even subtract past its first path: the word paths, in a frameless leaf
+// (D128ArithSub.c, the body in AddSubTte.h; GoUbdKernelGapWorkOrder.md L4, L5).
+// Everything else goes on to d128_subtract_rest_tte.
 D128 d128_subtract_slow_tte(D128 x, D128 y);
+
+// The ties-to-even subtract past its word paths, in one frame (D128ArithSub.c, the
+// body in AddSubTte.h).
+D128 d128_subtract_rest_tte(D128 x, D128 y);
 
 // The ties-to-even subtract without a context: d128_add_tte with y's sign flipped
 // (x - y = x + (-y)). One exponent, opposite signs, coefficients of one word: the
