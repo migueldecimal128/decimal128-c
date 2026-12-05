@@ -89,9 +89,11 @@ static void check(const char *source, const char *const *files, int nfiles) {
 
 static void checkSource(const char *source) {
     int nfiles = rshared_fileCount(source);
-    const char *files[64];
-    for (int i = 0; i < nfiles && i < 64; i++) { files[i] = rshared_file(source, i); }
-    check(source, files, nfiles < 64 ? nfiles : 64);
+    const char **files = malloc((size_t)(nfiles > 0 ? nfiles : 1) * sizeof *files);
+    if (files == NULL) { fprintf(stderr, "test_rosetta_parsers: out of memory\n"); exit(2); }
+    for (int i = 0; i < nfiles; i++) { files[i] = rshared_file(source, i); }
+    check(source, files, nfiles);
+    free(files);
 }
 
 static void test_fptestParserEmitsCanonicalCases(void) { checkSource("fptest"); }

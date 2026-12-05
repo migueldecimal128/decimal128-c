@@ -18,7 +18,7 @@
 // or a row of this runner and source never run, is a mismatch
 // (ROSETTA-MISMATCH ...). The runner is rshared_runner().
 
-#define RREP_MAX_FILES 256
+#define RREP_MAX_FILES 1024
 
 typedef struct {
     const char *source;
