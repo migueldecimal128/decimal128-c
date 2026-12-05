@@ -5,8 +5,11 @@
 #include "Compiler.h"           // PRIM_NOINLINE
 #include "D128Constants.h"      // ascii_*
 #include "IntegerParsePrint.h"  // u128ToASCII, u64ToASCII, uIntToASCII, renderTailDigitsBeforeIndex
+#include "Tier0.h"              // umulHi_64_64x64
 #include "U128Arith.h"          // isZero_bool_128, cmp_int_128x128
 #include "Verify.h"
+
+#include <string.h> // memcpy (lane store)
 
 static int d128ToString(D128 x, int formatStyle, char *out);
 static int toNonFiniteString(D128 x, uint8_t *ascii);
@@ -47,7 +50,146 @@ static int copyLiteral(uint8_t *ascii, const char *s) {
     return n;
 }
 
+// ---- 64-bit coefficient fast path ----
+//
+// Plain output (an integer, or digits with a decimal point and no exponent) of a finite
+// value whose coefficient fits in 64 bits (at most 20 digits) is written straight into
+// `out` with 8-byte word stores. The coefficient becomes up to three 8-digit lanes held
+// in registers: l0 (top, at most 4 digits), l1, l2 (low 8 digits), read as a
+// 24-character, zero-padded digit string. A lane is one 64-bit word whose bytes are
+// ASCII digits, first digit in the low byte. Any 8-character window of the digit
+// string is a funnel shift across two lanes, so nothing is read back from memory. Each
+// store may write up to 7 bytes past the characters it owns; the next store or the NUL
+// overwrites them. The furthest byte written is out[31], inside the 64-byte `out`
+// contract. Everything else goes to d128ToString.
+
+#define LANE_DIGIT_ZEROS UINT64_C(0x3030303030303030)
+#define LANE_ZERO_POINT_ZEROS UINT64_C(0x3030303030302E30) // "0.000000"
+#define M_U64_DIV_1E4_LANE UINT64_C(0x346DC5D63886594B)
+#define M_U64_DIV_1E8_LANE UINT64_C(0xABCC77118461CEFD)
+#define LANE_1E8 UINT64_C(100000000)
+
+// Writes the 8 bytes of `lane` to p[0..7], low byte first, on any host byte order.
+static inline void storeLane(char *p, uint64_t lane) {
+#if defined(__BYTE_ORDER__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
+    lane = __builtin_bswap64(lane);
+#endif
+    memcpy(p, &lane, 8);
+}
+
+// v < 1e8 -> its 8 decimal digits as one lane. Splits by 1e4 (multiply-high), then
+// divides every packed group by 100 and by 10 at once (multiply-shift-mask).
+static inline uint64_t render8Lane(uint64_t v) {
+    uint64_t hi = (uint64_t)umulHi_64_64x64((int64_t)v, (int64_t)M_U64_DIV_1E4_LANE) >> 11;
+    uint64_t x = hi | ((v - hi * 10000) << 32);
+    uint64_t y = ((x * 10486) >> 20) & UINT64_C(0x0000007F0000007F);
+    x = y | ((x - y * 100) << 16);
+    uint64_t z = ((x * 103) >> 10) & UINT64_C(0x000F000F000F000F);
+    return (z | ((x - z * 10) << 8)) | LANE_DIGIT_ZEROS;
+}
+
+typedef struct {
+    uint64_t l0;
+    uint64_t l1;
+    uint64_t l2;
+} Lanes64;
+
+// Builds only the lanes `u` needs: one below 1e8, two below 1e16, else three.
+static inline Lanes64 u64ToLanes(uint64_t u) {
+    Lanes64 r = { 0, 0, 0 };
+    if (u < LANE_1E8) {
+        r.l2 = render8Lane(u);
+    } else if (u < LANE_1E8 * LANE_1E8) {
+        uint64_t q1 = (uint64_t)umulHi_64_64x64((int64_t)u, (int64_t)M_U64_DIV_1E8_LANE) >> 26;
+        r.l2 = render8Lane(u - q1 * LANE_1E8);
+        r.l1 = render8Lane(q1);
+    } else {
+        uint64_t q1 = (uint64_t)umulHi_64_64x64((int64_t)u, (int64_t)M_U64_DIV_1E8_LANE) >> 26;
+        r.l2 = render8Lane(u - q1 * LANE_1E8);
+        uint64_t q2 = (uint64_t)umulHi_64_64x64((int64_t)q1, (int64_t)M_U64_DIV_1E8_LANE) >> 26;
+        r.l1 = render8Lane(q1 - q2 * LANE_1E8);
+        r.l0 = render8Lane(q2);
+    }
+    return r;
+}
+
+// The 8 characters starting at position p (0..23) of the 24-character digit string.
+static inline uint64_t laneWindow(Lanes64 lanes, int p) {
+    int k = p >> 3;
+    int r = (p & 7) << 3;
+    uint64_t a = (k == 0) ? lanes.l0 : ((k == 1) ? lanes.l1 : lanes.l2);
+    uint64_t b = (k == 0) ? lanes.l1 : ((k == 1) ? lanes.l2 : 0);
+    return (a >> r) | ((b << (56 - r)) << 8);
+}
+
+// Integer output of coefficient u (sign length s): writes out and the NUL, returns the length.
+static int toIntegerString64(int s, uint64_t u, char *out) {
+    int n = digitLen_int_128((int64_t)u, 0);
+    if (n == 0) {
+        n = 1;
+    }
+    Lanes64 lanes = u64ToLanes(u);
+    int p = 24 - n;
+    int j = 0;
+    while (j < n) {
+        storeLane(out + s + j, laneWindow(lanes, p + j));
+        j += 8;
+    }
+    out[s + n] = '\0';
+    return s + n;
+}
+
+// Decimal-point output of an n-digit coefficient u with f digits after the point
+// (f - n <= 5; f <= 6 when n is 0): writes out and the NUL, returns the length.
+static int toDecimalPointString64(int s, uint64_t u, int n, int f, char *out) {
+    Lanes64 lanes = u64ToLanes(u);
+    int p = 24 - n;
+    if (n > f) {
+        int ip = n - f;
+        int j = 0;
+        while (j < ip) {
+            storeLane(out + s + j, laneWindow(lanes, p + j));
+            j += 8;
+        }
+        out[s + ip] = (char)ascii_dot;
+        int at = s + ip + 1;
+        j = 0;
+        while (j < f) {
+            storeLane(out + at + j, laneWindow(lanes, p + ip + j));
+            j += 8;
+        }
+        out[s + n + 1] = '\0';
+        return s + n + 1;
+    }
+    // "0." then f - n zeros, then the n digits: one prefix word, digits stored over its tail.
+    storeLane(out + s, LANE_ZERO_POINT_ZEROS);
+    int at = s + 2 + (f - n);
+    int j = 0;
+    while (j < n) {
+        storeLane(out + at + j, laneWindow(lanes, p + j));
+        j += 8;
+    }
+    out[s + 2 + f] = '\0';
+    return s + 2 + f;
+}
+
 int d128_format(D128 x, int formatStyle, char *out) {
+    if ((formatStyle == FORMAT_AUTO || formatStyle == FORMAT_ENGINEERING) && d128_isFIN(x)) {
+        U128 c = d128_u128(x);
+        if (c.dw1 == 0) {
+            int s = (d128_signFlag(x)) ? 1 : 0;
+            out[0] = (char)ascii_minus;
+            int qExp = d128_qExp(x);
+            if (qExp == 0) {
+                return toIntegerString64(s, (uint64_t)c.dw0, out);
+            }
+            int n = digitLen_int_128(c.dw0, 0);
+            int eExp = qExp + ((n == 0) ? 0 : n - 1);
+            if (qExp < 0 && eExp >= MIN_PLAIN_EXPONENT) {
+                return toDecimalPointString64(s, (uint64_t)c.dw0, n, -qExp, out);
+            }
+        }
+    }
     return d128ToString(x, formatStyle, out);
 }
 
