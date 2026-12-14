@@ -3,10 +3,16 @@
 #define DECIMAL128C_CORE_D128LOGBSCALEB_H
 
 #include <stdbool.h>
+#include <stddef.h> // NULL
 #include <stdint.h>
 
+#include "Compiler.h" // PRIM_ALWAYS_INLINE
 #include "Context.h"
 #include "D128.h"
+#include "Flags.h"
+#include "PrimitiveTables.h" // pow10_128_dw0, recip5_64_m, recip5_64_s
+#include "Round.h"
+#include "U128Arith.h"       // mul_128_64x64
 
 // IEEE 754-2019 Section 5.3.3 logB and scaleB, Section 5.7.3 sameQuantum, the
 // quantum-exponent query, and Section 5.3.2 quantize. logB(x) returns the adjusted
@@ -47,10 +53,66 @@ bool d128_isSameQuantum(D128 x, D128 other);
 int64_t d128_quantumInt_ctxnull(D128 x, Context *ctxnull);
 
 // quantize(x, y): x rescaled to the quantum (encoded exponent) of y, keeping
-// x's sign (IEEE 754-2019 Section 5.3.2). The general body.
-D128 d128_quantize_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
-D128 d128_quantize_tte(D128 x, D128 y);
-D128 d128_quantize_rnd(D128 x, D128 y, Round rnd);
-D128 d128_quantize_ctx(D128 x, D128 y, Context *ctx);
+// x's sign (IEEE 754-2019 Section 5.3.2). The general body, out of line: every
+// case the one-word entry below does not take.
+D128 d128_quantize_slow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
+
+// quantize(x, y), its one-word entry inline in the caller as the add and multiply
+// entries are. It takes x finite with a coefficient below 2^64 (which excludes the
+// non-finite values, whose coefficient bits are set), y finite at a quantum of
+// -6143 or more (so the result cannot be subnormal), and a change of quantum of
+// at most 19 digits. To a coarser quantum the coefficient is divided by 10^k with
+// one reciprocal multiply and rounded in the direction given, inexact signaled
+// when digits are dropped; to a finer one it is multiplied by 10^k when the
+// product stays below 2^112, so below 10^34. Round05Up and every other case go to
+// d128_quantize_slow_rnd_ctxnull.
+PRIM_ALWAYS_INLINE D128 d128_quantize_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
+    int qTarget = d128_qExp(y);
+    int delta = d128_qExp(x) - qTarget;
+    if (d128_hi49(x) == 0 && qTarget >= -6143 && (unsigned)(delta + 19) <= 38) {
+        bool sign = d128_signFlag(x);
+        uint64_t c = (uint64_t)x.ubdLo64;
+        if (delta < 0) {
+            int k = -delta;
+            uint64_t d = (uint64_t)pow10_128_dw0(k);
+            U128 m = mul_128_64x64((int64_t)(c >> k), (int64_t)recip5_64_m(k));
+            uint64_t q = (uint64_t)m.dw1 >> recip5_64_s(k);
+            uint64_t r = c - q * d;
+            uint64_t half = d >> 1;
+            bool up;
+            switch (rounding) {
+            case ROUND_TIES_TO_EVEN:    up = r > half || (r == half && (q & 1)); break;
+            case ROUND_TIES_TO_AWAY:    up = r >= half && r != 0; break;
+            case ROUND_TOWARD_ZERO:     up = false; break;
+            case ROUND_TOWARD_POSITIVE: up = r != 0 && !sign; break;
+            case ROUND_TOWARD_NEGATIVE: up = r != 0 && sign; break;
+            case ROUND_AWAY_FROM_ZERO:  up = r != 0; break;
+            default: return d128_quantize_slow_rnd_ctxnull(x, y, rounding, ctxnull);
+            }
+            q += up; // q <= (2^64 - 1) / 10 + 1: no carry out of the word
+            if (r != 0 && ctxnull != NULL) {
+                flags_set(ctxnull->flags, EXC754_INEXACT);
+            }
+            return d128_fromSignQExpCoeff(sign, qTarget, fromLoHi_128_64x64((int64_t)q, 0));
+        }
+        U128 p = mul_128_64x64((int64_t)c, pow10_128_dw0(delta));
+        if (((uint64_t)p.dw1 >> 48) == 0) {
+            return d128_fromSignQExpCoeff(sign, qTarget, p);
+        }
+    }
+    return d128_quantize_slow_rnd_ctxnull(x, y, rounding, ctxnull);
+}
+
+PRIM_ALWAYS_INLINE D128 d128_quantize_tte(D128 x, D128 y) {
+    return d128_quantize_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
+}
+
+PRIM_ALWAYS_INLINE D128 d128_quantize_rnd(D128 x, D128 y, Round rnd) {
+    return d128_quantize_rnd_ctxnull(x, y, rnd, NULL);
+}
+
+PRIM_ALWAYS_INLINE D128 d128_quantize_ctx(D128 x, D128 y, Context *ctx) {
+    return d128_quantize_rnd_ctxnull(x, y, ctx->round, ctx);
+}
 
 #endif

@@ -86,28 +86,18 @@ int64_t d128_quantumInt_ctxnull(D128 x, Context *ctxnull) {
 // comes from a valid operand, and the coefficient either shrinks (coarser)
 // or is checked against precision up front (finer).
 //
-// `_rnd_ctxnull` is the canonical body (rounding as a value, sink optional);
-// the `_tte` / `_rnd` / `_ctx` rungs below forward into it -- the same factoring
-// as `d128_divide_*` (D128ArithDiv). `quantize` is the sole rounding op with a
-// `_rnd` form; the non-rounding neighbours (scaleB/logB/...) keep bare `_ctxnull`.
-D128 d128_quantize_tte(D128 x, D128 y) {
-    return d128_quantize_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
-}
-
-D128 d128_quantize_rnd(D128 x, D128 y, Round rnd) {
-    return d128_quantize_rnd_ctxnull(x, y, rnd, NULL);
-}
-
-D128 d128_quantize_ctx(D128 x, D128 y, Context *ctx) {
-    return d128_quantize_rnd_ctxnull(x, y, ctx->round, ctx);
-}
-
-D128 d128_quantize_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
+// This is the general body (rounding as a value, sink optional). The one-word
+// entry `d128_quantize_rnd_ctxnull` and its `_tte` / `_rnd` / `_ctx` rungs are
+// inline in D128LogBScaleB.h and come here for every other case -- the same
+// factoring as the add and multiply entries. `quantize` is the sole rounding op
+// with a `_rnd` form; the non-rounding neighbours (scaleB/logB/...) keep bare
+// `_ctxnull`.
+D128 d128_quantize_slow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
     if (rounding == ROUND_05_UP) {
         // Cold route: toward zero, then fix the last digit (Round05Up.h).
         Flags local = flags_make();
         Context tz = context_make(ROUND_TOWARD_ZERO, &local);
-        D128 t = d128_quantize_rnd_ctxnull(x, y, ROUND_TOWARD_ZERO, &tz);
+        D128 t = d128_quantize_slow_rnd_ctxnull(x, y, ROUND_TOWARD_ZERO, &tz);
         return round05Up_finish_ctxnull(t, &local, ctxnull);
     }
     if (d128_isNAN(x) || d128_isNAN(y)) {
