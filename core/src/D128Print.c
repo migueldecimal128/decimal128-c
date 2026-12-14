@@ -4,7 +4,7 @@
 #include "CalcBitLenDigitLen.h" // digitLen_int_128, digitLen_int_32
 #include "Compiler.h"           // PRIM_NOINLINE
 #include "D128Constants.h"      // ascii_*
-#include "IntegerParsePrint.h"  // u128ToASCII, u64ToASCII, uIntToASCII, renderTailDigitsBeforeIndex
+#include "IntegerParsePrint.h"  // u128ToASCII
 #include "QuadTab.h"            // quadTab
 #include "PrimitiveTables.h"    // pow10_128_dw0
 #include "Tier0.h"              // umulHi_64_64x64
@@ -383,6 +383,16 @@ static int toDecimalPointString(bool sign, int qExp, U128 u128, int digitLen, ui
     return totalLen;
 }
 
+// Writes the n digits (1 to 4) of an exponent magnitude e < 10^4 to p[0..n-1]: one
+// QUAD_TAB entry, its leading zeros shifted out, in one 4-byte store. The store's last
+// 4 - n bytes land past the digits; every caller writes the exponent last, at the end
+// of the string, into d128ToString's 64-byte buffer (the longest string is 42 bytes),
+// so they are inside it and never read.
+static inline void putExponentDigits(uint8_t *p, int e, int n) {
+    verify("", e < 10000 && n >= 1 && n <= 4);
+    storeFour((char *)p, quadTab((uint64_t)e) >> (8 * (4 - n)));
+}
+
 static int toExponentialString(bool sign, int eExp, U128 u128, int digitLen,
                                uint8_t *ascii) {
     int eExpMask = eExp >> 31;
@@ -406,7 +416,7 @@ static int toExponentialString(bool sign, int eExp, U128 u128, int digitLen,
     int iE = signLen + decimalPointLen + printedDigitLen;
     ascii[iE] = ascii_E;
     ascii[iE + 1] = expSignByte;
-    renderTailDigitsBeforeIndex(expDigitLen, (int64_t)eExpAbs, ascii, totalLen);
+    putExponentDigits(ascii + totalLen - expDigitLen, eExpAbs, expDigitLen);
     return totalLen;
 }
 
@@ -479,7 +489,7 @@ static int toEngineeringString(bool sign, int eExp, U128 u128, int digitLen,
     if (adjustedExp != 0) {
         ascii[i] = ascii_E;
         ascii[i + 1] = expSign;
-        uIntToASCII(expDigitLen, adjustedExpAbs, ascii, i + 1 + expSignLen);
+        putExponentDigits(ascii + i + 1 + expSignLen, adjustedExpAbs, expDigitLen);
     }
     return totalLen;
 }
@@ -503,7 +513,7 @@ static int toCoefficientQExpString(bool sign, int qExp, U128 u128, int digitLen,
     i += 1;
     ascii[i] = expSignByte;
     i += expSignLen;
-    u64ToASCII(expDigitLen, (int64_t)qExpAbs, ascii, i);
+    putExponentDigits(ascii + i, qExpAbs, expDigitLen);
     i += expDigitLen;
     verify("", i == totalLen);
     return totalLen;
