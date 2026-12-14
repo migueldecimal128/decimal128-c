@@ -5,13 +5,13 @@
 
 #include "Finalize.h"    // finalize_128_ctxnull
 #include "InvalidCause.h"
-#include "Mp.h"          // mp_compound128
+#include "MultiPrecisionPowers.h"          // multiPrecisionCompound128
 #include "U128Arith.h"   // fromLoHi_128_64x64
 #include "Round05Up.h"
 
 // IEEE 754-2019 §9.2 compound(x, n) = (1+x)^n, Go's math/decimal Compound:
 // the special cases and the exact powers decided from the coefficients, and
-// the rest computed in multiple precision (Mp.c) and rounded once, so that the
+// the rest computed in multiple precision (MultiPrecisionPowers.c) and rounded once, so that the
 // results are Go's bit for bit under ties to even. Go rounds only to nearest
 // with ties to even; the other rounding directions round the same 37 digits
 // and sticky bit, which serve any direction. The flags are decimal128-c's: an
@@ -32,7 +32,7 @@ D128 d128_compound_rnd_ctxnull(D128 x, int n, Round rounding, Context *ctxnull) 
         D128 t = d128_compound_rnd_ctxnull(x, n, ROUND_TOWARD_ZERO, &tz);
         return round05Up_finish_ctxnull(t, &local, ctxnull);
     }
-    MpDec dx = {MP_FINITE, d128_signFlag(x), {0, 0}, 0};
+    UnpackedDecimal dx = {UNPACKED_FINITE, d128_signFlag(x), {0, 0}, 0};
     if (d128_isNAN(x)) {
         // compound(x, 0) is 1 for a quiet NaN (IEEE 754-2019 §9.2).
         if (n == 0 && d128_isQNAN(x)) {
@@ -41,28 +41,28 @@ D128 d128_compound_rnd_ctxnull(D128 x, int n, Round rounding, Context *ctxnull) 
         return ctxNanOperand1_ctxnull(ctxnull, x);
     }
     if (d128_isINF(x)) {
-        dx.kind = MP_INF;
+        dx.kind = UNPACKED_INFINITY;
     } else {
         U128 c = d128_u128(x);
-        dx.c.lo = (uint64_t)c.dw0;
-        dx.c.hi = (uint64_t)c.dw1;
-        dx.e = d128_qExp(x);
+        dx.coefficient.lo = (uint64_t)c.dw0;
+        dx.coefficient.hi = (uint64_t)c.dw1;
+        dx.exponent = d128_qExp(x);
     }
-    MpResult r = mp_compound128(dx, n);
-    switch (r.d.kind) {
-    case MP_NAN:
+    UnroundedResult r = multiPrecisionCompound128(dx, n);
+    switch (r.value.kind) {
+    case UNPACKED_NAN:
         return ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_COMPOUND_X_LT_NEG_ONE, D128_QNAN0);
-    case MP_INF:
-        if (dx.kind == MP_FINITE) {
+    case UNPACKED_INFINITY:
+        if (dx.kind == UNPACKED_FINITE) {
             return ctxSignalDivByZero_ctxnull(ctxnull, false); // (1 + -1)^(n<0)
         }
         return D128_POS_INFINITY; // (1 + inf)^(n>0)
     default:
         break;
     }
-    U128 c = fromLoHi_128_64x64((int64_t)r.d.c.lo, (int64_t)r.d.c.hi);
+    U128 c = fromLoHi_128_64x64((int64_t)r.value.coefficient.lo, (int64_t)r.value.coefficient.hi);
     // c has 37 digits when sticky is set, so the rounding drops at least three
     // and the fraction below c's last digit only breaks a tie among them.
-    return finalize_128_ctxnull(r.d.neg, r.d.e, c, r.sticky ? RESIDUE_LT_HALF : RESIDUE_EXACT, rounding,
+    return finalize_128_ctxnull(r.value.negative, r.value.exponent, c, r.sticky ? RESIDUE_LT_HALF : RESIDUE_EXACT, rounding,
                                 ctxnull);
 }

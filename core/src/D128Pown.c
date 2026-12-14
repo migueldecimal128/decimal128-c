@@ -9,14 +9,14 @@
 #include "D48Fma.h"          // d48_fma
 #include "D48LogConstants.h" // D48_LOG1P_WEIGHTS
 #include "Finalize.h"        // finalize_128_ctxnull
-#include "Mp.h"              // mp_pown128
+#include "MultiPrecisionPowers.h"              // multiPrecisionPown128
 #include "PrimitiveTables.h" // pow10_128_dw0/dw1
 #include "U128Arith.h"       // fromLoHi_128_64x64
 #include "Round05Up.h"
 
 // IEEE 754-2019 §9.2 pown(x, n) = x^n, Go's math/decimal Pown: the special
 // cases and the exact powers decided from the coefficients, and the rest
-// computed in multiple precision (Mp.c) and rounded once, so that the results
+// computed in multiple precision (MultiPrecisionPowers.c) and rounded once, so that the results
 // are Go's bit for bit under ties to even. Go rounds only to nearest with ties
 // to even; the other rounding directions round the same 37 digits and sticky
 // bit, which serve any direction. The flags are decimal128-c's: zero to a
@@ -58,26 +58,26 @@ D128 d128_pown_rnd_ctxnull(D128 x, int n, Round rounding, Context *ctxnull) {
             break;
         }
     }
-    MpDec dx = {MP_FINITE, d128_signFlag(x), {0, 0}, 0};
+    UnpackedDecimal dx = {UNPACKED_FINITE, d128_signFlag(x), {0, 0}, 0};
     if (d128_isINF(x)) {
-        dx.kind = MP_INF;
+        dx.kind = UNPACKED_INFINITY;
     } else {
         U128 c = d128_u128(x);
-        dx.c.lo = (uint64_t)c.dw0;
-        dx.c.hi = (uint64_t)c.dw1;
-        dx.e = d128_qExp(x);
+        dx.coefficient.lo = (uint64_t)c.dw0;
+        dx.coefficient.hi = (uint64_t)c.dw1;
+        dx.exponent = d128_qExp(x);
     }
-    MpResult r = mp_pown128(dx, n);
-    if (r.d.kind == MP_INF) {
-        if (dx.kind == MP_FINITE) {
-            return ctxSignalDivByZero_ctxnull(ctxnull, r.d.neg); // 0^(n<0)
+    UnroundedResult r = multiPrecisionPown128(dx, n);
+    if (r.value.kind == UNPACKED_INFINITY) {
+        if (dx.kind == UNPACKED_FINITE) {
+            return ctxSignalDivByZero_ctxnull(ctxnull, r.value.negative); // 0^(n<0)
         }
-        return d128_infinity(r.d.neg); // inf^(n>0)
+        return d128_infinity(r.value.negative); // inf^(n>0)
     }
-    U128 c = fromLoHi_128_64x64((int64_t)r.d.c.lo, (int64_t)r.d.c.hi);
+    U128 c = fromLoHi_128_64x64((int64_t)r.value.coefficient.lo, (int64_t)r.value.coefficient.hi);
     // c has 37 digits when sticky is set, so the rounding drops at least three
     // and the fraction below c's last digit only breaks a tie among them.
-    return finalize_128_ctxnull(r.d.neg, r.d.e, c, r.sticky ? RESIDUE_LT_HALF : RESIDUE_EXACT, rounding,
+    return finalize_128_ctxnull(r.value.negative, r.value.exponent, c, r.sticky ? RESIDUE_LT_HALF : RESIDUE_EXACT, rounding,
                                 ctxnull);
 }
 

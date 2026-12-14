@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-#ifndef DECIMAL128C_CORE_MP_H
-#define DECIMAL128C_CORE_MP_H
+#ifndef DECIMAL128C_CORE_MULTIPRECISIONPOWERS_H
+#define DECIMAL128C_CORE_MULTIPRECISIONPOWERS_H
 
 // A small multiple-precision binary floating-point arithmetic, and the
 // correctly rounded evaluation built on it: a port of Go's math/decimal
@@ -19,32 +19,34 @@
 // An unsigned 128-bit integer (Go's bid.Uint128).
 typedef struct {
     uint64_t lo, hi;
-} MpU128;
+} UnsignedInt128;
 
-// The kinds of a MpResult, as Go's bid.Kind.
-typedef enum { MP_FINITE = 0, MP_INF = 1, MP_NAN = 2 } MpKind;
+// The kinds of an UnpackedDecimal, as Go's bid.Kind.
+typedef enum { UNPACKED_FINITE = 0, UNPACKED_INFINITY = 1, UNPACKED_NAN = 2 } UnpackedKind;
 
-// An unpacked decimal (Go's dec): a finite one is (-1)^neg * c * 10^e.
+// An unpacked decimal (Go's dec): a finite one is (-1)^negative * coefficient *
+// 10^exponent.
 typedef struct {
-    MpKind kind;
-    bool neg;
-    MpU128 c;
-    int e;
-} MpDec;
+    UnpackedKind kind;
+    bool negative;
+    UnsignedInt128 coefficient;
+    int exponent;
+} UnpackedDecimal;
 
-// A value to be rounded (Go's result): for a finite one, (-1)^neg * (c + f) *
-// 10^e, with f zero unless sticky is set, and then strictly between 0 and 1.
+// A value to be rounded (Go's result): for a finite one, (-1)^negative *
+// (coefficient + f) * 10^exponent, with f zero unless sticky is set, and then
+// strictly between 0 and 1.
 typedef struct {
-    MpDec d;
+    UnpackedDecimal value;
     bool sticky;
-} MpResult;
+} UnroundedResult;
 
 // pown(x, n) = x^n for decimal128 (Go's pownDec): x is the unpacked operand,
 // not a NaN unless n is 0.
-MpResult mp_pown128(MpDec x, int64_t n);
+UnroundedResult multiPrecisionPown128(UnpackedDecimal x, int64_t n);
 
 // compound(x, n) = (1+x)^n for decimal128 (Go's compoundDec): x is the
 // unpacked operand, not a NaN unless n is 0.
-MpResult mp_compound128(MpDec x, int64_t n);
+UnroundedResult multiPrecisionCompound128(UnpackedDecimal x, int64_t n);
 
 #endif

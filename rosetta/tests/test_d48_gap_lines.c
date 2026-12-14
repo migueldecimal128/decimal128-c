@@ -7,7 +7,7 @@
 // C must give exactly the recorded D48 answer on every such line (bitwise: value
 // and cohort). A difference -- including a line C now gets right -- is a bug in
 // one of the ports. pown and compound are the exception: C computes them as Go's
-// math/decimal does (Mp.c), correctly rounded, not in D48, so on their lines C
+// math/decimal does (MultiPrecisionPowers.c), correctly rounded, not in D48, so on their lines C
 // must give the line's own result, the correct one, and never the D48 answer;
 // so must pow where it hands an integral y to pown.
 #include <stdbool.h>

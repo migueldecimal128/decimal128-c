@@ -53,7 +53,7 @@ add_library(core
     src/D128Pown.c
     src/D128Pow.c
     src/D128Compound.c
-    src/Mp.c
+    src/MultiPrecisionPowers.c
     src/D128Rootn.c
     src/D128LogP1ExpM1.c
     src/BasicFinance.c

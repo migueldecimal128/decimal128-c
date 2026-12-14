@@ -3,7 +3,7 @@
 #define DECIMAL128C_CORE_D128POWN_H
 
 // IEEE 754-2019 Section 9.2 pown(x, n): x raised to a signed integer power, as Go's
-// math/decimal Pown computes it (multiple precision, Mp.c), plus two helpers that
+// math/decimal Pown computes it (multiple precision, MultiPrecisionPowers.c), plus two helpers that
 // other operations share.
 
 #include <stdbool.h>
@@ -16,7 +16,7 @@
 #include "U128.h"
 
 // IEEE 754-2019 Section 9.2 pown(x, n): x raised to a signed integer power.
-// Correctly rounded: Go's math/decimal Pown (D128Pown.c, Mp.c).
+// Correctly rounded: Go's math/decimal Pown (D128Pown.c, MultiPrecisionPowers.c).
 D128 d128_pown_rnd_ctxnull(D128 x, int n, Round rounding, Context *ctxnull);
 D128 d128_pown_tte(D128 x, int n);
 D128 d128_pown_rnd(D128 x, int n, Round rnd);
