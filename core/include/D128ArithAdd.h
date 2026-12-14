@@ -70,6 +70,11 @@ PRIM_ALWAYS_INLINE D128 d128_add_rnd_ctxnull(D128 x, D128 y, Round rounding, Con
         uint64_t hi = xh + (lo < (uint64_t)x.ubdLo64);
         return d128_make((int64_t)lo, (int64_t)hi);
     }
+    if (rounding == ROUND_TIES_TO_EVEN && ctxnull == NULL) {
+        // A caller whose rounding direction is a variable: ties to even without a
+        // context takes d128_add_tte's word paths (its inline test is the one above).
+        return d128_add_slow_tte(x, y);
+    }
     if (rounding == ROUND_05_UP) {
         // Checked here, not in the slow entry, so that entry stays as it was.
         return d128_add05Up_ctxnull(x, y, ctxnull);

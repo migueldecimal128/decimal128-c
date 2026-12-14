@@ -81,6 +81,12 @@ PRIM_ALWAYS_INLINE D128 d128_subtract_rnd_ctxnull(D128 x, D128 y, Round rounding
             return d128_make((int64_t)lo, (int64_t)hi);
         }
     }
+    if (rounding == ROUND_TIES_TO_EVEN && ctxnull == NULL) {
+        // A caller whose rounding direction is a variable: ties to even without a
+        // context takes d128_subtract_tte. Its inline test (one exponent, opposite
+        // signs) is not the one above, and its word paths assume that test missed.
+        return d128_subtract_tte(x, y);
+    }
     if (rounding == ROUND_05_UP) {
         // Checked here, not in the slow entry, so that entry stays as it was.
         return d128_subtract05Up_ctxnull(x, y, ctxnull);

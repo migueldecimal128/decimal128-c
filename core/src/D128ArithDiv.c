@@ -393,10 +393,6 @@ D128 d128_divide_tte(D128 x, D128 y) {
     return d128_make((int64_t)q0, (int64_t)((uint64_t)(int64_t)e << 50) | signBit | (int64_t)q1);
 }
 
-D128 d128_divide_rnd(D128 x, D128 y, Round rnd) {
-    return d128_divide_rnd_ctxnull(x, y, rnd, NULL);
-}
-
 D128 d128_divide_ctx(D128 x, D128 y, Context *ctx) {
     return d128_divide_rnd_ctxnull(x, y, ctx->round, ctx);
 }
