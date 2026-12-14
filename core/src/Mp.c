@@ -1296,9 +1296,9 @@ static bool mpDigits(Arena *a, int n, MpF v, int k, MpU128 *c, int *qOut) {
 
 // MARK: - Evaluation
 
-typedef enum { EVAL_POW_INT, EVAL_COMPOUND_FAR, EVAL_COMPOUND } EvalOp;
+typedef enum { EVAL_POW_INT, EVAL_COMPOUND_FAR, EVAL_POW_LN, EVAL_COMPOUND } EvalOp;
 
-// A value for ziv to compute (Go's eval, the operations compound uses).
+// A value for ziv to compute (Go's eval, the operations of pown and compound).
 typedef struct {
     EvalOp op;
     MpU128 c; // the base of a power: c * 10^e, c stripped
@@ -1323,6 +1323,9 @@ static MpF evalRun(const Eval *v, Arena *a, int n, int *ev) {
             *ev = (v->n < 0) ? EV_BELOW : EV_ABOVE;
             return MPF_ZERO;
         }
+        break;
+    case EVAL_POW_LN:
+        t = mpMulInt(a, n, mpLn(a, n, v->c, v->e), v->n);
         break;
     default: // EVAL_COMPOUND
         t = mpMulInt(a, n, mpLn1p(a, n, v->x), v->n);
@@ -1422,7 +1425,37 @@ static MpResult ziv(bool neg, MpDec near, const Eval *v) {
     }
 }
 
-// MARK: - compound
+// MARK: - pown and compound
+
+MpResult mp_pown128(MpDec x, int64_t n) {
+    bool neg = x.neg && (n & 1) != 0;
+    if (n == 0) {
+        return resOne();
+    }
+    if (decIsZero(x)) {
+        if (n < 0) {
+            return resInf(neg);
+        }
+        return resZero(neg, mulExp(x.e, n));
+    }
+    if (x.kind == MP_INF) {
+        if (n < 0) {
+            return resZero(neg, 0);
+        }
+        return resInf(neg);
+    }
+    int e;
+    MpU128 c = strip(x, &e);
+    MpU128 N;
+    int64_t exp;
+    if (powExact(c, e, n, &N, &exp)) {
+        return exactRes(neg, N, exp, mulExp(x.e, n));
+    }
+    EvalOp op = (n <= MAX_POW_INT && n >= -MAX_POW_INT) ? EVAL_POW_INT : EVAL_POW_LN;
+    MpDec none = {MP_FINITE, false, {0, 0}, 0};
+    Eval v = {op, c, e, n, none, 0, false};
+    return ziv(neg, none, &v);
+}
 
 MpResult mp_compound128(MpDec x, int64_t n) {
     if (x.kind == MP_NAN) {

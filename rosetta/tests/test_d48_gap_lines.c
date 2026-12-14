@@ -6,8 +6,12 @@
 //   // pow-cohort: ...   // compound-1+x: ...   (punchlist bugs, same note shape)
 // C must give exactly the recorded D48 answer on every such line (bitwise: value
 // and cohort). A difference -- including a line C now gets right -- is a bug in
-// one of the ports.
+// one of the ports. pown and compound are the exception: C computes them as Go's
+// math/decimal does (Mp.c), correctly rounded, not in D48, so on their lines C
+// must give the line's own result, the correct one, and never the D48 answer;
+// so must pow where it hands an integral y to pown.
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,6 +25,7 @@
 #include "D128Pown.h"
 #include "D128Print.h"
 #include "D128Rootn.h"
+#include "D128ToIntegral.h"
 #include "D128LogP1ExpM1.h"
 #include "Round.h"
 
@@ -88,6 +93,23 @@ static D128 evaluate(const char *op, Round mode, char **args) {
 
 static const char *const TAGS[3] = {"gap", "pow-cohort", "compound-1+x"};
 
+// The lines C no longer computes in D48 (see the top of the file): pown,
+// compound, and pow with an integral y that fits an int, which pow hands to pown.
+static bool correctlyRounded(const char *op, char **args) {
+    if ((strcmp(op, "d128_pown_ctx") == 0) || (strcmp(op, "d128_compound_ctx") == 0)) {
+        return true;
+    }
+    if (strcmp(op, "d128_pow_ctx") == 0) {
+        D128 y = parseOrDie(args[1]);
+        if (!d128_isExactIntegral(y)) {
+            return false;
+        }
+        int64_t n = d128_toInt64TowardZero_ctxnull(y, NULL);
+        return (n > (int64_t)INT32_MIN) && (n <= (int64_t)INT32_MAX);
+    }
+    return false;
+}
+
 static void checkFile(const char *file) {
     char path[1024];
     snprintf(path, sizeof path, "%s/%s", NATIVE_DIR, file);
@@ -98,6 +120,7 @@ static void checkFile(const char *file) {
     }
     int counts[3] = {0, 0, 0};
     int diffs = 0;
+    int corrected = 0; // lines checked against the correct result (correctlyRounded)
     char line[1024];
     while (fgets(line, sizeof line, f) != NULL) {
         line[strcspn(line, "\r\n")] = '\0';
@@ -127,7 +150,14 @@ static void checkFile(const char *file) {
         }
         D128 got = evaluate(tok[0], mode, &tok[2]);
         counts[tag] += 1;
-        if (!d128_bitwiseEQ(got, parseOrDie(d48Text))) {
+        bool exactGo = correctlyRounded(tok[0], &tok[2]);
+        corrected += exactGo;
+        if ((arrow + 1 >= nt) && exactGo) {
+            fprintf(stderr, "bad note line: %s\n", original);
+            exit(2);
+        }
+        const char *want = exactGo ? tok[arrow + 1] : d48Text;
+        if (!d128_bitwiseEQ(got, parseOrDie(want))) {
             diffs += 1;
             if (diffs <= 20) {
                 char buf[64];
@@ -137,11 +167,12 @@ static void checkFile(const char *file) {
         }
     }
     fclose(f);
-    printf("=== %s recorded D48 answers: gap %d, pow-cohort %d, compound-1+x %d; %d differ ===\n", file,
-           counts[0], counts[1], counts[2], diffs);
+    printf("=== %s recorded D48 answers: gap %d, pow-cohort %d, compound-1+x %d; "
+           "%d lines (pown, compound, pow by pown) against the correct result; %d differ ===\n",
+           file, counts[0], counts[1], counts[2], corrected, diffs);
     if (diffs != 0) {
         failures++;
-        fprintf(stderr, "FAIL %s: %d lines where C differs from the recorded D48 answer\n", file, diffs);
+        fprintf(stderr, "FAIL %s: %d lines where C differs from the expected answer\n", file, diffs);
     }
     if (counts[0] == 0) {
         failures++;

@@ -5,13 +5,13 @@
 // A small multiple-precision binary floating-point arithmetic, and the
 // correctly rounded evaluation built on it: a port of Go's math/decimal
 // (internal/decimal mp.go and the parts of elementary.go the powers use), so
-// that compound gives Go's results bit for bit.
+// that pown and compound give Go's results bit for bit.
 //
 // Every operation takes its precision n, in 64-bit words, and truncates its
 // result toward zero to n words. An evaluation computes its value at 3 words,
 // takes 37 digits (the format's 34 and 3 more), and redoes it at twice the
 // precision if an error of the evaluation could change those digits (Ziv's
-// strategy). Internal to the core.
+// strategy). pown and compound use it. Internal to the core.
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -38,6 +38,10 @@ typedef struct {
     MpDec d;
     bool sticky;
 } MpResult;
+
+// pown(x, n) = x^n for decimal128 (Go's pownDec): x is the unpacked operand,
+// not a NaN unless n is 0.
+MpResult mp_pown128(MpDec x, int64_t n);
 
 // compound(x, n) = (1+x)^n for decimal128 (Go's compoundDec): x is the
 // unpacked operand, not a NaN unless n is 0.
