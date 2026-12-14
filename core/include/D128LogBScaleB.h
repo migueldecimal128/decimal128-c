@@ -115,4 +115,11 @@ PRIM_ALWAYS_INLINE D128 d128_quantize_ctx(D128 x, D128 y, Context *ctx) {
     return d128_quantize_rnd_ctxnull(x, y, ctx->round, ctx);
 }
 
+// The context's rounding direction and flags, or TiesToEven and no flags without a
+// context: the rung for callers whose context may be NULL.
+PRIM_ALWAYS_INLINE D128 d128_quantize_ctxnull(D128 x, D128 y, Context *ctxnull) {
+    Round rounding = (ctxnull != NULL) ? ctxnull->round : ROUND_TIES_TO_EVEN;
+    return d128_quantize_rnd_ctxnull(x, y, rounding, ctxnull);
+}
+
 #endif

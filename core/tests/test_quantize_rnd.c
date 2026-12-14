@@ -60,9 +60,25 @@ static void test_rndAgreesWithCtx(void) {
     }
 }
 
+static void test_ctxnullRung(void) {
+    // _ctxnull: NULL means TiesToEven and no flags (the _tte result); a context gives
+    // its direction and receives the flags (the _ctx result, inexact raised).
+    CHECK(d128_comparePartial(d128_quantize_ctxnull(P("2.175"), P("0.01"), NULL),
+                              d128_quantize_tte(P("2.175"), P("0.01"))) == CMP754_EQ,
+          "quantize_ctxnull(NULL) == quantize_tte");
+    CHECK(eqv(d128_quantize_ctxnull(P("2.175"), P("0.01"), NULL), "2.18"),
+          "quantize_ctxnull(NULL) rounds ties to even");
+    Flags fl = flags_make();
+    Context ctx = context_make(ROUND_TOWARD_ZERO, &fl);
+    CHECK(eqv(d128_quantize_ctxnull(P("2.175"), P("0.01"), &ctx), "2.17"),
+          "quantize_ctxnull(&ctx) takes the context's direction");
+    CHECK(flags_isSet(&fl, EXC754_INEXACT), "quantize_ctxnull(&ctx) raises inexact");
+}
+
 int main(void) {
     test_roundingQuantizeHonorsDirection();
     test_rndAgreesWithCtx();
+    test_ctxnullRung();
     if (failures == 0) {
         printf("quantize: all checks passed\n");
         return 0;
