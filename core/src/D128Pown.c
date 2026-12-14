@@ -12,7 +12,7 @@
 #include "Finalize.h"        // finalize_128_ctxnull
 #include "FinalizeTte.h"     // mul64, add64, bitLen_u64
 #include "MultiPrecisionPowers.h"              // multiPrecisionPown128
-#include "PrimitiveTables.h" // pow10_128_dw0/dw1
+#include "PrimitiveTables.h" // pow10_128_dw0/dw1, pow10_64
 #include "U128Arith.h"       // fromLoHi_128_64x64
 #include "Round05Up.h"
 #include "Native128.h"       // udiv128 (stripping trailing zeros)
@@ -36,15 +36,6 @@
 // as the multiple-precision path does, so a nonzero remainder below them only
 // needs to be marked (RESIDUE_LT_HALF), never compared with a half.
 #define EXACT_POWER_KEPT_DIGITS 37
-
-static const uint64_t POWERS_OF_TEN_FOR_WORDS[20] = {
-    UINT64_C(1), UINT64_C(10), UINT64_C(100), UINT64_C(1000), UINT64_C(10000),
-    UINT64_C(100000), UINT64_C(1000000), UINT64_C(10000000), UINT64_C(100000000),
-    UINT64_C(1000000000), UINT64_C(10000000000), UINT64_C(100000000000),
-    UINT64_C(1000000000000), UINT64_C(10000000000000), UINT64_C(100000000000000),
-    UINT64_C(1000000000000000), UINT64_C(10000000000000000), UINT64_C(100000000000000000),
-    UINT64_C(1000000000000000000), UINT64_C(10000000000000000000),
-};
 
 static int trimmedWordCount(const uint64_t *words, int count) {
     while (count > 0 && words[count - 1] == 0) {
@@ -97,10 +88,10 @@ static int powerOfTenWords(uint64_t *words, int digits) {
     words[0] = 1;
     int count = 1;
     for (; digits >= 19; digits -= 19) {
-        count = multiplyWordStringBySmall(words, count, POWERS_OF_TEN_FOR_WORDS[19]);
+        count = multiplyWordStringBySmall(words, count, pow10_64(19));
     }
     if (digits > 0) {
-        count = multiplyWordStringBySmall(words, count, POWERS_OF_TEN_FOR_WORDS[digits]);
+        count = multiplyWordStringBySmall(words, count, pow10_64(digits));
     }
     return count;
 }

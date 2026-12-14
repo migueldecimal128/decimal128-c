@@ -61,6 +61,10 @@ extern const int64_t POW5_64[16];          // 5^0..5^13
 // provably in-bounds (BCE); for in-contract p the mask is a no-op.
 static inline int64_t pow10_128_dw0(int p) { verify("", p <= 38); return (int64_t)POW10[p & POW10_BCE]; }
 static inline int64_t pow10_128_dw1(int p) { verify("", p <= 38); return (int64_t)(POW10[p & POW10_BCE] >> 64); }
+// 10^p for p <= 19, the powers that fit in one word, as a uint64_t. No verify: the
+// masked index is in bounds whatever p is, so inline code that callers compile
+// with verify on pays nothing for it.
+static inline uint64_t pow10_64(int p) { return (uint64_t)POW10[p & POW10_BCE]; }
 
 // Storage: a (lo128, hi128) pair at POW10_QUAD_BASE + (i << 1) -- one unsigned
 // __int128 each on native builds, two dwords each on synth builds.
@@ -74,6 +78,7 @@ static inline int64_t pow10_256_dw3(int i) { return (int64_t)(POW10[(POW10_QUAD_
 #else
 static inline int64_t pow10_128_dw0(int p) { verify("", p <= 38); return POW10[(p & POW10_BCE) << 1]; }
 static inline int64_t pow10_128_dw1(int p) { verify("", p <= 38); return POW10[((p & POW10_BCE) << 1) | 1]; }
+static inline uint64_t pow10_64(int p) { return (uint64_t)POW10[(p & POW10_BCE) << 1]; }
 
 static inline int64_t pow10_256_dw0(int i) { return POW10[((POW10_QUAD_BASE + (i << 1)) & POW10_BCE) << 1]; }
 static inline int64_t pow10_256_dw1(int i) { return POW10[(((POW10_QUAD_BASE + (i << 1)) & POW10_BCE) << 1) | 1]; }

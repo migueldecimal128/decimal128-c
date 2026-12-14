@@ -6,6 +6,7 @@
 
 #include "FinalizeTte.h" // mul64, add64, sub64, bitLen_u64
 #include "Native128.h"   // udiv128
+#include "PrimitiveTables.h" // pow10_64
 #include "Tier0.h"       // clz_int_64
 
 // A port of Go's math/decimal multiple-precision arithmetic (internal/decimal
@@ -658,39 +659,16 @@ bool divideWordStrings(uint64_t *quotient, const uint64_t *dividend, int dividen
 
 // MARK: - 128-bit integers
 
-static const uint64_t POWERS_OF_TEN_IN_WORD[20] = {
-    UINT64_C(1),
-    UINT64_C(10),
-    UINT64_C(100),
-    UINT64_C(1000),
-    UINT64_C(10000),
-    UINT64_C(100000),
-    UINT64_C(1000000),
-    UINT64_C(10000000),
-    UINT64_C(100000000),
-    UINT64_C(1000000000),
-    UINT64_C(10000000000),
-    UINT64_C(100000000000),
-    UINT64_C(1000000000000),
-    UINT64_C(10000000000000),
-    UINT64_C(100000000000000),
-    UINT64_C(1000000000000000),
-    UINT64_C(10000000000000000),
-    UINT64_C(100000000000000000),
-    UINT64_C(1000000000000000000),
-    UINT64_C(10000000000000000000),
-};
-
 // makeUnsigned128 is Go's u128.
 static inline UnsignedInt128 makeUnsigned128(uint64_t hi, uint64_t lo) { return (UnsignedInt128){lo, hi}; }
 
 // powerOfTen128 (Go's pow10U) returns 10^k, for k in [0, 38].
 static UnsignedInt128 powerOfTen128(int k) {
     if (k < 20) {
-        return makeUnsigned128(0, POWERS_OF_TEN_IN_WORD[k]);
+        return makeUnsigned128(0, pow10_64(k));
     }
     uint64_t lo;
-    uint64_t hi = mul64(POWERS_OF_TEN_IN_WORD[19], POWERS_OF_TEN_IN_WORD[k - 19], &lo);
+    uint64_t hi = mul64(pow10_64(19), pow10_64(k - 19), &lo);
     return makeUnsigned128(hi, lo);
 }
 
@@ -1006,9 +984,9 @@ static MultiWordFloat powerOfTenFloat(WordArena *a, int n, int e) {
     if (u < 20) {
         if (e < 0) {
             return arenaReleaseKeeping(
-                a, m0, divideFloatByWord(a, n, floatFromWord(a, n, 1), POWERS_OF_TEN_IN_WORD[u]));
+                a, m0, divideFloatByWord(a, n, floatFromWord(a, n, 1), pow10_64(u)));
         }
-        return floatFromWord(a, n, POWERS_OF_TEN_IN_WORD[u]);
+        return floatFromWord(a, n, pow10_64(u));
     }
     uint64_t *slot = arenaTakeWords(a, n + 1);
     uint64_t one = 1;
@@ -1074,9 +1052,9 @@ static MultiWordFloat floatFromDecimal(WordArena *a, int n, bool neg, UnsignedIn
     int m = arenaCurrentMark(a);
     MultiWordFloat v = floatFromUnsigned128(a, n, c.hi, c.lo);
     if (e > 0 && e < 20) {
-        v = multiplyFloatByWord(a, n, v, POWERS_OF_TEN_IN_WORD[e]);
+        v = multiplyFloatByWord(a, n, v, pow10_64(e));
     } else if (e < 0 && -e < 20) {
-        v = divideFloatByWord(a, n, v, POWERS_OF_TEN_IN_WORD[-e]);
+        v = divideFloatByWord(a, n, v, pow10_64(-e));
     } else if (e > 0 && e <= MAX_EXACT_POWER_OF_TEN) {
         v = multiplyFloats(a, n, v, exactPowerOfTenFloat(a, e));
     } else if (e < 0 && -e <= MAX_EXACT_POWER_OF_TEN) {

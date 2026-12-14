@@ -19,6 +19,7 @@ static Comparison754 compareFinFin(D128 x, D128 y);
 static Comparison754 compareNonFinite(D128 x, D128 y);
 
 Comparison754 comparePartialQuiet754(D128 x, D128 y) {
+    if (d128_bothOneWord(x, y)) { return comparison754_fromSignum(d128_compareOneWord(x, y)); }
     // Tri-state cores. Quiet: signals only on sNaN; signaling: on any NaN. The non-ctx
     // forms discard flags; the _ctx forms accumulate invalidOperation.
     if (bothFinite(x, y)) { return compareFinFin(x, y); }
@@ -27,6 +28,7 @@ Comparison754 comparePartialQuiet754(D128 x, D128 y) {
 }
 
 Comparison754 comparePartialSignaling754(D128 x, D128 y) {
+    if (d128_bothOneWord(x, y)) { return comparison754_fromSignum(d128_compareOneWord(x, y)); }
     if (bothFinite(x, y)) { return compareFinFin(x, y); }
     if (d128_isNAN(x) || d128_isNAN(y)) {
         signalInvalidCompare_quiet();
@@ -37,8 +39,6 @@ Comparison754 comparePartialSignaling754(D128 x, D128 y) {
 
 // MARK: - Public Int boundary
 
-int d128_comparePartial(D128 x, D128 y) { return comparePartialQuiet754(x, y); }
-int d128_comparePartialSignaling(D128 x, D128 y) { return comparePartialSignaling754(x, y); }
 
 int cmpMagFnzFnz(D128 x, D128 y) {
     verify("", d128_isFNZ(x) && d128_isFNZ(y));
@@ -91,67 +91,6 @@ static int eExpFnz(int qExp, int digitLen) {
 }
 // MARK: - Quiet Boolean predicates (no ctx)
 
-bool d128_isEqual(D128 x, D128 y) { return comparePartialQuiet754(x, y) == CMP754_EQ; }
-bool d128_isNotEqual(D128 x, D128 y) { return comparePartialQuiet754(x, y) != CMP754_EQ; }
-bool d128_isLess(D128 x, D128 y) { return comparePartialQuiet754(x, y) == CMP754_LT; }
-bool d128_isLessEqual(D128 x, D128 y) {
-    Comparison754 r = comparePartialQuiet754(x, y);
-    return r == CMP754_LT || r == CMP754_EQ;
-}
-bool d128_isGreater(D128 x, D128 y) { return comparePartialQuiet754(x, y) == CMP754_GT; }
-bool d128_isGreaterEqual(D128 x, D128 y) {
-    Comparison754 r = comparePartialQuiet754(x, y);
-    return r == CMP754_GT || r == CMP754_EQ;
-}
-bool d128_isUnordered(D128 x, D128 y) { return comparePartialQuiet754(x, y) == CMP754_UNORDERED; }
-bool d128_isOrdered(D128 x, D128 y) { return comparePartialQuiet754(x, y) != CMP754_UNORDERED; }
-bool d128_isNotGreater(D128 x, D128 y) { return comparePartialQuiet754(x, y) != CMP754_GT; }
-bool d128_isNotLess(D128 x, D128 y) { return comparePartialQuiet754(x, y) != CMP754_LT; }
-bool d128_isGreaterUnordered(D128 x, D128 y) {
-    Comparison754 r = comparePartialQuiet754(x, y);
-    return r == CMP754_GT || r == CMP754_UNORDERED;
-}
-bool d128_isLessUnordered(D128 x, D128 y) {
-    Comparison754 r = comparePartialQuiet754(x, y);
-    return r == CMP754_LT || r == CMP754_UNORDERED;
-}
-
-bool d128_isEqualSignaling(D128 x, D128 y) { return comparePartialSignaling754(x, y) == CMP754_EQ; }
-
-bool d128_isNotEqualSignaling(D128 x, D128 y) { return comparePartialSignaling754(x, y) != CMP754_EQ; }
-
-bool d128_isLessSignaling(D128 x, D128 y) { return comparePartialSignaling754(x, y) == CMP754_LT; }
-
-bool d128_isLessEqualSignaling(D128 x, D128 y) {
-    Comparison754 r = comparePartialSignaling754(x, y);
-    return r == CMP754_LT || r == CMP754_EQ;
-}
-
-bool d128_isGreaterSignaling(D128 x, D128 y) { return comparePartialSignaling754(x, y) == CMP754_GT; }
-
-bool d128_isGreaterEqualSignaling(D128 x, D128 y) {
-    Comparison754 r = comparePartialSignaling754(x, y);
-    return r == CMP754_GT || r == CMP754_EQ;
-}
-
-bool d128_isUnorderedSignaling(D128 x, D128 y) { return comparePartialSignaling754(x, y) == CMP754_UNORDERED; }
-
-bool d128_isOrderedSignaling(D128 x, D128 y) { return comparePartialSignaling754(x, y) != CMP754_UNORDERED; }
-
-bool d128_isNotGreaterSignaling(D128 x, D128 y) { return comparePartialSignaling754(x, y) != CMP754_GT; }
-
-bool d128_isNotLessSignaling(D128 x, D128 y) { return comparePartialSignaling754(x, y) != CMP754_LT; }
-
-bool d128_isGreaterUnorderedSignaling(D128 x, D128 y) {
-    Comparison754 r = comparePartialSignaling754(x, y);
-    return r == CMP754_GT || r == CMP754_UNORDERED;
-}
-
-bool d128_isLessUnorderedSignaling(D128 x, D128 y) {
-    Comparison754 r = comparePartialSignaling754(x, y);
-    return r == CMP754_LT || r == CMP754_UNORDERED;
-}
-
 static Comparison754 compareFinFin(D128 x, D128 y) {
     verify("", bothFinite(x, y));
     if (d128_isZER(x)) {
@@ -183,6 +122,7 @@ static Comparison754 compareNonFinite(D128 x, D128 y) {
 }
 
 Comparison754 comparePartialQuiet754_ctx(D128 x, D128 y, Context *ctx) {
+    if (d128_bothOneWord(x, y)) { return comparison754_fromSignum(d128_compareOneWord(x, y)); }
     if (bothFinite(x, y)) { return compareFinFin(x, y); }
     if (d128_isNAN(x) || d128_isNAN(y)) {
         if (d128_isSNAN(x) || d128_isSNAN(y)) {
@@ -194,6 +134,7 @@ Comparison754 comparePartialQuiet754_ctx(D128 x, D128 y, Context *ctx) {
 }
 
 Comparison754 comparePartialSignaling754_ctx(D128 x, D128 y, Context *ctx) {
+    if (d128_bothOneWord(x, y)) { return comparison754_fromSignum(d128_compareOneWord(x, y)); }
     if (bothFinite(x, y)) { return compareFinFin(x, y); }
     if (d128_isNAN(x) || d128_isNAN(y)) {
         InvalidCause cause = (d128_isSNAN(x) || d128_isSNAN(y))
