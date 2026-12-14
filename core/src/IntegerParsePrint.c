@@ -2,14 +2,11 @@
 #include "IntegerParsePrint.h"
 
 #include "D128Constants.h" // ascii_0
+#include "QuadTab.h"       // storeQuad
 #include "Tier0.h"         // ushr_64_64, umulHi_64_64x64, hi32_64
 #include "Verify.h"
 
 // Magic reciprocals for division by powers of 10.
-static const int64_t M_U32_DIV_1E1 = INT64_C(0xCCCCCCCD);
-static const int S_U32_DIV_1E1 = 35;
-static const int64_t M_U32_DIV_1E2 = INT64_C(0x51EB851F);
-static const int S_U32_DIV_1E2 = 37;
 static const int64_t M_U64_DIV_1E4 = INT64_C(0x346DC5D63886594B);
 static const int S_U64_DIV_1E4_HI = 11;
 static const int64_t M_U64_DIV_1E8 = (int64_t)0xABCC77118461CEFDULL;
@@ -85,33 +82,12 @@ void u128ToASCII(int digitPrintCount, U128 value, uint8_t *ascii, int off) {
     }
 }
 
+// Writes the 8 digits of dw < 1e8 to ascii[offMaxx - 8 .. offMaxx - 1]: two QUAD_TAB stores.
 static void render8DigitsBeforeIndex(int64_t dw, uint8_t *ascii, int offMaxx) {
     int64_t abcd = ushr_64_64(umulHi_64_64x64(dw, M_U64_DIV_1E4), S_U64_DIV_1E4_HI);
     int64_t efgh = dw - abcd * 10000;
-
-    int64_t ab = ushr_64_64(abcd * M_U32_DIV_1E2, S_U32_DIV_1E2);
-    int64_t cd = abcd - ab * 100;
-    int64_t ef = ushr_64_64(efgh * M_U32_DIV_1E2, S_U32_DIV_1E2);
-    int64_t gh = efgh - ef * 100;
-
-    int64_t a = ushr_64_64(ab * M_U32_DIV_1E1, S_U32_DIV_1E1);
-    int64_t b = ab - a * 10;
-    int64_t c = ushr_64_64(cd * M_U32_DIV_1E1, S_U32_DIV_1E1);
-    int64_t d = cd - c * 10;
-    int64_t e = ushr_64_64(ef * M_U32_DIV_1E1, S_U32_DIV_1E1);
-    int64_t f = ef - e * 10;
-    int64_t g = ushr_64_64(gh * M_U32_DIV_1E1, S_U32_DIV_1E1);
-    int64_t h = gh - g * 10;
-
-    uint8_t z = ascii_0;
-    ascii[offMaxx - 8] = (uint8_t)((uint8_t)a + z);
-    ascii[offMaxx - 7] = (uint8_t)((uint8_t)b + z);
-    ascii[offMaxx - 6] = (uint8_t)((uint8_t)c + z);
-    ascii[offMaxx - 5] = (uint8_t)((uint8_t)d + z);
-    ascii[offMaxx - 4] = (uint8_t)((uint8_t)e + z);
-    ascii[offMaxx - 3] = (uint8_t)((uint8_t)f + z);
-    ascii[offMaxx - 2] = (uint8_t)((uint8_t)g + z);
-    ascii[offMaxx - 1] = (uint8_t)((uint8_t)h + z);
+    storeQuad(ascii + offMaxx - 8, (uint64_t)abcd);
+    storeQuad(ascii + offMaxx - 4, (uint64_t)efgh);
 }
 
 void renderTailDigitsBeforeIndex(int renderDigitCount, int64_t value, uint8_t *ascii, int offMaxx) {
@@ -124,16 +100,7 @@ void renderTailDigitsBeforeIndex(int renderDigitCount, int64_t value, uint8_t *a
         int64_t t0 = ushr_64_64(umulHi_64_64x64(t, M_U64_DIV_1E4), S_U64_DIV_1E4_HI);
         int64_t abcd = t - t0 * 10000;
         t = t0;
-        int64_t ab = ushr_64_64(abcd * M_U32_DIV_1E2, S_U32_DIV_1E2);
-        int64_t cd = abcd - ab * 100;
-        int64_t a = ushr_64_64(ab * M_U32_DIV_1E1, S_U32_DIV_1E1);
-        int64_t b = ab - a * 10;
-        int64_t c = ushr_64_64(cd * M_U32_DIV_1E1, S_U32_DIV_1E1);
-        int64_t d = cd - c * 10;
-        ascii[ib - 4] = (uint8_t)((uint8_t)a + z);
-        ascii[ib - 3] = (uint8_t)((uint8_t)b + z);
-        ascii[ib - 2] = (uint8_t)((uint8_t)c + z);
-        ascii[ib - 1] = (uint8_t)((uint8_t)d + z);
+        storeQuad(ascii + ib - 4, (uint64_t)abcd);
         ib -= 4;
         remainingDigitCount -= 4;
     }

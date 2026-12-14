@@ -4,8 +4,8 @@
 #include "CalcBitLenDigitLen.h" // digitLen_int_128, digitLen_int_32
 #include "Compiler.h"           // PRIM_NOINLINE
 #include "D128Constants.h"      // ascii_*
-#include "D128PrintQuadTab.h"   // QUAD_TAB
 #include "IntegerParsePrint.h"  // u128ToASCII, u64ToASCII, uIntToASCII, renderTailDigitsBeforeIndex
+#include "QuadTab.h"            // quadTab
 #include "PrimitiveTables.h"    // pow10_128_dw0
 #include "Tier0.h"              // umulHi_64_64x64
 #include "U128Arith.h"          // isZero_bool_128, cmp_int_128x128
@@ -79,15 +79,11 @@ static inline void storeLane(char *p, uint64_t lane) {
     memcpy(p, &lane, 8);
 }
 
-// v < 1e8 -> its 8 decimal digits as one lane. Splits by 1e4 (multiply-high), then
-// divides every packed group by 100 and by 10 at once (multiply-shift-mask).
+// v < 1e8 -> its 8 decimal digits as one lane: v / 1e4 by multiply-high, then one
+// QUAD_TAB entry for each half.
 static inline uint64_t render8Lane(uint64_t v) {
     uint64_t hi = (uint64_t)umulHi_64_64x64((int64_t)v, (int64_t)M_U64_DIV_1E4_LANE) >> 11;
-    uint64_t x = hi | ((v - hi * 10000) << 32);
-    uint64_t y = ((x * 10486) >> 20) & UINT64_C(0x0000007F0000007F);
-    x = y | ((x - y * 100) << 16);
-    uint64_t z = ((x * 103) >> 10) & UINT64_C(0x000F000F000F000F);
-    return (z | ((x - z * 10) << 8)) | LANE_DIGIT_ZEROS;
+    return (uint64_t)quadTab(hi) | ((uint64_t)quadTab(v - hi * 10000) << 32);
 }
 
 typedef struct {
@@ -179,7 +175,7 @@ static int toDecimalPointString64(int s, uint64_t u, int n, int f, char *out) {
 //
 // Every style d128_format takes it for writes these values in plain notation: the
 // digits, with a point inside them or after "0." and zeros. The layout is decimal128-go's
-// and go-decimal's putShort128, and no branch depends on the value. eightDigitsLane gives
+// and go-decimal's putShort128, and no branch depends on the value. render8Lane gives
 // all eight digits, zeros on the left, the last in the top byte. The tail of the output, its
 // last eight bytes right-aligned, is that lane with the digits before the point moved
 // down a byte to open its place; the head, its first bytes left-aligned, is the lane
@@ -190,13 +186,6 @@ static int toDecimalPointString64(int s, uint64_t u, int n, int f, char *out) {
 // words to a scratch buffer instead. The masks on the offsets change no value.
 
 #define SHORT_COEFF UINT64_C(100000000) // 10^8
-
-// c < 10^8 -> its 8 decimal digits as one lane, from two QUAD_TAB entries: on POWER9 and
-// in telco this is 5.7 ns a record faster than render8Lane's arithmetic.
-static inline uint64_t eightDigitsLane(uint64_t c) {
-    uint64_t hi = (uint64_t)umulHi_64_64x64((int64_t)c, (int64_t)M_U64_DIV_1E4_LANE) >> 11; // c / 10^4
-    return (uint64_t)QUAD_TAB[hi] | ((uint64_t)QUAD_TAB[c - hi * 10000] << 32);
-}
 
 // Writes the 4 bytes of `w` to p[0..3], low byte first, on any host byte order.
 static inline void storeFour(char *p, uint32_t w) {
@@ -209,7 +198,7 @@ static inline void storeFour(char *p, uint32_t w) {
 // Plain output of c < 10^8 with f = -qExp (0..6) digits after the point, after a sign
 // of length s (0 or 1): writes out and the NUL, returns the length.
 static inline int toShortString(unsigned s, unsigned f, uint64_t c, char *out) {
-    uint64_t w = eightDigitsLane(c);
+    uint64_t w = render8Lane(c);
     uint64_t c1 = c | 1;
     unsigned t = (unsigned)(64 - clz_int_64((int64_t)c1)) * 1233 >> 12;
     unsigned n = t + (c1 >= (uint64_t)pow10_128_dw0((int)t)); // digits, 1 for zero

@@ -1,14 +1,8 @@
 // SPDX-License-Identifier: MIT
-#ifndef DECIMAL128C_CORE_D128PRINTQUADTAB_H
-#define DECIMAL128C_CORE_D128PRINTQUADTAB_H
+#include "QuadTab.h"
 
-#include <stdint.h>
-
-// QUAD_TAB[n] is the four ASCII characters of n < 10^4 with leading zeros, the
-// thousands in the low byte: two entries make the eight-digit lane of the short path
-// in D128Print.c (go-decimal's and decimal128-go's quadTab). Included by D128Print.c
-// only. Generated: entry n is "%04d" of n, byte 0 in the low byte.
-static const uint32_t QUAD_TAB[10000] = {
+// Generated: entry n is "%04d" of n, byte 0 in the low byte.
+const uint32_t QUAD_TAB[10000] = {
     0x30303030u, 0x31303030u, 0x32303030u, 0x33303030u, 0x34303030u, 0x35303030u, 0x36303030u, 0x37303030u,
     0x38303030u, 0x39303030u, 0x30313030u, 0x31313030u, 0x32313030u, 0x33313030u, 0x34313030u, 0x35313030u,
     0x36313030u, 0x37313030u, 0x38313030u, 0x39313030u, 0x30323030u, 0x31323030u, 0x32323030u, 0x33323030u,
@@ -1260,5 +1254,3 @@ static const uint32_t QUAD_TAB[10000] = {
     0x34383939u, 0x35383939u, 0x36383939u, 0x37383939u, 0x38383939u, 0x39383939u, 0x30393939u, 0x31393939u,
     0x32393939u, 0x33393939u, 0x34393939u, 0x35393939u, 0x36393939u, 0x37393939u, 0x38393939u, 0x39393939u,
 };
-
-#endif
