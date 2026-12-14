@@ -3,9 +3,12 @@
 
 #include <stddef.h> // NULL
 
+#include "Compiler.h"        // PRIM_ALWAYS_INLINE
 #include "D128ArithCompare.h" // d128_isLessEqual
 #include "DivPow10.h"        // div_128_pow10_q128res
 #include "Finalize.h"        // finalize_128_ctxnull
+#include "FinalizeTte.h"     // divRemPow10_recip128
+#include "Flags.h"           // flags_set
 #include "PrimitiveTables.h" // pow10_128_dw0, fromLoHi, cmp_int_128x128
 #include "Residue.h"         // residueFromDecadeWithDigitLen_128
 #include "U128Arith.h"
@@ -14,66 +17,191 @@
 
 // MARK: - roundToIntegral core
 
+// floor(2^128 / 10^k) for k in [20, 34]: one word (Go's recip10tab128 there).
+static const uint64_t RTI_RECIP10_WIDE[15] = {
+    UINT64_C(0x2f394219248446ba),
+    UINT64_C(0x04b8ed0283a6d3df),
+    UINT64_C(0x0078e480405d7b96),
+    UINT64_C(0x000c16d9a0095928),
+    UINT64_C(0x0001357c299a88ea),
+    UINT64_C(0x00001ef2d0f5da7d),
+    UINT64_C(0x00000318481895d9),
+    UINT64_C(0x0000004f3a68dbc8),
+    UINT64_C(0x00000007ec3daf94),
+    UINT64_C(0x00000000cad2f7f5),
+    UINT64_C(0x0000000014484bfe),
+    UINT64_C(0x0000000002073acc),
+    UINT64_C(0x000000000033ec47),
+    UINT64_C(0x000000000005313a),
+    UINT64_C(0x00000000000084ec),
+};
+
+// The direct path (Go's ubdRoundToIntegralRnd128 and its word path): a finite x
+// with k = -qExp fraction digits is divided by 10^k once, and the quotient rounded
+// by comparing the remainder with half of 10^k. No digit count and no general
+// finalize: the result is at exponent 0 and below 10^33 + 1, so it never overflows
+// or needs a second rounding. A one-word coefficient with k <= 19 divides by the
+// reciprocal multiply of the inline quantize (RECIP5_64); a two-word one with
+// k <= 34 by divRemPow10_recip128. Past those, the coefficient (below 2^64 or
+// 10^34) is under half of 10^k, so the quotient is 0 and only the directed
+// roundings can make it 1. An integral finite x is returned unchanged.
+// Returns false for Round05Up and the specials, which the general body takes.
+PRIM_ALWAYS_INLINE bool roundToIntegralDirect(D128 x, Round rounding, Context *ctxnull,
+                                              bool suppressInexact, D128 *z) {
+    if (!d128_isFIN(x)) {
+        return false;
+    }
+    int qExp = d128_qExp(x);
+    if (qExp >= 0) {
+        *z = x;
+        return true;
+    }
+    int k = -qExp;
+    bool sign = d128_signFlag(x);
+    uint64_t c0 = (uint64_t)x.ubdLo64, c1 = (uint64_t)d128_hi49(x);
+    uint64_t q0 = 0, q1 = 0;
+    bool above = false, half = false;   // the remainder against half of 10^k
+    bool nz = (c0 | c1) != 0;           // the remainder is nonzero
+    if (c1 == 0 && k <= 19) {
+        uint64_t d = (uint64_t)pow10_128_dw0(k);
+        U128 m = mul_128_64x64((int64_t)(c0 >> k), (int64_t)recip5_64_m(k));
+        q0 = (uint64_t)m.dw1 >> recip5_64_s(k);
+        uint64_t r = c0 - q0 * d;
+        above = r > (d >> 1);
+        half = r == (d >> 1);
+        nz = r != 0;
+    } else if (c1 != 0 && k <= 34) {
+        uint64_t r0, r1;
+        uint64_t d0 = (uint64_t)pow10_128_dw0(k), d1 = (uint64_t)pow10_128_dw1(k);
+        if (k >= 20) {
+            // Go's divPow10Recip128 for k >= 20: m = floor(2^128 / 10^k) is one word,
+            // the quotient below 2^128 / 10^20 < 2^62, and the estimate floor(c * m /
+            // 2^128) is the quotient or one less (c < 2^113, so c * (2^128 / 10^k - m)
+            // < 2^128): one correction.
+            uint64_t m = RTI_RECIP10_WIDE[(k - 20) & 15];
+            uint64_t l00, l10, carry;
+            uint64_t h00 = mul64(c0, m, &l00);
+            uint64_t h10 = mul64(c1, m, &l10);
+            add64(l10, h00, 0, &carry);
+            q0 = h10 + carry;
+            uint64_t pl, b;
+            uint64_t ph = mul64(q0, d0, &pl) + q0 * d1;
+            r0 = sub64(c0, pl, 0, &b);
+            r1 = sub64(c1, ph, b, &b);
+            uint64_t lt;
+            sub64(r0, d0, 0, &lt);
+            sub64(r1, d1, lt, &lt);
+            uint64_t ge = lt ^ 1; // 1 when the remainder reaches 10^k
+            q0 += ge;
+            r0 = sub64(r0, d0 & (0 - ge), 0, &b);
+            r1 = sub64(r1, d1 & (0 - ge), b, &b);
+        } else {
+            divRemPow10_recip128(c0, c1, k, &q0, &q1, &r0, &r1);
+        }
+        uint64_t h0 = (d0 >> 1) | (d1 << 63), h1 = d1 >> 1;
+        above = (r1 > h1) || (r1 == h1 && r0 > h0);
+        half = (r1 == h1) && (r0 == h0);
+        nz = (r0 | r1) != 0;
+    }
+    bool up;
+    switch (rounding) {
+    case ROUND_TIES_TO_EVEN:    up = above || (half && (q0 & 1)); break;
+    case ROUND_TIES_TO_AWAY:    up = above || half; break;
+    case ROUND_TOWARD_ZERO:     up = false; break;
+    case ROUND_TOWARD_POSITIVE: up = nz && !sign; break;
+    case ROUND_TOWARD_NEGATIVE: up = nz && sign; break;
+    case ROUND_AWAY_FROM_ZERO:  up = nz; break;
+    default: return false;
+    }
+    q0 += up;
+    q1 += q0 < (uint64_t)up;
+    if (nz && !suppressInexact && ctxnull != NULL) {
+        flags_set(ctxnull->flags, EXC754_INEXACT);
+    }
+    *z = d128_fromSignQExpCoeff(sign, 0, fromLoHi_128_64x64((int64_t)q0, (int64_t)q1));
+    return true;
+}
+
+static D128 roundToIntegralGeneral(D128 x, Round rounding, Context *ctxnull, bool suppressInexact);
+
+// The entry of every form: the direct path inline (each wrapper passes a constant
+// direction, so its rounding switch folds), the rest out of line.
+PRIM_ALWAYS_INLINE D128 roundToIntegralEntry(D128 x, Round rounding, Context *ctxnull,
+                                             bool suppressInexact) {
+    D128 z;
+    if (roundToIntegralDirect(x, rounding, ctxnull, suppressInexact, &z)) {
+        return z;
+    }
+    return roundToIntegralGeneral(x, rounding, ctxnull, suppressInexact);
+}
+
+D128 roundToIntegral128_ctxnull(D128 x, Round rounding, Context *ctxnull, bool suppressInexact) {
+    return roundToIntegralEntry(x, rounding, ctxnull, suppressInexact);
+}
+
+// The forms.
+
 D128 d128_roundToIntegral(D128 x) {
-    return roundToIntegral128_ctxnull(x, ROUND_TIES_TO_EVEN, NULL, true);
+    return roundToIntegralEntry(x, ROUND_TIES_TO_EVEN, NULL, true);
 }
 D128 d128_roundToIntegral_rnd(D128 x, Round rounding) {
-    return roundToIntegral128_ctxnull(x, rounding, NULL, true);
+    return roundToIntegralEntry(x, rounding, NULL, true);
 }
 
 // IEEE 754-2019 Section 5.3.1 `roundToIntegralTiesToEven`.
 D128 d128_roundToIntegralTiesToEven(D128 x) {
-    return d128_roundToIntegral_rnd(x, ROUND_TIES_TO_EVEN);
+    return roundToIntegralEntry(x, ROUND_TIES_TO_EVEN, NULL, true);
 }
 D128 d128_roundToIntegralTiesToAway(D128 x) {
-    return d128_roundToIntegral_rnd(x, ROUND_TIES_TO_AWAY);
+    return roundToIntegralEntry(x, ROUND_TIES_TO_AWAY, NULL, true);
 }
 D128 d128_roundToIntegralTowardZero(D128 x) {
-    return d128_roundToIntegral_rnd(x, ROUND_TOWARD_ZERO);
+    return roundToIntegralEntry(x, ROUND_TOWARD_ZERO, NULL, true);
 }
 D128 d128_roundToIntegralTowardPositive(D128 x) {
-    return d128_roundToIntegral_rnd(x, ROUND_TOWARD_POSITIVE);
+    return roundToIntegralEntry(x, ROUND_TOWARD_POSITIVE, NULL, true);
 }
 D128 d128_roundToIntegralTowardNegative(D128 x) {
-    return d128_roundToIntegral_rnd(x, ROUND_TOWARD_NEGATIVE);
+    return roundToIntegralEntry(x, ROUND_TOWARD_NEGATIVE, NULL, true);
 }
 
 D128 d128_roundToIntegralTiesToEven_ctx(D128 x, Context *ctx) {
-    return roundToIntegral128_ctxnull(x, ROUND_TIES_TO_EVEN, ctx, true);
+    return roundToIntegralEntry(x, ROUND_TIES_TO_EVEN, ctx, true);
 }
 D128 d128_roundToIntegralTiesToAway_ctx(D128 x, Context *ctx) {
-    return roundToIntegral128_ctxnull(x, ROUND_TIES_TO_AWAY, ctx, true);
+    return roundToIntegralEntry(x, ROUND_TIES_TO_AWAY, ctx, true);
 }
 D128 d128_roundToIntegralTowardZero_ctx(D128 x, Context *ctx) {
-    return roundToIntegral128_ctxnull(x, ROUND_TOWARD_ZERO, ctx, true);
+    return roundToIntegralEntry(x, ROUND_TOWARD_ZERO, ctx, true);
 }
 D128 d128_roundToIntegralTowardPositive_ctx(D128 x, Context *ctx) {
-    return roundToIntegral128_ctxnull(x, ROUND_TOWARD_POSITIVE, ctx, true);
+    return roundToIntegralEntry(x, ROUND_TOWARD_POSITIVE, ctx, true);
 }
 D128 d128_roundToIntegralTowardNegative_ctx(D128 x, Context *ctx) {
-    return roundToIntegral128_ctxnull(x, ROUND_TOWARD_NEGATIVE, ctx, true);
+    return roundToIntegralEntry(x, ROUND_TOWARD_NEGATIVE, ctx, true);
 }
 
 D128 d128_roundToIntegralTiesToEvenSignalInexact_ctxnull(D128 x, Context *ctxnull) {
-    return roundToIntegral128_ctxnull(x, ROUND_TIES_TO_EVEN, ctxnull, false);
+    return roundToIntegralEntry(x, ROUND_TIES_TO_EVEN, ctxnull, false);
 }
 D128 d128_roundToIntegralTiesToAwaySignalInexact_ctxnull(D128 x, Context *ctxnull) {
-    return roundToIntegral128_ctxnull(x, ROUND_TIES_TO_AWAY, ctxnull, false);
+    return roundToIntegralEntry(x, ROUND_TIES_TO_AWAY, ctxnull, false);
 }
 D128 d128_roundToIntegralTowardZeroSignalInexact_ctxnull(D128 x, Context *ctxnull) {
-    return roundToIntegral128_ctxnull(x, ROUND_TOWARD_ZERO, ctxnull, false);
+    return roundToIntegralEntry(x, ROUND_TOWARD_ZERO, ctxnull, false);
 }
 D128 d128_roundToIntegralTowardPositiveSignalInexact_ctxnull(D128 x, Context *ctxnull) {
-    return roundToIntegral128_ctxnull(x, ROUND_TOWARD_POSITIVE, ctxnull, false);
+    return roundToIntegralEntry(x, ROUND_TOWARD_POSITIVE, ctxnull, false);
 }
 D128 d128_roundToIntegralTowardNegativeSignalInexact_ctxnull(D128 x, Context *ctxnull) {
-    return roundToIntegral128_ctxnull(x, ROUND_TOWARD_NEGATIVE, ctxnull, false);
+    return roundToIntegralEntry(x, ROUND_TOWARD_NEGATIVE, ctxnull, false);
 }
 D128 d128_roundToIntegralSignalInexact(D128 x, Context *ctx) {
-    return roundToIntegral128_ctxnull(x, ctx->round, ctx, false);
+    return roundToIntegralEntry(x, ctx->round, ctx, false);
 }
 
-D128 roundToIntegral128_ctxnull(D128 x, Round rounding, Context *ctxnull, bool suppressInexact) {
+PRIM_NOINLINE static D128 roundToIntegralGeneral(D128 x, Round rounding, Context *ctxnull,
+                                                 bool suppressInexact) {
     if (rounding == ROUND_05_UP) {
         // Cold route: toward zero, then fix the last digit (Round05Up.h). The
         // fix needs the inexact flag even when the caller suppresses it.
