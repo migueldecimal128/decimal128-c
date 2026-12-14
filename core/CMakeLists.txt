@@ -52,6 +52,7 @@ add_library(core
     src/D128Exp.c
     src/D128Pown.c
     src/D128Pow.c
+    src/D128PowFixedPoint.c
     src/D128Compound.c
     src/MultiPrecisionPowers.c
     src/D128Rootn.c

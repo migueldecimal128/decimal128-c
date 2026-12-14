@@ -8,6 +8,7 @@
 #include "D128ExpD48.h"             // exp10Trivial, exp10Scaled_d48, ambiguousScaled, finalizeScaled, E_EXP_D48
 #include "D128LogD48.h"             // d48_fromD128, d48_logMagnitude
 #include "D128Pown.h"               // d128_pown_rnd_ctxnull, d128_oneWithQExp
+#include "D128PowFixedPoint.h"       // d128_powFixedPoint
 #include "D128ToIntegral.h"         // d128_toInt64TowardZero_ctxnull
 #include "D48.h"                    // d48_multiply, d48_fromInt32, accessors
 #include "D48Decide.h"              // d48_exactWithPreferred, d48_onePlusTiny, d48_forceInexact, TINY_SCI_EXP
@@ -165,6 +166,11 @@ static D128 powFnzFnz(D128 x, D128 y, Round rounding, Context *ctxnull) {
         return ctxSignalInvalidOperation_ctxnull(ctxnull,
                                              INVALID_CAUSE_POWER_OF_NEG_BASE_NON_INTEGER_EXPONENT, D128_QNAN0);
     }
+    // Fixed point first (decimal128-c-libbid's method): it decides nearly every result.
+    // What it leaves (exact results, which take the preferred exponent; results within
+    // its error of a rounding boundary; the ends of the range) takes the D48 path.
+    D128 r;
+    if (d128_powFixedPoint(x, y, rounding, ctxnull, &r)) { return r; }
     // GDAS preferred exponent floor(y * Q(x)), taken by exact results only.
     int preferred = powPreferredQExp(x, y);
     return powFromD48(x, y, preferred, rounding, ctxnull, false, false);
