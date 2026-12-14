@@ -53,8 +53,9 @@
 #include "U128Arith.h"
 #include "Verify.h"
 
+// D128 is 16-byte aligned, as _Decimal128 and __int128 are.
 typedef struct {
-    int64_t ubdLo64;
+    _Alignas(16) int64_t ubdLo64;
     int64_t ubdHi64;
 } D128;
 
