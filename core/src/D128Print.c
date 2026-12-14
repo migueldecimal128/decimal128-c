@@ -236,16 +236,30 @@ static inline int toShortString(unsigned s, unsigned f, uint64_t c, char *out) {
     return (int)(s + total);
 }
 
+// d128_format's paths past the short one, in their own frame: d128_format reaches
+// them by a tail call, so the short path does not set up the frame (and save the
+// registers) that these need.
+static PRIM_NOINLINE int formatPastShortPath(D128 x, int formatStyle, char *out);
+
 int d128_format(D128 x, int formatStyle, char *out) {
+    if ((formatStyle == FORMAT_AUTO || formatStyle == FORMAT_ENGINEERING) && d128_isFIN(x)) {
+        U128 c = d128_u128(x);
+        int qExp = d128_qExp(x);
+        if (c.dw1 == 0 && (uint64_t)c.dw0 < SHORT_COEFF &&
+            (unsigned)(qExp - MIN_PLAIN_EXPONENT) <= (unsigned)-MIN_PLAIN_EXPONENT) {
+            unsigned s = (d128_signFlag(x)) ? 1 : 0;
+            return toShortString(s, (unsigned)-qExp, (uint64_t)c.dw0, out);
+        }
+    }
+    return formatPastShortPath(x, formatStyle, out);
+}
+
+static PRIM_NOINLINE int formatPastShortPath(D128 x, int formatStyle, char *out) {
     if ((formatStyle == FORMAT_AUTO || formatStyle == FORMAT_ENGINEERING) && d128_isFIN(x)) {
         U128 c = d128_u128(x);
         if (c.dw1 == 0) {
             int s = (d128_signFlag(x)) ? 1 : 0;
             int qExp = d128_qExp(x);
-            if ((uint64_t)c.dw0 < SHORT_COEFF &&
-                (unsigned)(qExp - MIN_PLAIN_EXPONENT) <= (unsigned)-MIN_PLAIN_EXPONENT) {
-                return toShortString((unsigned)s, (unsigned)-qExp, (uint64_t)c.dw0, out);
-            }
             out[0] = (char)ascii_minus;
             if (qExp == 0) {
                 return toIntegerString64(s, (uint64_t)c.dw0, out);
