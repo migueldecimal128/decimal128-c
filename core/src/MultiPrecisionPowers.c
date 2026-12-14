@@ -614,6 +614,48 @@ static MultiWordFloat divideFloats(WordArena *a, int n, MultiWordFloat x, MultiW
     return z;
 }
 
+bool divideWordStrings(uint64_t *quotient, const uint64_t *dividend, int dividendCount,
+                       const uint64_t *divisor, int divisorCount) {
+    if (divisorCount == 1) {
+        // One word: the reciprocal division (divideByReciprocal) on the divisor
+        // shifted up to set its top bit, and the dividend shifted with it.
+        unsigned shift = (unsigned)leadingZeros64(divisor[0]);
+        uint64_t normalized = divisor[0] << shift;
+        uint64_t inverse = wordReciprocal(normalized);
+        uint64_t remainder = (shift == 0) ? 0 : dividend[dividendCount - 1] >> (64 - shift);
+        for (int i = dividendCount - 1; i >= 0; i--) {
+            uint64_t below = (i > 0) ? dividend[i - 1] : 0;
+            uint64_t word = (shift == 0) ? dividend[i] : (dividend[i] << shift | below >> (64 - shift));
+            quotient[i] = divideByReciprocal(remainder, word, normalized, inverse, &remainder);
+        }
+        quotient[dividendCount] = 0;
+        return remainder != 0;
+    }
+    // Knuth's algorithm D (divideWords) on the operands shifted so that the
+    // divisor's top bit is set, with a zero word on top of the dividend.
+    uint64_t shiftedDivisor[WORD_STRING_MAX_WORDS];
+    uint64_t shiftedDividend[WORD_STRING_MAX_WORDS + 2];
+    unsigned shift = (unsigned)leadingZeros64(divisor[divisorCount - 1]);
+    for (int i = divisorCount - 1; i >= 0; i--) {
+        uint64_t below = (i > 0) ? divisor[i - 1] : 0;
+        shiftedDivisor[i] = (shift == 0) ? divisor[i] : (divisor[i] << shift | below >> (64 - shift));
+    }
+    for (int i = dividendCount; i >= 0; i--) {
+        uint64_t word = (i < dividendCount) ? dividend[i] : 0;
+        uint64_t below = (i > 0) ? dividend[i - 1] : 0;
+        shiftedDividend[i] = (shift == 0) ? word : (word << shift | below >> (64 - shift));
+    }
+    shiftedDividend[dividendCount + 1] = 0;
+    int dividendWords = dividendCount + 2;
+    divideWords(quotient, dividendWords - divisorCount, shiftedDividend, shiftedDivisor, divisorCount);
+    for (int i = 0; i < divisorCount; i++) {
+        if (shiftedDividend[i] != 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // MARK: - 128-bit integers
 
 static const uint64_t POWERS_OF_TEN_IN_WORD[20] = {
