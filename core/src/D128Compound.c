@@ -5,13 +5,13 @@
 
 #include "Finalize.h"    // finalize_128_ctxnull
 #include "InvalidCause.h"
-#include "MultiPrecisionPowers.h"          // multiPrecisionCompound128
+#include "MultiPrecisionElementary.h"          // multiPrecisionCompound128
 #include "U128Arith.h"   // fromLoHi_128_64x64
 #include "Round05Up.h"
 
 // IEEE 754-2019 §9.2 compound(x, n) = (1+x)^n, Go's math/decimal Compound:
 // the special cases and the exact powers decided from the coefficients, and
-// the rest computed in multiple precision (MultiPrecisionPowers.c) and rounded once, so that the
+// the rest computed in multiple precision (MultiPrecisionElementary.c) and rounded once, so that the
 // results are Go's bit for bit under ties to even. Go rounds only to nearest
 // with ties to even; the other rounding directions round the same 37 digits
 // and sticky bit, which serve any direction. The flags are decimal128-c's: an

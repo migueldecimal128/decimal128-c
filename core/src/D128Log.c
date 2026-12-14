@@ -4,8 +4,7 @@
 #include <stddef.h> // NULL
 
 #include "CalcBitLenDigitLen.h" // d128_digitLen
-#include "D128LogD48.h"         // d48_fromD128, d48_logMagnitude
-#include "D48Decide.h"          // finalizeD48_ctxnull, d48_forceInexact
+#include "MultiPrecisionElementary.h" // multiPrecisionLog128
 #include "PrimitiveTables.h"    // cmp_int_128x128_pow10
 #include "Verify.h"
 #include "Round05Up.h"
@@ -13,11 +12,10 @@
 static D128 logDispatch(D128 x, bool isLog10, Round rounding, Context *ctxnull);
 static D128 logImplFNZ(D128 x, bool isLog10, Round rounding, Context *ctxnull);
 
-// Natural log and base-10 log. The finite non-zero magnitude is computed in the
-// 48-digit D48 domain (D128LogD48.c), then rounded once into D128 with the
-// caller's rounding. Correctly rounded except in the documented 1-ulp gap for
-// arguments very close to 1 in directed modes (CrossPlatformArchitecture.md
-// §12, "Transcendental Accuracy").
+// Natural log and base-10 log. A finite x above zero is computed in multiple
+// precision to as many digits as the rounding needs (MultiPrecisionElementary.c, Go's
+// math/decimal method), then rounded once: correctly rounded in every rounding
+// direction.
 
 D128 d128_ln_tte(D128 x) { return d128_ln_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, NULL); }
 D128 d128_ln_rnd(D128 x, Round rnd) { return d128_ln_rnd_ctxnull(x, rnd, NULL); }
@@ -74,22 +72,10 @@ static D128 logDispatch(D128 x, bool isLog10, Round rounding, Context *ctxnull) 
     return D128_POS_INFINITY; // log(+inf) = +inf
 }
 
-// The D48 magnitude (D128LogD48), rounded once into D128.
+// ln(x) or log10(x) for a finite x above zero, rounded once into D128. ln(1) = 0 is
+// the one exact natural log; log10's exact results take the fast path above.
 static D128 logImplFNZ(D128 x, bool isLog10, Round rounding, Context *ctxnull) {
-    D48 r = d48_logMagnitude(d48_fromD128(x, false), isLog10);
-    D128 result = finalizeD48_ctxnull(r, rounding, ctxnull);
-
-    // A non-zero ln/log10 of a finite value is irrational -- always INEXACT. The
-    // final round usually sets it, but when the 48-digit value lands on an
-    // exact-looking value the round sees no residue, so force the flag. (r == 0
-    // is the lone exact case, ln(1) = 0; log10 exacts are power-of-10
-    // fast-pathed in logDispatch.) ln / log10 have no exact rule beyond those,
-    // so they don't run the boundary test: a result near a rounding boundary is
-    // rounded as is (the documented 1-ulp gap near 1).
-    if (d48_isZero(r)) {
-        return result;
-    }
-    return d48_forceInexact(result, ctxnull);
+    return roundUnroundedResult_ctxnull(multiPrecisionLog128(unpackedFromD128(x), isLog10), rounding, ctxnull);
 }
 
 // True iff x is exactly an integer power of ten (1 * 10^n) -- the log10 fast path.

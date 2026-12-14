@@ -3,17 +3,17 @@
 
 #include <stddef.h> // NULL
 
-#include "D128ExpD48.h" // expImplFNZ_d48, exp10ImplFNZ_d48
+#include "Finalize.h"                 // finalizeOverflow_ctxnull, finalizeUnderflowFullySwamped
+#include "MultiPrecisionElementary.h" // multiPrecisionExp128, multiPrecisionExp10_128
 #include "Verify.h"
 #include "Round05Up.h"
 
 static D128 expDispatch(D128 x, bool isExp10, Round rounding, Context *ctxnull);
 
-// exp(x) = e^x and exp10(x) = 10^x. The finite non-zero magnitude is computed in
-// the 48-digit D48 domain (D128ExpD48.c), then rounded once into D128 with the
-// caller's rounding. Correctly rounded except in the documented 1-ulp gap for
-// arguments very close to 0 in directed modes (CrossPlatformArchitecture.md
-// §12, "Transcendental Accuracy").
+// exp(x) = e^x and exp10(x) = 10^x. A finite non-zero x is computed in multiple
+// precision to as many digits as the rounding needs (MultiPrecisionElementary.c, Go's
+// math/decimal method), then rounded once: correctly rounded in every rounding
+// direction.
 
 D128 d128_exp_tte(D128 x) { return d128_exp_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, NULL); }
 D128 d128_exp_rnd(D128 x, Round rnd) { return d128_exp_rnd_ctxnull(x, rnd, NULL); }
@@ -49,7 +49,14 @@ static D128 expDispatch(D128 x, bool isExp10, Round rounding, Context *ctxnull) 
         if (d128_isZER(x)) {
             return d128_fromInt64(1); // exp(+-0) = 1 exactly
         }
-        return (isExp10) ? exp10ImplFNZ_d48(x, rounding, ctxnull) : expImplFNZ_d48(x, rounding, ctxnull);
+        // |x| >= 10^6: the result overflows (x > 0) or underflows to 0 (x < 0).
+        if (d128_sciExp(x) >= 6) {
+            return (d128_signFlag(x)) ? finalizeUnderflowFullySwamped(false, rounding, ctxnull)
+                                      : finalizeOverflow_ctxnull(false, rounding, ctxnull);
+        }
+        UnpackedDecimal d = unpackedFromD128(x);
+        UnroundedResult r = (isExp10) ? multiPrecisionExp10_128(d) : multiPrecisionExp128(d);
+        return roundUnroundedResult_ctxnull(r, rounding, ctxnull);
     }
     if (d128_isNAN(x)) {
         return ctxNanOperand1_ctxnull(ctxnull, x);

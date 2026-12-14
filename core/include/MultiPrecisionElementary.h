@@ -1,20 +1,26 @@
 // SPDX-License-Identifier: MIT
-#ifndef DECIMAL128C_CORE_MULTIPRECISIONPOWERS_H
-#define DECIMAL128C_CORE_MULTIPRECISIONPOWERS_H
+#ifndef DECIMAL128C_CORE_MULTIPRECISIONELEMENTARY_H
+#define DECIMAL128C_CORE_MULTIPRECISIONELEMENTARY_H
 
 // A small multiple-precision binary floating-point arithmetic, and the
 // correctly rounded evaluation built on it: a port of Go's math/decimal
-// (internal/decimal mp.go and the parts of elementary.go the powers use), so
-// that pown and compound give Go's results bit for bit.
+// (internal/decimal mp.go and elementary.go), so that exp, log, log10, rootn,
+// pow, pown and compound give Go's results bit for bit. exp10, ln(1 + x),
+// log2(1 + x), log10(1 + x), e^x - 1 and 10^x - 1, which Go does not have,
+// use the same evaluation.
 //
 // Every operation takes its precision n, in 64-bit words, and truncates its
 // result toward zero to n words. An evaluation computes its value at 3 words,
 // takes 37 digits (the format's 34 and 3 more), and redoes it at twice the
 // precision if an error of the evaluation could change those digits (Ziv's
-// strategy). pown and compound use it. Internal to the core.
+// strategy). Internal to the core.
 
 #include <stdbool.h>
 #include <stdint.h>
+
+#include "Context.h"
+#include "D128.h"
+#include "Round.h"
 
 // An unsigned 128-bit integer (Go's bid.Uint128).
 typedef struct {
@@ -59,5 +65,32 @@ UnroundedResult multiPrecisionPown128(UnpackedDecimal x, int64_t n);
 // compound(x, n) = (1+x)^n for decimal128 (Go's compoundDec): x is the
 // unpacked operand, not a NaN unless n is 0.
 UnroundedResult multiPrecisionCompound128(UnpackedDecimal x, int64_t n);
+
+// The functions below take finite operands; the callers have taken the special
+// values. Each says what else it needs.
+
+// exp(x) = e^x (Go's expDec), x not zero.
+UnroundedResult multiPrecisionExp128(UnpackedDecimal x);
+// exp10(x) = 10^x, x not zero and |x| < 10^6: an integer x gives 1 * 10^x exactly.
+UnroundedResult multiPrecisionExp10_128(UnpackedDecimal x);
+// ln(x), or log10(x) when base10 (Go's logDec), x above zero.
+UnroundedResult multiPrecisionLog128(UnpackedDecimal x, bool base10);
+// ln(1 + x), log2(1 + x) or log10(1 + x), for base 0, 2 or 10; x above -1 and not zero.
+UnroundedResult multiPrecisionLogOnePlus128(UnpackedDecimal x, int base);
+// e^x - 1, or 10^x - 1 when base10; x not zero and |x| < 10^6.
+UnroundedResult multiPrecisionExpMinusOne128(UnpackedDecimal x, bool base10);
+// rootn(x, n), the nth root (Go's rootnDec); x not zero, n not zero, x above zero unless n is odd.
+UnroundedResult multiPrecisionRootn128(UnpackedDecimal x, int64_t n);
+// pow(x, y) = x^y (Go's powDec); x and y not zero, x above zero unless y is an integer. An integer
+// y within +-2^62 goes to pown, as in Go.
+UnroundedResult multiPrecisionPow128(UnpackedDecimal x, UnpackedDecimal y);
+
+// unpackedFromD128 returns the finite or infinite x unpacked.
+UnpackedDecimal unpackedFromD128(D128 x);
+// roundUnroundedResult_ctxnull rounds a finite r into decimal128 with the rounding
+// direction, raising inexact, overflow and underflow as they apply. r carries 37
+// digits and sticky when inexact, so the rounding drops at least three digits and the
+// fraction below the last only breaks a tie among them.
+D128 roundUnroundedResult_ctxnull(UnroundedResult r, Round rounding, Context *ctxnull);
 
 #endif

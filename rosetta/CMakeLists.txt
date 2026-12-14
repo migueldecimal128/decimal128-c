@@ -56,9 +56,9 @@ target_compile_definitions(test_golden_logexp PRIVATE VERIFY_ENABLED=1
     GOLDEN_DIR="${CMAKE_SOURCE_DIR}/resources/rosetta/golden")
 add_test(NAME test_golden_logexp COMMAND test_golden_logexp)
 
-# D48 gap-line identity: every recorded `// gap:` / `// pow-cohort:` /
-# `// compound-1+x:` D48 answer in the D48 sweep and oracle files, bit for bit
-# (D48CWorkOrder.md Phase 4).
+# D48 gap lines: every line the native files record as one D48 got wrong
+# (`// gap:` / `// pow-cohort:` / `// compound-1+x:`) gives its correct
+# result, bit for bit: C has no D48.
 add_executable(test_d48_gap_lines tests/test_d48_gap_lines.c)
 target_link_libraries(test_d48_gap_lines PRIVATE rosetta)
 target_compile_definitions(test_d48_gap_lines PRIVATE VERIFY_ENABLED=1

@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: MIT
-// D48 gap-line identity (D48CWorkOrder.md Phase 4 gate; Swift TestD48GapLines).
+// D48 gap lines (D48CWorkOrder.md Phase 4 gate; Swift TestD48GapLines).
 // The D48 files in resources/rosetta/native comment out each line the D48
 // configuration doesn't get right, recording the reference D48 answer:
 //   // gap: <line with the correct result> | d48: <D48 result>
 //   // pow-cohort: ...   // compound-1+x: ...   (punchlist bugs, same note shape)
-// C must give exactly the recorded D48 answer on every such line (bitwise: value
-// and cohort). A difference -- including a line C now gets right -- is a bug in
-// one of the ports. pown and compound are the exception: C computes them as Go's
-// math/decimal does (MultiPrecisionPowers.c), correctly rounded, not in D48, so on their lines C
-// must give the line's own result, the correct one, and never the D48 answer;
-// so must pow where it hands an integral y to pown.
+// C has no D48: every transcendental function is computed in multiple precision
+// as Go's math/decimal computes them (MultiPrecisionElementary.c), correctly
+// rounded. So on every such line C must give the line's own result, the correct
+// one (bitwise: value and cohort), and never the D48 answer.
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -25,7 +23,6 @@
 #include "D128Pown.h"
 #include "D128Print.h"
 #include "D128Rootn.h"
-#include "D128ToIntegral.h"
 #include "D128LogP1ExpM1.h"
 #include "Round.h"
 
@@ -93,23 +90,6 @@ static D128 evaluate(const char *op, Round mode, char **args) {
 
 static const char *const TAGS[3] = {"gap", "pow-cohort", "compound-1+x"};
 
-// The lines C no longer computes in D48 (see the top of the file): pown,
-// compound, and pow with an integral y that fits an int, which pow hands to pown.
-static bool correctlyRounded(const char *op, char **args) {
-    if ((strcmp(op, "d128_pown_ctx") == 0) || (strcmp(op, "d128_compound_ctx") == 0)) {
-        return true;
-    }
-    if (strcmp(op, "d128_pow_ctx") == 0) {
-        D128 y = parseOrDie(args[1]);
-        if (!d128_isExactIntegral(y)) {
-            return false;
-        }
-        int64_t n = d128_toInt64TowardZero_ctxnull(y, NULL);
-        return (n > (int64_t)INT32_MIN) && (n <= (int64_t)INT32_MAX);
-    }
-    return false;
-}
-
 static void checkFile(const char *file) {
     char path[1024];
     snprintf(path, sizeof path, "%s/%s", NATIVE_DIR, file);
@@ -120,7 +100,6 @@ static void checkFile(const char *file) {
     }
     int counts[3] = {0, 0, 0};
     int diffs = 0;
-    int corrected = 0; // lines checked against the correct result (correctlyRounded)
     char line[1024];
     while (fgets(line, sizeof line, f) != NULL) {
         line[strcspn(line, "\r\n")] = '\0';
@@ -136,7 +115,6 @@ static void checkFile(const char *file) {
         if (tag < 0) { continue; }
         char original[1024];
         strcpy(original, line);
-        const char *d48Text = bar + 8;
         *bar = '\0';
         char *tok[16];
         int nt = 0;
@@ -150,13 +128,11 @@ static void checkFile(const char *file) {
         }
         D128 got = evaluate(tok[0], mode, &tok[2]);
         counts[tag] += 1;
-        bool exactGo = correctlyRounded(tok[0], &tok[2]);
-        corrected += exactGo;
-        if ((arrow + 1 >= nt) && exactGo) {
+        if (arrow + 1 >= nt) {
             fprintf(stderr, "bad note line: %s\n", original);
             exit(2);
         }
-        const char *want = exactGo ? tok[arrow + 1] : d48Text;
+        const char *want = tok[arrow + 1];
         if (!d128_bitwiseEQ(got, parseOrDie(want))) {
             diffs += 1;
             if (diffs <= 20) {
@@ -167,9 +143,9 @@ static void checkFile(const char *file) {
         }
     }
     fclose(f);
-    printf("=== %s recorded D48 answers: gap %d, pow-cohort %d, compound-1+x %d; "
-           "%d lines (pown, compound, pow by pown) against the correct result; %d differ ===\n",
-           file, counts[0], counts[1], counts[2], corrected, diffs);
+    printf("=== %s lines D48 got wrong: gap %d, pow-cohort %d, compound-1+x %d; "
+           "against the correct result, %d differ ===\n",
+           file, counts[0], counts[1], counts[2], diffs);
     if (diffs != 0) {
         failures++;
         fprintf(stderr, "FAIL %s: %d lines where C differs from the expected answer\n", file, diffs);
@@ -180,7 +156,7 @@ static void checkFile(const char *file) {
     }
 }
 
-static void test_everyRecordedD48AnswerMatches(void) {
+static void test_everyRecordedD48GapIsCorrect(void) {
     checkFile("transcendental_sweep.txt");
     checkFile("transcendental_stress.txt");
     checkFile("transcendental_pown_rootn.txt");
@@ -190,7 +166,7 @@ static void test_everyRecordedD48AnswerMatches(void) {
 }
 
 int main(void) {
-    test_everyRecordedD48AnswerMatches();
+    test_everyRecordedD48GapIsCorrect();
     if (failures != 0) {
         fprintf(stderr, "test_d48_gap_lines: %d failures\n", failures);
     } else {

@@ -7,7 +7,7 @@
 #include "Context.h"
 #include "D128.h"
 
-// Parse a decimal128 (and the exact 48-digit D48, d48_parse) from text. Accepts an
+// Parse a decimal128 from text. Accepts an
 // optional sign, a coefficient with an optional '.', an optional 'E'/'e' exponent, '_'
 // digit separators, Inf / Infinity, and NaN / qNaN / sNaN with an optional decimal
 // payload (words case-insensitive). `d128_parse_ctxnull` is the general body: on

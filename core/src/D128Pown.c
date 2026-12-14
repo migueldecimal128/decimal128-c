@@ -6,12 +6,9 @@
 
 #include "D128ArithDiv.h"    // d128_divide_rnd_ctxnull
 #include "D128ArithMul.h"    // d128_square_rnd_ctxnull
-#include "D48.h"             // D48, d48_multiply
-#include "D48Fma.h"          // d48_fma
-#include "D48LogConstants.h" // D48_LOG1P_WEIGHTS
 #include "Finalize.h"        // finalize_128_ctxnull
 #include "FinalizeTte.h"     // mul64, add64, bitLen_u64
-#include "MultiPrecisionPowers.h"              // multiPrecisionPown128
+#include "MultiPrecisionElementary.h"              // multiPrecisionPown128
 #include "PrimitiveTables.h" // pow10_128_dw0/dw1, pow10_64
 #include "U128Arith.h"       // fromLoHi_128_64x64
 #include "Round05Up.h"
@@ -19,7 +16,7 @@
 
 // IEEE 754-2019 §9.2 pown(x, n) = x^n, Go's math/decimal Pown: the special
 // cases and the exact powers decided from the coefficients, and the rest
-// computed in multiple precision (MultiPrecisionPowers.c) and rounded once, so that the results
+// computed in multiple precision (MultiPrecisionElementary.c) and rounded once, so that the results
 // are Go's bit for bit under ties to even. Go rounds only to nearest with ties
 // to even; the other rounding directions round the same 37 digits and sticky
 // bit, which serve any direction. The flags are decimal128-c's: zero to a
@@ -259,17 +256,4 @@ D128 d128_oneWithQExp(bool sign, int qExp) {
     int p = -qExp;
     U128 coeff = fromLoHi_128_64x64(pow10_128_dw0(p), pow10_128_dw1(p));
     return d128_fromSignQExpCoeff(sign, qExp, coeff);
-}
-
-// log1p(eps) for |eps| < 10^-5: eps*sum (-1)^(k+1)*eps^(k-1)/k, Horner in D48. Ten terms
-// reach 48 digits relative to eps however small eps is; the general
-// d48_logMagnitude is only absolutely accurate near 1.
-D48 d48_log1pSeries(D48 eps) {
-    D48 acc = D48_LOG1P_WEIGHTS[D48_LOG1P_COUNT - 1];
-    int k = D48_LOG1P_COUNT - 2;
-    while (k >= 0) {
-        acc = d48_fma(acc, eps, D48_LOG1P_WEIGHTS[k]);
-        k -= 1;
-    }
-    return d48_multiply(acc, eps);
 }

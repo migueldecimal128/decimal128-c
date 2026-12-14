@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: MIT
-#include "MultiPrecisionPowers.h"
+#include "MultiPrecisionElementary.h"
 
+#include <math.h>   // ldexp
 #include <stddef.h> // NULL
 #include <string.h> // memcpy, memmove, memset
 
+#include "Finalize.h"    // finalize_128_ctxnull
 #include "FinalizeTte.h" // mul64, add64, sub64, bitLen_u64
+#include "Residue.h"
+#include "U128Arith.h"   // fromLoHi_128_64x64
 #include "Native128.h"   // udiv128
 #include "PrimitiveTables.h" // pow10_64
 #include "Tier0.h"       // clz_int_64
@@ -1445,20 +1449,89 @@ typedef enum {
     EVALUATE_POWER_BY_SQUARING,
     EVALUATE_COMPOUND_OF_HUGE,
     EVALUATE_POWER_BY_LOG,
-    EVALUATE_COMPOUND_BY_LOG
+    EVALUATE_COMPOUND_BY_LOG,
+    EVALUATE_EXP,                // Go's evalExp: e^(+-c * 10^e)
+    EVALUATE_LOG,                // Go's evalLog: |ln(c * 10^e)|
+    EVALUATE_LOG10,              // Go's evalLog10: |log10(c * 10^e)|
+    EVALUATE_ROOTN,              // Go's evalRootn: the nth root of c * 10^e
+    EVALUATE_POW,                // Go's evalPow: (c * 10^e)^(+-c2 * 10^e2)
+    EVALUATE_EXP10,              // not in Go: 10^(+-c * 10^e), as e^(x ln 10)
+    EVALUATE_LOG_ONE_PLUS,       // not in Go: |ln(1 + x)|, |log2(1 + x)| or |log10(1 + x)|
+    EVALUATE_EXP_MINUS_ONE       // not in Go: |e^x - 1| or |10^x - 1|
 } EvaluationKind;
 
-// A value for evaluateWithRisingPrecision to compute (Go's eval, the
-// operations of pown and compound).
+// A value for evaluateWithRisingPrecision to compute (Go's eval).
 typedef struct {
     EvaluationKind kind;
-    UnsignedInt128 baseCoefficient;  // the base of a power: baseCoefficient * 10^baseExponent,
-    int baseExponent;                // baseCoefficient without trailing zeros
-    int64_t power;                   // the count of the power
-    UnpackedDecimal compoundOperand; // the operand of a compound
+    UnsignedInt128 baseCoefficient;  // the base of a power, the operand of exp, log or rootn:
+    int baseExponent;                // baseCoefficient * 10^baseExponent, without trailing zeros
+    int64_t power;                   // the count of a power or a root
+    UnpackedDecimal compoundOperand; // the operand of a compound or of ln(1 + x)
     int farBit;    // EVALUATE_COMPOUND_OF_HUGE (Go's evalCompoundFar): 2|n|/x is below 2^farBit
     bool farExact; // EVALUATE_COMPOUND_OF_HUGE: x^n is a short decimal
+    bool negative; // the sign of exp's argument or of pow's y
+    UnsignedInt128 exponentCoefficient; // pow's |y| = exponentCoefficient * 10^exponentExponent
+    int exponentExponent;
+    int logBase;   // EVALUATE_LOG_ONE_PLUS: 0 (e), 2 or 10; EVALUATE_EXP_MINUS_ONE: 0 (e) or 10
+    int operandBitsAbove; // EVALUATE_LOG_ONE_PLUS, EVALUATE_EXP_MINUS_ONE: |x| < 2^operandBitsAbove
+    int64_t tenPower;     // EVALUATE_LOG_ONE_PLUS, base 10: k > 0 when x = 10^k, else 0
 } Evaluation;
+
+// approximateFloat returns x as a double, from its top word: within a part in 2^52.
+static double approximateFloat(MultiWordFloat x) {
+    if (x.wordCount == 0) {
+        return 0;
+    }
+    double v = ldexp((double)x.words[x.wordCount - 1], x.binaryExponent + 64 * (x.wordCount - 1));
+    return x.negative ? -v : v;
+}
+
+// expMinusOneValue returns |b^x - 1| (b is e, or 10 when base10) for the decimal x = (-1)^neg *
+// c * 10^e, to within a relative 2^-(64n-30), or reports the outcomes that are not a value. The
+// subtraction loses as many bits as |b^x - 1| is below b^x, and |x| is at least 2^-(64n-50) here, so
+// the exponential runs at up to n + 1 more words.
+static MultiWordFloat expMinusOneValue(WordArena *a, int n, const Evaluation *v, int *ev) {
+    MultiWordFloat t = floatFromDecimal(a, n, v->negative, v->baseCoefficient, v->baseExponent);
+    if (v->logBase == 10) {
+        t = multiplyFloats(a, n, t, ln10Float(a, n));
+    }
+    int top = binaryExponentAbove(t);
+    if (top > 15) {
+        if (t.negative) { // b^x < 2^-40000: 1 less a little
+            *ev = EVALUATION_JUST_BELOW;
+            return MULTI_WORD_FLOAT_ZERO;
+        }
+        *ev = EVALUATION_OVERFLOW;
+        return MULTI_WORD_FLOAT_ZERO;
+    }
+    if (t.negative && -approximateFloat(t) > 0.6932 * (64 * n - 50) + 1) {
+        // b^x = e^t is below 2^-(64n-50): |b^x - 1| is 1 less a little.
+        *ev = EVALUATION_JUST_BELOW;
+        return MULTI_WORD_FLOAT_ZERO;
+    }
+    if (top < -(64 * n - 31)) {
+        // e^t - 1 = t (1 + t/2 + ...): t is within a relative 2^-(64n-31) of it (only 10^x - 1
+        // comes here; a tiny e^x - 1 is reported as x and a bit).
+        t.negative = false;
+        return t;
+    }
+    int m = n + ((top < 0) ? (-top + 2 + 63) / 64 : 0);
+    if (m != n) {
+        t = floatFromDecimal(a, m, v->negative, v->baseCoefficient, v->baseExponent);
+        if (v->logBase == 10) {
+            t = multiplyFloats(a, m, t, ln10Float(a, m));
+        }
+    }
+    MultiWordFloat bx = exponential(a, m, t, ev);
+    if (*ev == EVALUATION_UNDERFLOW) {
+        *ev = EVALUATION_JUST_BELOW;
+    }
+    if (*ev != EVALUATION_VALUE) {
+        return MULTI_WORD_FLOAT_ZERO;
+    }
+    MultiWordFloat r = subtractFloats(a, m, bx, floatFromWord(a, m, 1));
+    return normalizeInArena(a, n, r.words, r.wordCount, r.binaryExponent, false);
+}
 
 // runEvaluation is Go's evalRun.
 static MultiWordFloat runEvaluation(const Evaluation *v, WordArena *a, int n, int *ev) {
@@ -1480,9 +1553,63 @@ static MultiWordFloat runEvaluation(const Evaluation *v, WordArena *a, int n, in
     case EVALUATE_POWER_BY_LOG:
         t = multiplyFloatByInteger(a, n, naturalLog(a, n, v->baseCoefficient, v->baseExponent), v->power);
         break;
-    default: // EVALUATE_COMPOUND_BY_LOG
+    case EVALUATE_COMPOUND_BY_LOG:
         t = multiplyFloatByInteger(a, n, naturalLogOnePlus(a, n, v->compoundOperand), v->power);
         break;
+    case EVALUATE_EXP:
+        t = floatFromDecimal(a, n, v->negative, v->baseCoefficient, v->baseExponent);
+        break;
+    case EVALUATE_EXP10:
+        t = multiplyFloats(a, n, floatFromDecimal(a, n, v->negative, v->baseCoefficient, v->baseExponent),
+                           ln10Float(a, n));
+        break;
+    case EVALUATE_LOG:
+    case EVALUATE_LOG10: {
+        MultiWordFloat r = naturalLog(a, n, v->baseCoefficient, v->baseExponent);
+        if (v->kind == EVALUATE_LOG10) {
+            r = divideFloats(a, n, r, ln10Float(a, n));
+        }
+        r.negative = false;
+        return r;
+    }
+    case EVALUATE_ROOTN: {
+        uint64_t u = (v->power < 0) ? (uint64_t)0 - (uint64_t)v->power : (uint64_t)v->power;
+        t = divideFloatByWord(a, n, naturalLog(a, n, v->baseCoefficient, v->baseExponent), u);
+        t.negative = t.negative != (v->power < 0);
+        break;
+    }
+    case EVALUATE_POW:
+        t = multiplyFloats(a, n, floatFromDecimal(a, n, v->negative, v->exponentCoefficient, v->exponentExponent),
+                           naturalLog(a, n, v->baseCoefficient, v->baseExponent));
+        break;
+    case EVALUATE_LOG_ONE_PLUS: {
+        if (v->logBase == 0 && v->operandBitsAbove < -(64 * n - 50)) {
+            // ln(1 + x) = x - x^2/2 + ...: |x| and a little less for x > 0, a little more for x < 0.
+            *ev = v->compoundOperand.negative ? EVALUATION_JUST_ABOVE : EVALUATION_JUST_BELOW;
+            return MULTI_WORD_FLOAT_ZERO;
+        }
+        if (v->tenPower * 3321 / 1000 > 64 * n - 50) {
+            // log10(1 + 10^k) = k + log10(1 + 10^-k): k and a little more, the little being below
+            // what n words show.
+            *ev = EVALUATION_JUST_ABOVE;
+            return MULTI_WORD_FLOAT_ZERO;
+        }
+        MultiWordFloat r = naturalLogOnePlus(a, n, v->compoundOperand);
+        if (v->logBase == 2) {
+            r = divideFloats(a, n, r, ln2Float(a, n));
+        } else if (v->logBase == 10) {
+            r = divideFloats(a, n, r, ln10Float(a, n));
+        }
+        r.negative = false;
+        return r;
+    }
+    default: // EVALUATE_EXP_MINUS_ONE
+        if (v->logBase == 0 && v->operandBitsAbove < -(64 * n - 50)) {
+            // e^x - 1 = x + x^2/2 + ...: |x| and a little more for x > 0, a little less for x < 0.
+            *ev = v->negative ? EVALUATION_JUST_BELOW : EVALUATION_JUST_ABOVE;
+            return MULTI_WORD_FLOAT_ZERO;
+        }
+        return expMinusOneValue(a, n, v, ev);
     }
     return exponential(a, n, t, ev);
 }
@@ -1610,7 +1737,7 @@ UnroundedResult multiPrecisionPown128(UnpackedDecimal x, int64_t n) {
                             ? EVALUATE_POWER_BY_SQUARING
                             : EVALUATE_POWER_BY_LOG;
     UnpackedDecimal none = {UNPACKED_FINITE, false, {0, 0}, 0};
-    Evaluation v = {op, c, e, n, none, 0, false};
+    Evaluation v = {.kind = op, .baseCoefficient = c, .baseExponent = e, .power = n};
     return evaluateWithRisingPrecision(neg, none, &v);
 }
 
@@ -1666,11 +1793,11 @@ UnroundedResult multiPrecisionCompound128(UnpackedDecimal x, int64_t n) {
         }
     }
     if (shortB && n <= MAX_POWER_BY_SQUARING && n >= -MAX_POWER_BY_SQUARING) {
-        Evaluation v = {EVALUATE_POWER_BY_SQUARING, b, eb, n, none, 0, false};
+        Evaluation v = {.kind = EVALUATE_POWER_BY_SQUARING, .baseCoefficient = b, .baseExponent = eb, .power = n};
         return evaluateWithRisingPrecision(false, none, &v);
     }
     if (shortB || e < 0) {
-        Evaluation v = {EVALUATE_COMPOUND_BY_LOG, {0, 0}, 0, n, x, 0, false};
+        Evaluation v = {.kind = EVALUATE_COMPOUND_BY_LOG, .power = n, .compoundOperand = x};
         return evaluateWithRisingPrecision(false, none, &v);
     }
     // x is 10^37 or more: the result is x^n, a little more or less of it.
@@ -1680,6 +1807,362 @@ UnroundedResult multiPrecisionCompound128(UnpackedDecimal x, int64_t n) {
     uint64_t an = (n < 0) ? (uint64_t)(-n) : (uint64_t)n;
     int bit = bitLength64(an) + 1 - 3 * (decimalDigitCount128(c) - 1 + e);
     UnpackedDecimal near = {UNPACKED_FINITE, false, N, clampExponent(exp)};
-    Evaluation v = {EVALUATE_COMPOUND_OF_HUGE, c, e, n, x, bit, exact};
+    Evaluation v = {.kind = EVALUATE_COMPOUND_OF_HUGE, .baseCoefficient = c, .baseExponent = e, .power = n,
+                    .compoundOperand = x, .farBit = bit, .farExact = exact};
     return evaluateWithRisingPrecision(false, near, &v);
+}
+
+// MARK: - exp, exp10, log, log10, rootn and pow
+
+// rootUnsigned128 (Go's rootU) returns the integer u with u^n == a, if there is one, for n >= 1.
+static bool rootUnsigned128(UnsignedInt128 a, unsigned n, UnsignedInt128 *root) {
+    if (n == 1 || isOneUnsigned128(a)) {
+        *root = a;
+        return true;
+    }
+    if (n >= 128) {
+        return false; // 2^128 is too large already
+    }
+    // The root has at most ceil(128/n) bits; find it a bit at a time.
+    UnsignedInt128 u = {0, 0};
+    for (int b = (127 / (int)n + 1) - 1; b >= 0; b--) {
+        UnsignedInt128 t = u;
+        if (b >= 64) {
+            t.hi |= (uint64_t)1 << (b - 64);
+        } else {
+            t.lo |= (uint64_t)1 << b;
+        }
+        bool ok;
+        UnsignedInt128 p = powerUnsigned128(t, n, &ok);
+        if (ok && compareUnsigned128(p, a) <= 0) {
+            u = t;
+        }
+    }
+    bool ok;
+    UnsignedInt128 p = powerUnsigned128(u, n, &ok);
+    *root = u;
+    return ok && compareUnsigned128(p, a) == 0;
+}
+
+// divideUnsigned128ByPowerOfTen (Go's divPow10U) returns a / 10^k truncated, for k in [0, 38], and
+// whether the division is exact.
+static UnsignedInt128 divideUnsigned128ByPowerOfTen(UnsignedInt128 a, int k, bool *exact) {
+    *exact = true;
+    while (k > 0) {
+        int j = minInt(k, 19);
+        uint64_t r;
+        a = divideUnsigned128ByWord(a, pow10_64(j), &r);
+        *exact = *exact && r == 0;
+        k -= j;
+    }
+    return a;
+}
+
+// floorDivide (Go's floorDiv) returns the floor of a/b.
+static int64_t floorDivide(int64_t a, int64_t b) {
+    int64_t q = a / b;
+    if (a % b != 0 && (a < 0) != (b < 0)) {
+        q--;
+    }
+    return q;
+}
+
+// operandBitsAbove returns a b with |c * 10^e| < 2^b for c not zero: for |x| below 1 it is
+// at most a few bits above log2|x|.
+static int operandBitsAbove(UnsignedInt128 c, int e) {
+    int64_t s = (int64_t)decimalDigitCount128(c) + e; // |x| < 10^s
+    if (s > 0) {
+        return (int)minInt64(s * 4, FAR_EXPONENT);
+    }
+    return (int)maxInt64(s * 332 / 100, -4 * (int64_t)FAR_EXPONENT) + 1; // 332/100 < log2(10)
+}
+
+static const UnpackedDecimal NO_NEAR = {UNPACKED_FINITE, false, {0, 0}, 0};
+
+// multiPrecisionExp128 is Go's expDec, for a finite x other than zero.
+UnroundedResult multiPrecisionExp128(UnpackedDecimal x) {
+    int e;
+    UnsignedInt128 c = stripOperandTrailingZeros(x, &e);
+    Evaluation v = {.kind = EVALUATE_EXP, .baseCoefficient = c, .baseExponent = e, .negative = x.negative};
+    return evaluateWithRisingPrecision(false, NO_NEAR, &v);
+}
+
+// multiPrecisionExp10_128 returns 10^x, for a finite x other than zero with |x| < 10^6. Not in Go:
+// an integer x gives 1 * 10^x exactly; any other x an irrational value.
+UnroundedResult multiPrecisionExp10_128(UnpackedDecimal x) {
+    int e;
+    UnsignedInt128 c = stripOperandTrailingZeros(x, &e);
+    if (e >= 0) {
+        int64_t k = (int64_t)c.lo * (int64_t)powerOfTen128(e).lo; // below 10^6
+        return exactResult(false, makeUnsigned128(0, 1), x.negative ? -k : k, x.negative ? -k : k);
+    }
+    Evaluation v = {.kind = EVALUATE_EXP10, .baseCoefficient = c, .baseExponent = e, .negative = x.negative};
+    return evaluateWithRisingPrecision(false, NO_NEAR, &v);
+}
+
+// multiPrecisionLog128 is Go's logDec, for a finite x above zero.
+UnroundedResult multiPrecisionLog128(UnpackedDecimal x, bool base10) {
+    int e;
+    UnsignedInt128 c = stripOperandTrailingZeros(x, &e);
+    if (isOneUnsigned128(c) && (base10 || e == 0)) {
+        // The logarithm of 1 is 0, and log10 of 10^e is e. No other logarithm is rational.
+        int64_t a = (e < 0) ? -(int64_t)e : e;
+        return exactResult(e < 0, makeUnsigned128(0, (uint64_t)a), 0, 0);
+    }
+    Evaluation v = {.kind = base10 ? EVALUATE_LOG10 : EVALUATE_LOG, .baseCoefficient = c, .baseExponent = e};
+    return evaluateWithRisingPrecision(isBelowOne(c, e), NO_NEAR, &v);
+}
+
+// multiPrecisionLogOnePlus128 returns ln(1 + x), log2(1 + x) or log10(1 + x) (base 0, 2 or 10),
+// for a finite x above -1 and not zero. Not in Go. Only 1 + x = 2^k or 10^k gives a rational
+// result, k; and 1 + x is then a short decimal.
+UnroundedResult multiPrecisionLogOnePlus128(UnpackedDecimal x, int base) {
+    UnsignedInt128 b;
+    int eb;
+    if (base != 0 && onePlusOperand(x, &b, &eb)) {
+        int64_t k = 0;
+        bool exact = false;
+        if (base == 10) {
+            exact = isOneUnsigned128(b); // 10^eb, eb not 0 as x is not 0
+            k = eb;
+        } else if (eb == 0 && !isOneUnsigned128(b) && (b.hi & (b.hi - (b.lo == 0))) == 0 &&
+                   ((b.hi == 0) ? (b.lo & (b.lo - 1)) == 0 : b.lo == 0)) {
+            exact = true; // 2^k, k > 0
+            k = bitLengthUnsigned128(b) - 1;
+        } else if (eb < 0 && -eb <= 55) {
+            bool ok;
+            UnsignedInt128 p = powerUnsigned128(makeUnsigned128(0, 5), (unsigned)-eb, &ok);
+            exact = ok && compareUnsigned128(p, b) == 0; // 5^-eb * 10^eb = 2^eb
+            k = eb;
+        }
+        if (exact) {
+            return exactResult(k < 0, makeUnsigned128(0, (uint64_t)((k < 0) ? -k : k)), 0, 0);
+        }
+    }
+    int e;
+    UnsignedInt128 c = stripOperandTrailingZeros(x, &e);
+    // The number a result just above or below is: x for a tiny x (base e), k for x = 10^k (base 10).
+    UnpackedDecimal near = {UNPACKED_FINITE, false, c, e};
+    int64_t tenPower = 0;
+    if (base == 10 && !x.negative && isOneUnsigned128(c) && e > 0) {
+        tenPower = e;
+        near = (UnpackedDecimal){UNPACKED_FINITE, false, makeUnsigned128(0, (uint64_t)e), 0};
+    }
+    Evaluation v = {.kind = EVALUATE_LOG_ONE_PLUS, .compoundOperand = x, .logBase = base,
+                    .operandBitsAbove = operandBitsAbove(c, e), .tenPower = tenPower};
+    return evaluateWithRisingPrecision(x.negative, near, &v);
+}
+
+// multiPrecisionExpMinusOne128 returns e^x - 1, or 10^x - 1 when base10, for a finite x other than
+// zero with |x| < 10^6. Not in Go. Only 10^k - 1 for an integer k is rational.
+UnroundedResult multiPrecisionExpMinusOne128(UnpackedDecimal x, bool base10) {
+    int e;
+    UnsignedInt128 c = stripOperandTrailingZeros(x, &e);
+    if (base10 && e >= 0) {
+        int64_t k = (int64_t)c.lo * (int64_t)powerOfTen128(e).lo; // 0 < |k| < 10^6
+        UnsignedInt128 nines = subtractUnsigned128(powerOfTen128((int)minInt64(k, 37)), makeUnsigned128(0, 1));
+        if (x.negative) {
+            // 10^-|k| - 1 = -(0.99...9, |k| nines)
+            if (k <= 37) {
+                return exactResult(true, nines, -k, -k);
+            }
+            nines = subtractUnsigned128(powerOfTen128(37), makeUnsigned128(0, 1));
+            return (UnroundedResult){{UNPACKED_FINITE, true, nines, -37}, true};
+        }
+        if (k <= 37) {
+            return exactResult(false, nines, 0, 0); // 99...9, k nines
+        }
+        return (UnroundedResult){{UNPACKED_FINITE, false, nines, clampExponent(k - 37)}, true};
+    }
+    // The number a result just above or below is: x for a tiny x (base e), else 1 (b^x - 1 for a
+    // large negative x is -1 and a little).
+    UnpackedDecimal near = NO_NEAR;
+    if (!base10 && isBelowOne(c, e)) {
+        near = (UnpackedDecimal){UNPACKED_FINITE, false, c, e};
+    }
+    Evaluation v = {.kind = EVALUATE_EXP_MINUS_ONE, .baseCoefficient = c, .baseExponent = e,
+                    .negative = x.negative, .logBase = base10 ? 10 : 0,
+                    .operandBitsAbove = operandBitsAbove(c, e)};
+    return evaluateWithRisingPrecision(x.negative, near, &v);
+}
+
+// multiPrecisionRootn128 is Go's rootnDec, for a finite x other than zero, n not zero, and x
+// above zero unless n is odd.
+UnroundedResult multiPrecisionRootn128(UnpackedDecimal x, int64_t n) {
+    bool neg = x.negative && (n & 1) != 0;
+    int e;
+    UnsignedInt128 c = stripOperandTrailingZeros(x, &e);
+    uint64_t a = (n < 0) ? (uint64_t)0 - (uint64_t)n : (uint64_t)n;
+    if (e == 0 || (a <= FAR_EXPONENT && (int64_t)e % (int64_t)a == 0)) {
+        // The root is rational only if c is an nth power and the exponent a multiple of n: c
+        // has no trailing zeros, so neither has an nth power it might be.
+        UnsignedInt128 u;
+        if (rootUnsigned128(c, (a > 128) ? 128u : (unsigned)a, &u)) {
+            int64_t sgn = (n < 0) ? -1 : 1;
+            int q = (e != 0) ? e / (int)a : 0;
+            UnsignedInt128 N;
+            int64_t exp;
+            if (exactPower(u, q, sgn, &N, &exp)) {
+                return exactResult(neg, N, exp, floorDivide(x.exponent, n));
+            }
+        }
+    }
+    Evaluation v = {.kind = EVALUATE_ROOTN, .baseCoefficient = c, .baseExponent = e, .power = n};
+    return evaluateWithRisingPrecision(neg, NO_NEAR, &v);
+}
+
+// preferredPowerExponent (Go's prefPow) returns floor(y * q), the preferred exponent of an exact
+// x^y where q is the exponent of x, limited to +-farExp.
+static int64_t preferredPowerExponent(UnpackedDecimal y, int q) {
+    int64_t a = q;
+    bool neg = y.negative != (a < 0);
+    if (a < 0) {
+        a = -a;
+    }
+    bool ok;
+    UnsignedInt128 m = multiplyUnsigned128(y.coefficient, makeUnsigned128(0, (uint64_t)a), &ok);
+    bool exact = true;
+    if (ok && isZeroUnsigned128(m)) {
+        // 0
+    } else if (!ok || (y.exponent > 0 && !isZeroUnsigned128(m) &&
+                       (y.exponent > 7 || m.hi != 0 || m.lo >= FAR_EXPONENT))) {
+        m = makeUnsigned128(0, FAR_EXPONENT);
+    } else if (y.exponent > 0) {
+        m = multiplyUnsigned128(m, powerOfTen128(y.exponent), &ok);
+    } else if (y.exponent < -38) {
+        exact = isZeroUnsigned128(m);
+        m = makeUnsigned128(0, 0);
+    } else if (y.exponent < 0) {
+        m = divideUnsigned128ByPowerOfTen(m, -y.exponent, &exact);
+    }
+    int64_t v = FAR_EXPONENT;
+    if (m.hi == 0 && m.lo < FAR_EXPONENT) {
+        v = (int64_t)m.lo;
+    }
+    if (neg) {
+        v = -v;
+        if (!exact) {
+            v--;
+        }
+    }
+    return v;
+}
+
+// multiPrecisionPow128 is Go's powDec, from the point where x is finite and not zero, positive
+// unless y is an integer, and y is finite, not zero, and not an integer within +-2^62 (those go to
+// pown, as in Go).
+UnroundedResult multiPrecisionPow128(UnpackedDecimal x, UnpackedDecimal y) {
+    int ex, ey;
+    UnsignedInt128 cx = stripOperandTrailingZeros(x, &ex), cy = stripOperandTrailingZeros(y, &ey);
+    bool yInt = ey >= 0, yOdd = ey == 0 && (cy.lo & 1) != 0;
+    if (yInt && ey <= 18) {
+        bool fits;
+        UnsignedInt128 v = multiplyUnsigned128(cy, powerOfTen128(ey), &fits);
+        if (fits && v.hi == 0 && v.lo < ((uint64_t)1 << 62)) {
+            int64_t yn = (int64_t)v.lo;
+            return multiPrecisionPown128(x, y.negative ? -yn : yn);
+        }
+    }
+    bool neg = x.negative && yOdd;
+    int64_t pref = preferredPowerExponent(y, x.exponent);
+    if (isOneUnsigned128(cx)) {
+        // x is 10^ex, and x^y is 10^(ex * y): exact if that exponent is an integer, and
+        // irrational if not.
+        int64_t a = (ex < 0) ? -(int64_t)ex : ex;
+        if (a == 0) {
+            return exactResult(neg, makeUnsigned128(0, 1), 0, pref); // |x| is 1
+        }
+        bool ok;
+        UnsignedInt128 m = multiplyUnsigned128(cy, makeUnsigned128(0, (uint64_t)a), &ok);
+        if (ey > 0) {
+            m = makeUnsigned128(0, FAR_EXPONENT);
+            ok = true;
+        } else if (ey < 0) {
+            ok = ok && -ey <= 38;
+            if (ok) {
+                m = divideUnsigned128ByPowerOfTen(m, -ey, &ok);
+            }
+        }
+        if (ok) {
+            int64_t exp = FAR_EXPONENT;
+            if (m.hi == 0 && m.lo < FAR_EXPONENT) {
+                exp = (int64_t)m.lo;
+            }
+            if ((ex < 0) != y.negative) {
+                exp = -exp;
+            }
+            return exactResult(neg, makeUnsigned128(0, 1), exp, pref);
+        }
+    } else if (!yInt) {
+        // y is p/q in lowest terms with q > 1 a divisor of 10^-ey, and x^y is rational only if
+        // x is the qth power of a rational: cx = u^q and q divides ex. Then x^y = (u *
+        // 10^(ex/q))^p.
+        int v2 = 0, v5 = 0;
+        for (UnsignedInt128 t = cy;; v5++) {
+            uint64_t r;
+            UnsignedInt128 q = divideUnsigned128ByWord(t, 5, &r);
+            if (r != 0) {
+                break;
+            }
+            t = q;
+        }
+        v2 = (cy.lo != 0) ? __builtin_ctzll(cy.lo) : 64 + __builtin_ctzll(cy.hi);
+        int a = (int)maxInt64(-ey - v2, 0), b = (int)maxInt64(-ey - v5, 0);
+        if (a <= 6 && b <= 2) {
+            int64_t q = (int64_t)1 << a;
+            for (int i = 0; i < b; i++) {
+                q *= 5;
+            }
+            UnsignedInt128 u;
+            if (q <= 127 && (int64_t)ex % q == 0 && rootUnsigned128(cx, (unsigned)q, &u)) {
+                // p = cy / (2^(-ey-a) * 5^(-ey-b)), an exact division.
+                UnsignedInt128 p = cy;
+                unsigned s = (unsigned)(-ey - a);
+                if (s >= 64) {
+                    p = makeUnsigned128(0, p.hi >> (s - 64));
+                } else if (s > 0) {
+                    p = makeUnsigned128(p.hi >> s, (p.lo >> s) | (p.hi << (64 - s)));
+                }
+                for (int i = -ey - b; i > 0; i--) {
+                    uint64_t r;
+                    p = divideUnsigned128ByWord(p, 5, &r);
+                }
+                if (p.hi == 0 && p.lo <= ((uint64_t)1 << 31)) {
+                    int64_t pn = (int64_t)p.lo;
+                    if (y.negative) {
+                        pn = -pn;
+                    }
+                    UnsignedInt128 N;
+                    int64_t exp;
+                    if (exactPower(u, (int)((int64_t)ex / q), pn, &N, &exp)) {
+                        return exactResult(false, N, exp, pref);
+                    }
+                }
+            }
+        }
+    }
+    Evaluation v = {.kind = EVALUATE_POW, .baseCoefficient = cx, .baseExponent = ex, .negative = y.negative,
+                    .exponentCoefficient = cy, .exponentExponent = ey};
+    return evaluateWithRisingPrecision(neg, NO_NEAR, &v);
+}
+
+// MARK: - To and from decimal128
+
+UnpackedDecimal unpackedFromD128(D128 x) {
+    UnpackedDecimal d = {UNPACKED_FINITE, d128_signFlag(x), {0, 0}, 0};
+    if (d128_isINF(x)) {
+        d.kind = UNPACKED_INFINITY;
+        return d;
+    }
+    U128 c = d128_u128(x);
+    d.coefficient.lo = (uint64_t)c.dw0;
+    d.coefficient.hi = (uint64_t)c.dw1;
+    d.exponent = d128_qExp(x);
+    return d;
+}
+
+D128 roundUnroundedResult_ctxnull(UnroundedResult r, Round rounding, Context *ctxnull) {
+    U128 c = fromLoHi_128_64x64((int64_t)r.value.coefficient.lo, (int64_t)r.value.coefficient.hi);
+    return finalize_128_ctxnull(r.value.negative, r.value.exponent, c, r.sticky ? RESIDUE_LT_HALF : RESIDUE_EXACT,
+                                rounding, ctxnull);
 }
