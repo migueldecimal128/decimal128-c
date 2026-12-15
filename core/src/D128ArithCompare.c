@@ -18,8 +18,24 @@ static int eExpFnz(int qExp, int digitLen);
 static Comparison754 compareFinFin(D128 x, D128 y);
 static Comparison754 compareNonFinite(D128 x, D128 y);
 
-Comparison754 comparePartialQuiet754(D128 x, D128 y) {
-    if (d128_bothOneWord(x, y)) { return comparison754_fromSignum(d128_compareOneWord(x, y)); }
+// x and y one-word (d128_bothOneWord): a zero or differing signs decide by the signs
+// alone, x's signed sense (-1, 0 or 1) against y's; otherwise d128_compareOneWord.
+// The early return is a branch, which costs nothing at the entries' call sites: it is
+// out of line, past their inline same-high-word test.
+static inline Comparison754 compareOneWordPair(D128 x, D128 y) {
+    uint64_t xCoefficient = (uint64_t)x.ubdLo64, yCoefficient = (uint64_t)y.ubdLo64;
+    int xNegative = (int)(((uint64_t)x.ubdHi64 >> 49) & 1);
+    int yNegative = (int)(((uint64_t)y.ubdHi64 >> 49) & 1);
+    if (xCoefficient == 0 || yCoefficient == 0 || xNegative != yNegative) {
+        int xSense = (xCoefficient == 0) ? 0 : 1 - 2 * xNegative;
+        int ySense = (yCoefficient == 0) ? 0 : 1 - 2 * yNegative;
+        return comparison754_fromSignum((xSense > ySense) - (xSense < ySense));
+    }
+    return comparison754_fromSignum(d128_compareOneWord(x, y));
+}
+
+PRIM_NOINLINE Comparison754 comparePartialQuiet754(D128 x, D128 y) {
+    if (d128_bothOneWord(x, y)) { return compareOneWordPair(x, y); }
     // Tri-state cores. Quiet: signals only on sNaN; signaling: on any NaN. The non-ctx
     // forms discard flags; the _ctx forms accumulate invalidOperation.
     if (bothFinite(x, y)) { return compareFinFin(x, y); }
@@ -27,8 +43,8 @@ Comparison754 comparePartialQuiet754(D128 x, D128 y) {
     return compareNonFinite(x, y);
 }
 
-Comparison754 comparePartialSignaling754(D128 x, D128 y) {
-    if (d128_bothOneWord(x, y)) { return comparison754_fromSignum(d128_compareOneWord(x, y)); }
+PRIM_NOINLINE Comparison754 comparePartialSignaling754(D128 x, D128 y) {
+    if (d128_bothOneWord(x, y)) { return compareOneWordPair(x, y); }
     if (bothFinite(x, y)) { return compareFinFin(x, y); }
     if (d128_isNAN(x) || d128_isNAN(y)) {
         signalInvalidCompare_quiet();
@@ -122,7 +138,7 @@ static Comparison754 compareNonFinite(D128 x, D128 y) {
 }
 
 Comparison754 comparePartialQuiet754_ctx(D128 x, D128 y, Context *ctx) {
-    if (d128_bothOneWord(x, y)) { return comparison754_fromSignum(d128_compareOneWord(x, y)); }
+    if (d128_bothOneWord(x, y)) { return compareOneWordPair(x, y); }
     if (bothFinite(x, y)) { return compareFinFin(x, y); }
     if (d128_isNAN(x) || d128_isNAN(y)) {
         if (d128_isSNAN(x) || d128_isSNAN(y)) {
@@ -134,7 +150,7 @@ Comparison754 comparePartialQuiet754_ctx(D128 x, D128 y, Context *ctx) {
 }
 
 Comparison754 comparePartialSignaling754_ctx(D128 x, D128 y, Context *ctx) {
-    if (d128_bothOneWord(x, y)) { return comparison754_fromSignum(d128_compareOneWord(x, y)); }
+    if (d128_bothOneWord(x, y)) { return compareOneWordPair(x, y); }
     if (bothFinite(x, y)) { return compareFinFin(x, y); }
     if (d128_isNAN(x) || d128_isNAN(y)) {
         InvalidCause cause = (d128_isSNAN(x) || d128_isSNAN(y))

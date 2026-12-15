@@ -66,7 +66,23 @@ bool d128_isNotLessSignaling_ctx(D128 x, D128 y, Context *ctx);
 bool d128_isGreaterUnorderedSignaling_ctx(D128 x, D128 y, Context *ctx);
 bool d128_isLessUnorderedSignaling_ctx(D128 x, D128 y, Context *ctx);
 
-// MARK: - One-word operands, inline
+// MARK: - One-word operands
+
+// Whether x and y have equal high words that hold no coefficient bits (the test of
+// d128_add_tte's inline entry): finite, one-word, the same sign and exponent.
+PRIM_ALWAYS_INLINE bool d128_sameHighWordOneWord(D128 x, D128 y) {
+    uint64_t xh = (uint64_t)x.ubdHi64;
+    return ((xh ^ (uint64_t)y.ubdHi64) | (xh << 15)) == 0;
+}
+
+// -1, 0 or 1 for x and y that pass d128_sameHighWordOneWord: the coefficients compare
+// as they are, reversed for a negative sign (two zeros of one sign are equal).
+PRIM_ALWAYS_INLINE int d128_compareSameHighWord(D128 x, D128 y) {
+    uint64_t xCoefficient = (uint64_t)x.ubdLo64, yCoefficient = (uint64_t)y.ubdLo64;
+    int order = (int)(xCoefficient > yCoefficient) - (int)(xCoefficient < yCoefficient);
+    int negative = (int)(((uint64_t)x.ubdHi64 >> 49) & 1);
+    return (order ^ -negative) + negative;
+}
 
 // Whether x and y are both finite with one-word coefficients: their high words hold
 // only the exponent and the sign. An infinity or a NaN has bits set there.
@@ -78,7 +94,8 @@ PRIM_ALWAYS_INLINE bool d128_bothOneWord(D128 x, D128 y) {
 // or above y, for x and y that pass d128_bothOneWord. The coefficient of the operand
 // with the larger exponent is scaled by 10^gap, gap capped at 19 (a larger gap with a
 // nonzero coefficient decides by itself), and compared with the other after one
-// 64-by-64-bit multiply; the result is chosen without branches.
+// 64-by-64-bit multiply; the result is chosen without branches. Inline in the
+// out-of-line cores (D128ArithCompare.c), not at the entries' call sites.
 PRIM_ALWAYS_INLINE int d128_compareOneWord(D128 x, D128 y) {
     uint64_t xCoefficient = (uint64_t)x.ubdLo64, yCoefficient = (uint64_t)y.ubdLo64;
     // The sign that counts: a zero is not negative.
@@ -102,16 +119,20 @@ PRIM_ALWAYS_INLINE int d128_compareOneWord(D128 x, D128 y) {
     return (int)((order & ~signsDiffer) | (signOrder & signsDiffer));
 }
 
+// The entries without a context, split as add is: inline, only the same sign and
+// exponent with one-word coefficients; every other pair calls the out-of-line core,
+// which takes the other one-word pairs first (a zero or differing signs decide at once,
+// else d128_compareOneWord) and then the general compare.
 PRIM_ALWAYS_INLINE Comparison754 comparePartialQuiet754WithWordPath(D128 x, D128 y) {
-    if (d128_bothOneWord(x, y)) {
-        return (Comparison754)(d128_compareOneWord(x, y) + 1); // CMP754_LT, _EQ or _GT
+    if (d128_sameHighWordOneWord(x, y)) {
+        return (Comparison754)(d128_compareSameHighWord(x, y) + 1); // CMP754_LT, _EQ or _GT
     }
     return comparePartialQuiet754(x, y);
 }
 
 PRIM_ALWAYS_INLINE Comparison754 comparePartialSignaling754WithWordPath(D128 x, D128 y) {
-    if (d128_bothOneWord(x, y)) {
-        return (Comparison754)(d128_compareOneWord(x, y) + 1); // CMP754_LT, _EQ or _GT
+    if (d128_sameHighWordOneWord(x, y)) {
+        return (Comparison754)(d128_compareSameHighWord(x, y) + 1); // CMP754_LT, _EQ or _GT
     }
     return comparePartialSignaling754(x, y);
 }
