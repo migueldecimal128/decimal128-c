@@ -213,10 +213,11 @@ PRIM_ALWAYS_INLINE bool expCore(uint64_t o[5], bool neg, F3 *yOut, int *kOut) {
     return true;
 }
 
-// The same times 10^n or, when less1, minus 1, as its 34 digits z * 10^e10 and whether the fraction
-// after z is above a half; the error is below 2^-window of a unit, and with less1 the result is
-// above 10^33. False when that does not decide the rounding, or near the ends of the range.
-PRIM_ALWAYS_INLINE bool expFixed(uint64_t o[5], bool neg, int n, bool less1, int window, u128 *zOut, bool *aboveHalf,
+// The same times 10^n, as its 34 digits z * 10^e10 and whether the fraction after z is above a
+// half; the error is below 2^-window of a unit. False when that does not decide the rounding, or
+// near the ends of the range. (decimal128-c-libbid's expm1 also subtracts 1 here; nothing in
+// this library does.)
+PRIM_ALWAYS_INLINE bool expFixed(uint64_t o[5], bool neg, int n, int window, u128 *zOut, bool *aboveHalf,
                                  int *e10Out) {
     F3 y;
     int k;
@@ -225,16 +226,6 @@ PRIM_ALWAYS_INLINE bool expFixed(uint64_t o[5], bool neg, int n, bool less1, int
     words_mul(w, y.w, 3, ten, 2);
     u128 z = u128_of((w[3] >> 60) | (w[4] << 4), (w[2] >> 60) | (w[3] << 4));
     u128 fr = u128_of((w[2] << 4) | (w[1] >> 60), (w[1] << 4) | (w[0] >> 60));
-    if (less1) {
-        u128 one = 0; // in the last of 128 fraction bits
-        if (k == 33) {
-            z--;
-        } else if (k - 33 <= 38) {
-            one = ~(u128)0 / fixed_ten(k - 33);
-        }
-        z -= fr < one;
-        fr -= one;
-    }
     u128 gap = (u128)1 << (128 - window), half = (u128)1 << 127;
     if ((fr + gap < 2 * gap) || (fr - half + gap < 2 * gap)) return false;
     // The last exponent in range is left out, for rounding up to the next.
