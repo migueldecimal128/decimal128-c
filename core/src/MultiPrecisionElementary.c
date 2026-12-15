@@ -2106,7 +2106,7 @@ UnroundedResult multiPrecisionPow128(UnpackedDecimal x, UnpackedDecimal y) {
             }
             t = q;
         }
-        v2 = (cy.lo != 0) ? __builtin_ctzll(cy.lo) : 64 + __builtin_ctzll(cy.hi);
+        v2 = (cy.lo != 0) ? ctz_int_64((int64_t)cy.lo) : 64 + ctz_int_64((int64_t)cy.hi);
         int a = (int)maxInt64(-ey - v2, 0), b = (int)maxInt64(-ey - v5, 0);
         if (a <= 6 && b <= 2) {
             int64_t q = (int64_t)1 << a;
