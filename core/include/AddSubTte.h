@@ -46,30 +46,6 @@ PRIM_ALWAYS_INLINE D128 addSub_slow_tte(D128 x, D128 y, bool isSub) {
     int64_t xh = x.ubdHi64;
     int64_t yh = (isSub) ? (y.ubdHi64 ^ ADDSUB_TTE_SIGN) : y.ubdHi64;
     uint64_t z;
-    // A zero operand whose exponent is not below the other's, which is finite: the
-    // exact sum is the other operand as it is, whose exponent is the smaller, the
-    // preferred one (a zero line plus an amount, as in the tax application, would
-    // otherwise take the scaled path below). Two zeros: the smaller exponent, and
-    // the sign they share, or +0 when the signs differ (ties to even). A non-finite
-    // value never has a zero coefficient, so it is never the zero.
-    {
-        bool xZero = (x.ubdLo64 == 0) && (((uint64_t)xh & ADDSUB_TTE_HI49) == 0);
-        bool yZero = (y.ubdLo64 == 0) && (((uint64_t)yh & ADDSUB_TTE_HI49) == 0);
-        if (xZero | yZero) {
-            int64_t xExp = xh >> 50, yExp = yh >> 50; // the qExp field is signed
-            if (xZero && yZero) {
-                int64_t lower = (xExp <= yExp) ? xh : yh;
-                int64_t sign = xh & yh & ADDSUB_TTE_SIGN;
-                return d128_make(0, (lower & ~ADDSUB_TTE_SIGN) | sign);
-            }
-            if (xZero && ((uint64_t)yh >> 60) != 7 && xExp >= yExp) {
-                return d128_make(y.ubdLo64, yh);
-            }
-            if (yZero && ((uint64_t)xh >> 60) != 7 && yExp >= xExp) {
-                return x;
-            }
-        }
-    }
     // One exponent and one sign with one-word coefficients (the sum and its carry)
     // is taken by the inline entry (d128_add_tte, d128_subtract_tte) before this.
     if ((((uint64_t)xh | (uint64_t)yh) << 15) == 0) {
@@ -99,6 +75,14 @@ PRIM_ALWAYS_INLINE D128 addSub_slow_tte(D128 x, D128 y, bool isSub) {
             bl = (uint64_t)x.ubdLo64;
             ah = yh;
             bh = xh;
+        }
+        // A zero a with b not zero: the exact sum is b as it is, whose exponent is the
+        // smaller, the preferred one (a zero line plus an amount, as in the tax
+        // application). Tested here, where only the gap path pays for it, and not on
+        // entry, where every slow add and subtract did. Two zeros go on below: the
+        // difference gives +0 for opposite signs, and the sum keeps a shared sign.
+        if ((al == 0) && (bl != 0)) {
+            return d128_make((int64_t)bl, bh);
         }
         uint64_t gap = (uint64_t)((ah >> 50) - (bh >> 50));
         if (gap <= 19) {
