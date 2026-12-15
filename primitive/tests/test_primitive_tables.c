@@ -30,19 +30,6 @@ static void test_pow10_256_entriesMatch(void) {
     mpz_clear(t);
 }
 
-static void test_pow10_320_entriesMatch(void) {
-    // Region C (D48): 10^78..10^96, indexed by i = p - 78.
-    mpz_t t;
-    mpz_init(t);
-    for (int p = 78; p <= 96; p++) {
-        int i = p - 78;
-        mpz_ten(t, p);
-        int64_t l[5] = {pow10_320_dw0(i), pow10_320_dw1(i), pow10_320_dw2(i), pow10_320_dw3(i), pow10_320_dw4(i)};
-        CHECK(mpz_eq_limbs(t, l, 5), "10^%d", p);
-    }
-    mpz_clear(t);
-}
-
 static void test_pow5_64_entriesMatch(void) {
     // 5^0..5^13.
     mpz_t t;
@@ -57,7 +44,6 @@ static void test_pow5_64_entriesMatch(void) {
 int main(void) {
     test_pow10_u128_entriesMatch();
     test_pow10_256_entriesMatch();
-    test_pow10_320_entriesMatch();
     test_pow5_64_entriesMatch();
     if (failures != 0) {
         fprintf(stderr, "test_primitive_tables: %d failures\n", failures);

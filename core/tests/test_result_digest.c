@@ -39,7 +39,7 @@
 #define DIGEST_RESOURCES_DIR "resources"
 #endif
 
-// SplitMix64, as in test_u320 and digests.md.
+// SplitMix64, as in digests.md.
 typedef struct {
     uint64_t state;
 } DigestRng;

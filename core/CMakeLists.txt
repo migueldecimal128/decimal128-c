@@ -34,7 +34,6 @@ add_library(core
     src/D128NextUpDown.c
     src/IntegerParsePrint.c
     src/D128Print.c
-    src/U320Sqrt.c
     src/D128Log.c
     src/D128Exp.c
     src/D128Pown.c
