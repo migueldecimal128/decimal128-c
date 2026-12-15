@@ -27,8 +27,8 @@ static int failures = 0;
 // Swift's TestGoldenLogExp.kotlinErrors). exp of a tiny positive x under
 // round-toward-positive: e^x > 1, so the result is the next decimal128 above 1
 // (1.000...001, coefficient 10^33 + 1), not 1. Kotlin's 38-digit exp rounded
-// 1 + x to exactly 1; the D48 exp applies the tiny-argument rule
-// (D48CWorkOrder.md Phase 4).
+// 1 + x to exactly 1; C's exp is correctly rounded in every rounding direction
+// and gives the next decimal128 above 1.
 typedef struct {
     const char *op;
     const char *rnd;

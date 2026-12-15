@@ -9,8 +9,8 @@
 // the whole pool, the rep count is calibrated to ~30 ms, and the result is the
 // minimum of 7 reps.
 //
-// The op-benchmark suite doesn't cover exp/ln/pow, so this is where the D48 cost
-// ceiling (2x D38 per op) is measured. Build and run: see README.md here.
+// The op-benchmark suite doesn't cover exp/ln/pow, so this is where their cost is
+// measured. Build and run: see README.md here.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
