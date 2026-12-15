@@ -14,19 +14,95 @@
 #include "Compiler.h"           // PRIM_ALWAYS_INLINE
 #include "FinalizeTte.h"        // p10lo, p10hi, pow10_4, bitLen_u64, digitLen_u128
 #include "FixedPointTables.h"
-#include "Native128.h"          // addCarry64, subBorrow64
+#include "Native128.h"          // DECIMAL128_NATIVE_UINT128, umulFull_64_64x64, addCarry64, subBorrow64
 
+// u128: unsigned 128-bit arithmetic modulo 2^128. With a native __int128 each helper is the
+// operator it names; MSVC has none (C4235), and there u128 is a pair of words and the helpers
+// go through Native128.h's leaves. -DDECIMAL128C_FORCE_SYNTH128 selects the pair on Clang/GCC.
+#if DECIMAL128_NATIVE_UINT128
 typedef unsigned __int128 u128;
-typedef struct { uint64_t w[3]; } F3; // 192 fraction bits unless said otherwise
 
 PRIM_ALWAYS_INLINE u128 u128_of(uint64_t hi, uint64_t lo) { return ((u128)hi << 64) | lo; }
+PRIM_ALWAYS_INLINE uint64_t u128_lo(u128 a) { return (uint64_t)a; }
+PRIM_ALWAYS_INLINE uint64_t u128_hi(u128 a) { return (uint64_t)(a >> 64); }
+PRIM_ALWAYS_INLINE u128 u128_mul64(uint64_t a, uint64_t b) { return (u128)a * b; }
+PRIM_ALWAYS_INLINE u128 u128_add(u128 a, u128 b) { return a + b; }
+PRIM_ALWAYS_INLINE u128 u128_add64(u128 a, uint64_t b) { return a + b; }
+PRIM_ALWAYS_INLINE u128 u128_sub(u128 a, u128 b) { return a - b; }
+PRIM_ALWAYS_INLINE u128 u128_shl(u128 a, int s) { return a << s; }  // 0 <= s < 128
+PRIM_ALWAYS_INLINE u128 u128_shr(u128 a, int s) { return a >> s; }  // 0 <= s < 128
+PRIM_ALWAYS_INLINE bool u128_lt(u128 a, u128 b) { return a < b; }
+PRIM_ALWAYS_INLINE bool u128_is0(u128 a) { return a == 0; }
+PRIM_ALWAYS_INLINE double u128_to_double(u128 a) { return (double)a; }
+// The high 128 bits of a * b.
+PRIM_ALWAYS_INLINE u128 mulhi128(u128 a, u128 b) {
+    uint64_t a0 = (uint64_t)a, a1 = (uint64_t)(a >> 64), b0 = (uint64_t)b, b1 = (uint64_t)(b >> 64);
+    u128 x = (u128)a0 * b1, y = (u128)a1 * b0;
+    u128 m = (((u128)a0 * b0) >> 64) + (uint64_t)x + (uint64_t)y;
+    return (u128)a1 * b1 + (x >> 64) + (y >> 64) + (m >> 64);
+}
+#else
+#include <math.h> // ldexp
+
+typedef struct { uint64_t lo, hi; } u128;
+
+PRIM_ALWAYS_INLINE u128 u128_of(uint64_t hi, uint64_t lo) { return (u128){lo, hi}; }
+PRIM_ALWAYS_INLINE uint64_t u128_lo(u128 a) { return a.lo; }
+PRIM_ALWAYS_INLINE uint64_t u128_hi(u128 a) { return a.hi; }
+PRIM_ALWAYS_INLINE u128 u128_mul64(uint64_t a, uint64_t b) {
+    u128 r;
+    r.lo = umulFull_64_64x64(a, b, &r.hi);
+    return r;
+}
+PRIM_ALWAYS_INLINE u128 u128_add(u128 a, u128 b) {
+    u128 r;
+    addCarry64(addCarry64(0, a.lo, b.lo, &r.lo), a.hi, b.hi, &r.hi);
+    return r;
+}
+PRIM_ALWAYS_INLINE u128 u128_add64(u128 a, uint64_t b) { return u128_add(a, u128_of(0, b)); }
+PRIM_ALWAYS_INLINE u128 u128_sub(u128 a, u128 b) {
+    u128 r;
+    subBorrow64(subBorrow64(0, a.lo, b.lo, &r.lo), a.hi, b.hi, &r.hi);
+    return r;
+}
+PRIM_ALWAYS_INLINE u128 u128_shl(u128 a, int s) { // 0 <= s < 128
+    if (s == 0) return a;
+    if (s >= 64) return u128_of(a.lo << (s - 64), 0);
+    return u128_of((a.hi << s) | (a.lo >> (64 - s)), a.lo << s);
+}
+PRIM_ALWAYS_INLINE u128 u128_shr(u128 a, int s) { // 0 <= s < 128
+    if (s == 0) return a;
+    if (s >= 64) return u128_of(0, a.hi >> (s - 64));
+    return u128_of(a.hi >> s, (a.lo >> s) | (a.hi << (64 - s)));
+}
+PRIM_ALWAYS_INLINE bool u128_lt(u128 a, u128 b) { return (a.hi < b.hi) || ((a.hi == b.hi) && (a.lo < b.lo)); }
+PRIM_ALWAYS_INLINE bool u128_is0(u128 a) { return (a.hi | a.lo) == 0; }
+// Correctly rounded, as the native conversion is: the top 64 bits from the leading one,
+// with the bits below it folded into the lowest bit as a sticky bit, convert in one rounding.
+PRIM_ALWAYS_INLINE double u128_to_double(u128 a) {
+    if (a.hi == 0) return (double)a.lo;
+    int n = bitLen_u64(a.hi); // the leading one is bit 63 + n; shift right by n
+    uint64_t top = (n == 64) ? a.hi : ((a.hi << (64 - n)) | (a.lo >> n));
+    uint64_t lost = (n == 64) ? a.lo : (a.lo << (64 - n));
+    return ldexp((double)(top | (lost != 0)), n);
+}
+// The high 128 bits of a * b.
+PRIM_ALWAYS_INLINE u128 mulhi128(u128 a, u128 b) {
+    u128 x = u128_mul64(a.lo, b.hi), y = u128_mul64(a.hi, b.lo);
+    u128 m = u128_add64(u128_add64(u128_of(0, u128_mul64(a.lo, b.lo).hi), x.lo), y.lo);
+    return u128_add64(u128_add64(u128_add64(u128_mul64(a.hi, b.hi), x.hi), y.hi), m.hi);
+}
+#endif
+
+typedef struct { uint64_t w[3]; } F3; // 192 fraction bits unless said otherwise
+
 // 10^k for k from 0 to 38
 PRIM_ALWAYS_INLINE u128 fixed_ten(int k) { return u128_of(p10hi(k), p10lo(k)); }
 PRIM_ALWAYS_INLINE u128 ten33(void) { return u128_of(p10hi(33), p10lo(33)); }
 
 PRIM_ALWAYS_INLINE F3 f3_load(const uint64_t *p) { return (F3){{p[0], p[1], p[2]}}; }
 PRIM_ALWAYS_INLINE u128 f3_top(const uint64_t *p) { return u128_of(p[2], p[1]); }
-PRIM_ALWAYS_INLINE F3 f3_of(u128 a) { return (F3){{0, (uint64_t)a, (uint64_t)(a >> 64)}}; }
+PRIM_ALWAYS_INLINE F3 f3_of(u128 a) { return (F3){{0, u128_lo(a), u128_hi(a)}}; }
 
 PRIM_ALWAYS_INLINE F3 f3_add(F3 a, F3 b, uint64_t *carry) {
     F3 r;
@@ -47,55 +123,47 @@ PRIM_ALWAYS_INLINE F3 f3_sub(F3 a, F3 b) {
 // The high 192 bits of a * b.
 PRIM_ALWAYS_INLINE F3 f3_mul(F3 a, F3 b) {
     uint64_t c, r1, r2, r3, r4;
-    u128 t = (u128)a.w[0] * b.w[0];
-    t = (u128)a.w[0] * b.w[1] + (uint64_t)(t >> 64);
-    r1 = (uint64_t)t;
-    t = (u128)a.w[0] * b.w[2] + (uint64_t)(t >> 64);
-    r2 = (uint64_t)t;
-    r3 = (uint64_t)(t >> 64);
-    t = (u128)a.w[1] * b.w[0] + r1;
-    c = (uint64_t)(t >> 64);
-    t = (u128)a.w[1] * b.w[1] + r2 + c;
-    r2 = (uint64_t)t;
-    c = (uint64_t)(t >> 64);
-    t = (u128)a.w[1] * b.w[2] + r3 + c;
-    r3 = (uint64_t)t;
-    r4 = (uint64_t)(t >> 64);
-    t = (u128)a.w[2] * b.w[0] + r2;
-    c = (uint64_t)(t >> 64);
-    t = (u128)a.w[2] * b.w[1] + r3 + c;
-    r3 = (uint64_t)t;
-    c = (uint64_t)(t >> 64);
-    t = (u128)a.w[2] * b.w[2] + r4 + c;
-    return (F3){{r3, (uint64_t)t, (uint64_t)(t >> 64)}};
+    u128 t = u128_mul64(a.w[0], b.w[0]);
+    t = u128_add64(u128_mul64(a.w[0], b.w[1]), u128_hi(t));
+    r1 = u128_lo(t);
+    t = u128_add64(u128_mul64(a.w[0], b.w[2]), u128_hi(t));
+    r2 = u128_lo(t);
+    r3 = u128_hi(t);
+    t = u128_add64(u128_mul64(a.w[1], b.w[0]), r1);
+    c = u128_hi(t);
+    t = u128_add64(u128_add64(u128_mul64(a.w[1], b.w[1]), r2), c);
+    r2 = u128_lo(t);
+    c = u128_hi(t);
+    t = u128_add64(u128_add64(u128_mul64(a.w[1], b.w[2]), r3), c);
+    r3 = u128_lo(t);
+    r4 = u128_hi(t);
+    t = u128_add64(u128_mul64(a.w[2], b.w[0]), r2);
+    c = u128_hi(t);
+    t = u128_add64(u128_add64(u128_mul64(a.w[2], b.w[1]), r3), c);
+    r3 = u128_lo(t);
+    c = u128_hi(t);
+    t = u128_add64(u128_add64(u128_mul64(a.w[2], b.w[2]), r4), c);
+    return (F3){{r3, u128_lo(t), u128_hi(t)}};
 }
 
 // The high 192 bits of a * a.
 PRIM_ALWAYS_INLINE F3 f3_sqr(F3 a) {
     // The products of two different words, doubled, and the squares of the words.
-    u128 t = (u128)a.w[0] * a.w[1];
-    uint64_t c1 = (uint64_t)t;
-    t = (u128)a.w[0] * a.w[2] + (uint64_t)(t >> 64);
-    uint64_t c2 = (uint64_t)t;
-    t = (u128)a.w[1] * a.w[2] + (uint64_t)(t >> 64);
-    uint64_t c3 = (uint64_t)t, c4 = (uint64_t)(t >> 64);
-    u128 s0 = (u128)a.w[0] * a.w[0], s1 = (u128)a.w[1] * a.w[1], s2 = (u128)a.w[2] * a.w[2];
+    u128 t = u128_mul64(a.w[0], a.w[1]);
+    uint64_t c1 = u128_lo(t);
+    t = u128_add64(u128_mul64(a.w[0], a.w[2]), u128_hi(t));
+    uint64_t c2 = u128_lo(t);
+    t = u128_add64(u128_mul64(a.w[1], a.w[2]), u128_hi(t));
+    uint64_t c3 = u128_lo(t), c4 = u128_hi(t);
+    u128 s0 = u128_mul64(a.w[0], a.w[0]), s1 = u128_mul64(a.w[1], a.w[1]), s2 = u128_mul64(a.w[2], a.w[2]);
     uint64_t low;
     F3 r;
-    uint64_t c = addCarry64(0, c1 << 1, (uint64_t)(s0 >> 64), &low);
-    c = addCarry64(c, (c2 << 1) | (c1 >> 63), (uint64_t)s1, &low);
-    c = addCarry64(c, (c3 << 1) | (c2 >> 63), (uint64_t)(s1 >> 64), &r.w[0]);
-    c = addCarry64(c, (c4 << 1) | (c3 >> 63), (uint64_t)s2, &r.w[1]);
-    r.w[2] = (uint64_t)(s2 >> 64) + (c4 >> 63) + c;
+    uint64_t c = addCarry64(0, c1 << 1, u128_hi(s0), &low);
+    c = addCarry64(c, (c2 << 1) | (c1 >> 63), u128_lo(s1), &low);
+    c = addCarry64(c, (c3 << 1) | (c2 >> 63), u128_hi(s1), &r.w[0]);
+    c = addCarry64(c, (c4 << 1) | (c3 >> 63), u128_lo(s2), &r.w[1]);
+    r.w[2] = u128_hi(s2) + (c4 >> 63) + c;
     return r;
-}
-
-// The high 128 bits of a * b.
-PRIM_ALWAYS_INLINE u128 mulhi128(u128 a, u128 b) {
-    uint64_t a0 = (uint64_t)a, a1 = (uint64_t)(a >> 64), b0 = (uint64_t)b, b1 = (uint64_t)(b >> 64);
-    u128 x = (u128)a0 * b1, y = (u128)a1 * b0;
-    u128 m = (((u128)a0 * b0) >> 64) + (uint64_t)x + (uint64_t)y;
-    return (u128)a1 * b1 + (x >> 64) + (y >> 64) + (m >> 64);
 }
 
 // r[0 .. na+nb) = a * b
@@ -104,9 +172,9 @@ PRIM_ALWAYS_INLINE void words_mul(uint64_t *r, const uint64_t *a, int na, const 
     for (int i = 0; i < na; i++) {
         uint64_t c = 0;
         for (int j = 0; j < nb; j++) {
-            u128 t = (u128)a[i] * b[j] + r[i + j] + c;
-            r[i + j] = (uint64_t)t;
-            c = (uint64_t)(t >> 64);
+            u128 t = u128_add64(u128_add64(u128_mul64(a[i], b[j]), r[i + j]), c);
+            r[i + j] = u128_lo(t);
+            c = u128_hi(t);
         }
         r[i + nb] = c;
     }
@@ -134,11 +202,11 @@ PRIM_ALWAYS_INLINE void words_negate(uint64_t *a, int n) {
 PRIM_ALWAYS_INLINE int words_decimal(uint64_t p[7], u128 c, int q) {
     int j = (15 - q) >> 4;
     uint64_t m = p10lo(16 * j + q), cw[3];
-    u128 t = (u128)(uint64_t)c * m;
-    cw[0] = (uint64_t)t;
-    t = (u128)(uint64_t)(c >> 64) * m + (uint64_t)(t >> 64);
-    cw[1] = (uint64_t)t;
-    cw[2] = (uint64_t)(t >> 64);
+    u128 t = u128_mul64(u128_lo(c), m);
+    cw[0] = u128_lo(t);
+    t = u128_add64(u128_mul64(u128_hi(c), m), u128_hi(t));
+    cw[1] = u128_lo(t);
+    cw[2] = u128_hi(t);
     words_mul(p, cw, 3, FIXED_P10[j], 4);
     return FIXED_P10_SHIFT[j];
 }
@@ -147,7 +215,7 @@ PRIM_ALWAYS_INLINE int words_decimal(uint64_t p[7], u128 c, int q) {
 PRIM_ALWAYS_INLINE void toFixed(uint64_t o[5], u128 c, int q) {
     if (q >= 0) {
         o[0] = o[1] = o[2] = o[3] = 0;
-        o[4] = (uint64_t)c * p10lo(q);
+        o[4] = u128_lo(c) * p10lo(q);
     } else {
         uint64_t p[7];
         int sh = words_decimal(p, c, q);
@@ -197,7 +265,7 @@ PRIM_ALWAYS_INLINE bool expCore(uint64_t o[5], bool neg, F3 *yOut, int *kOut) {
     F3 s = {{r[1], r[2], r[3] & ((UINT64_C(1) << 56) - 1)}};
     // e = e^s - 1 = s + s^2 (1/2! + s/3! + ... + s^18/20!). The high terms need 128 bits.
     u128 s2 = u128_of(s.w[2], s.w[1]), h = f3_top(FIXED_FACT[20]);
-    for (int n = 19; n >= 9; n--) h = f3_top(FIXED_FACT[n]) + mulhi128(h, s2);
+    for (int n = 19; n >= 9; n--) h = u128_add(f3_top(FIXED_FACT[n]), mulhi128(h, s2));
     F3 p = f3_of(h);
     uint64_t none;
     for (int n = 8; n >= 2; n--) p = f3_add(f3_load(FIXED_FACT[n]), f3_mul(p, s), &none);
@@ -226,13 +294,14 @@ PRIM_ALWAYS_INLINE bool expFixed(uint64_t o[5], bool neg, int n, int window, u12
     words_mul(w, y.w, 3, ten, 2);
     u128 z = u128_of((w[3] >> 60) | (w[4] << 4), (w[2] >> 60) | (w[3] << 4));
     u128 fr = u128_of((w[2] << 4) | (w[1] >> 60), (w[1] << 4) | (w[0] >> 60));
-    u128 gap = (u128)1 << (128 - window), half = (u128)1 << 127;
-    if ((fr + gap < 2 * gap) || (fr - half + gap < 2 * gap)) return false;
+    u128 gap = u128_shl(u128_of(0, 1), 128 - window), half = u128_of(UINT64_C(1) << 63, 0);
+    u128 gap2 = u128_add(gap, gap);
+    if (u128_lt(u128_add(fr, gap), gap2) || u128_lt(u128_add(u128_sub(fr, half), gap), gap2)) return false;
     // The last exponent in range is left out, for rounding up to the next.
     int e10 = k + n - 33;
-    if ((z < ten33()) || (z >= 10 * ten33()) || (e10 < -6176) || (e10 > 6110)) return false;
+    if (u128_lt(z, ten33()) || !u128_lt(z, fixed_ten(34)) || (e10 < -6176) || (e10 > 6110)) return false;
     *zOut = z;
-    *aboveHalf = fr >= half;
+    *aboveHalf = !u128_lt(fr, half);
     *e10Out = e10;
     return true;
 }
@@ -278,7 +347,7 @@ PRIM_ALWAYS_INLINE void lnCore(uint64_t v[3], uint64_t s[4]) {
     // ln(1 + z) = z - z^2 (1/2 - z/3 + ... - z^23/25). The high terms need 128 bits.
     F3 z = f3_load(v);
     u128 z2 = u128_of(z.w[2], z.w[1]), h = f3_top(FIXED_INV[25]);
-    for (int n = 24; n >= 9; n--) h = f3_top(FIXED_INV[n]) - mulhi128(h, z2);
+    for (int n = 24; n >= 9; n--) h = u128_sub(f3_top(FIXED_INV[n]), mulhi128(h, z2));
     F3 p = f3_of(h);
     for (int n = 8; n >= 2; n--) p = f3_sub(f3_load(FIXED_INV[n]), f3_mul(p, z));
     F3 l = f3_sub(z, f3_mul(f3_mul(z, z), p));
