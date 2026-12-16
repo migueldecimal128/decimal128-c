@@ -242,7 +242,9 @@ static inline void divPow10Recip_128(uint64_t c0, uint64_t c1, int k,
 // quantize(x, y) for a finite x and a finite y whose exponent qTarget is d
 // places above x's, 1 <= d <= 34, in any direction but Round05Up: the
 // coefficient loses its d lowest digits, rounded in the direction, and the
-// result takes y's exponent and x's sign. The quotient is below 10^33, so the
+// result takes y's exponent and x's sign. A one-word coefficient with d <= 19 is
+// divided as the one-word entry divides it, every other by the exact 128-bit
+// reciprocal division. The quotient is below 10^33, so the
 // rounded coefficient is below 10^34, and qTarget is a valid operand's
 // exponent, so nothing overflows or underflows: no digit count and no
 // finalize. A zero x gives the zero of x's sign at qTarget, as the general
@@ -253,8 +255,10 @@ static D128 quantizeCoarser_ctxnull(D128 x, int qTarget, int d, Round rounding, 
     uint64_t c0 = (uint64_t)x.ubdLo64, c1 = (uint64_t)d128_hi49(x);
     uint64_t q0, q1, r0, r1, h0, h1;
     if (c1 == 0 && d <= 19) {
+        // One word: the one-word entry's reciprocal multiply.
         uint64_t p = (uint64_t)pow10_128_dw0(d);
-        q0 = c0 / p; q1 = 0;
+        q0 = (uint64_t)mul_128_64x64((int64_t)(c0 >> d), (int64_t)recip5_64_m(d)).dw1 >> recip5_64_s(d);
+        q1 = 0;
         r0 = c0 - q0 * p; r1 = 0;
         h0 = p >> 1; h1 = 0;
     } else {

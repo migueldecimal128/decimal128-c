@@ -63,7 +63,45 @@ static void test_matchesGeneral(void) {
     }
 }
 
+// The coarser path's one-word branch: reached, with the one-word entry in
+// front, only below a target quantum of -6143. One-word coefficients up to
+// 2^64 - 1 (above 2^63 too) at every d in 1..19, against the general body.
+static void test_oneWordBelowEntry(void) {
+    static const Round dirs[] = {
+        ROUND_TIES_TO_EVEN, ROUND_TIES_TO_AWAY, ROUND_TOWARD_ZERO,
+        ROUND_TOWARD_POSITIVE, ROUND_TOWARD_NEGATIVE, ROUND_AWAY_FROM_ZERO,
+    };
+    static const char *coeffs[] = {
+        "18446744073709551615", "18446744073709551614", "9223372036854775808", "9223372036854775807",
+        "10000000000000000000", "9999999999999999999", "15000000000000000000", "12345678901234567895",
+        "5", "15", "25", "1", "0",
+    };
+    char s[64], t[32];
+    for (size_t i = 0; i < sizeof coeffs / sizeof coeffs[0]; i++) {
+        for (int d = 1; d <= 19; d++) {
+            for (int qy = -6176 + d; qy <= -6140; qy += 3) {
+                if (qy - d < -6176) continue;
+                for (int neg = 0; neg < 2; neg++) {
+                    snprintf(s, sizeof s, "%s%sE%d", neg ? "-" : "", coeffs[i], qy - d);
+                    snprintf(t, sizeof t, "1E%d", qy);
+                    D128 x = dec(s), y = dec(t);
+                    for (int k = 0; k < 6; k++) {
+                        Flags gotFl = flags_make(), wantFl = flags_make();
+                        Context got = context_make(dirs[k], &gotFl), want = context_make(dirs[k], &wantFl);
+                        D128 a = d128_quantize_rnd_ctxnull(x, y, dirs[k], &got);
+                        D128 b = d128_quantize_general_rnd_ctxnull(x, y, dirs[k], &want);
+                        CHECK(sameBits(a, b) && flags_eq(&gotFl, &wantFl),
+                              "quantize(%s, %s) direction %d: %s, general %s", s, t, dirs[k],
+                              fmt(a, FORMAT_AUTO), fmt(b, FORMAT_AUTO));
+                    }
+                }
+            }
+        }
+    }
+}
+
 int main(void) {
     test_matchesGeneral();
+    test_oneWordBelowEntry();
     return finish("test_quantize_coarser");
 }
