@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: MIT
+#ifndef DECIMAL128C_CORE_FIXEDPOINTELEMENTARY_H
+#define DECIMAL128C_CORE_FIXEDPOINTELEMENTARY_H
+
+// exp, exp10, e^x - 1, 10^x - 1, ln, log10 and ln(1 + x) in its three bases in fixed
+// point, decimal128-c-libbid's method (src/bid128_exp.c and src/bid128_log.c): e^x as
+// 10^k e^r with e^r from tables and a short series in 192 bits, ln x as k ln 10 + e ln 2 +
+// ln(1 + v) from tables and a short series in 256 bits. The error is far below a unit in
+// the last place, so it decides the rounding of nearly every result.
+//
+// Each returns true, with the correctly rounded result in *out and its flags (inexact) in
+// ctxnull, when the fixed-point value decides the rounding. It returns false, with no
+// result and no flags, when it does not: an exact result (which takes the preferred
+// exponent), one within the error of half way between two decimal128 values, or an input
+// outside the range it covers (near the ends of the exponent range, or so near 0 or 1 that
+// the result is a short number nudged). The caller then computes the result in multiple
+// precision (MultiPrecisionElementary.c), as before.
+
+#include <stdbool.h>
+
+#include "Context.h"
+#include "D128.h"
+#include "Round.h"
+
+// The bases of the logarithms. They are the values D128LogP1ExpM1.c's LOGP1_BASE_* use.
+#define FIXED_POINT_BASE_E 0
+#define FIXED_POINT_BASE_2 2
+#define FIXED_POINT_BASE_10 10
+
+// e^x for a finite nonzero x.
+bool fixedPointExp(D128 x, Round rounding, Context *ctxnull, D128 *out);
+
+// 10^x for a finite nonzero x.
+bool fixedPointExp10(D128 x, Round rounding, Context *ctxnull, D128 *out);
+
+// e^x - 1, or with isExp10 10^x - 1, for a finite nonzero x.
+bool fixedPointExpMinusOne(D128 x, bool isExp10, Round rounding, Context *ctxnull, D128 *out);
+
+// The log of x in base FIXED_POINT_BASE_*, for a finite x above zero.
+bool fixedPointLog(D128 x, int base, Round rounding, Context *ctxnull, D128 *out);
+
+// The log of 1 + x in base FIXED_POINT_BASE_*, for a finite nonzero x above -1.
+bool fixedPointLogOnePlus(D128 x, int base, Round rounding, Context *ctxnull, D128 *out);
+
+#endif

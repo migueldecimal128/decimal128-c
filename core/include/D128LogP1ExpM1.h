@@ -3,9 +3,10 @@
 #define DECIMAL128C_CORE_D128LOGP1EXPM1_H
 
 // IEEE 754-2019 Section 9.2 lnp1, log2p1, log10p1, expm1, exp10m1. A finite non-zero
-// x is computed in multiple precision to as many digits as the rounding needs
-// (MultiPrecisionElementary.c, Go's math/decimal method), then rounded once:
-// correctly rounded in every rounding direction.
+// x is computed in fixed point (FixedPointElementary.c, decimal128-c-libbid's method),
+// which decides nearly every result, or else in multiple precision to as many digits as
+// the rounding needs (MultiPrecisionElementary.c, Go's math/decimal method), then
+// rounded once: correctly rounded in every rounding direction.
 // The exact results are log2p1(x) = k for 1 + x = 2^k, log10p1(x) = k for
 // 1 + x = 10^k, and exp10m1(k) = 10^k - 1 for an integer k.
 

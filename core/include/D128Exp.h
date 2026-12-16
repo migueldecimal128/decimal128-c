@@ -2,9 +2,11 @@
 #ifndef DECIMAL128C_CORE_D128EXP_H
 #define DECIMAL128C_CORE_D128EXP_H
 
-// exp(x) = e^x and exp10(x) = 10^x. A finite non-zero x is computed in multiple precision to as many digits as the rounding needs
-// (MultiPrecisionElementary.c, Go's math/decimal method), then rounded once:
-// correctly rounded in every rounding direction.
+// exp(x) = e^x and exp10(x) = 10^x. A finite non-zero x is computed in fixed point
+// (FixedPointElementary.c, decimal128-c-libbid's method), which decides nearly every
+// result, or else in multiple precision to as many digits as the rounding needs
+// (MultiPrecisionElementary.c, Go's math/decimal method), then rounded once: correctly
+// rounded in every rounding direction.
 // exp10 of an integer is exact; any other non-special result is irrational, hence
 // inexact.
 

@@ -5,6 +5,7 @@
 
 #include "D128ArithCompare.h"         // cmpMagFnzFnz
 #include "Finalize.h"                 // finalizeOverflow_ctxnull
+#include "FixedPointElementary.h"     // fixedPointLogOnePlus, fixedPointExpMinusOne
 #include "InvalidCause.h"
 #include "MultiPrecisionElementary.h" // multiPrecisionLogOnePlus128, multiPrecisionExpMinusOne128
 #include "Verify.h"
@@ -14,9 +15,11 @@ static const D128 D128_LOGP1_ONE = {.ubdLo64 = 1, .ubdHi64 = 0};
 static const D128 D128_EXP10M1_OVERFLOW = {.ubdLo64 = 6200, .ubdHi64 = 0};
 
 // ln(1 + x), log2(1 + x), log10(1 + x), e^x - 1 and 10^x - 1. A finite non-zero x is
-// computed in multiple precision to as many digits as the rounding needs
-// (MultiPrecisionElementary.c, Go's math/decimal method), then rounded once: correctly
-// rounded in every rounding direction. The exact results are log2(1 + x) = k for
+// computed in fixed point first (FixedPointElementary.c, decimal128-c-libbid's method),
+// which decides nearly every result; the rest are computed in multiple precision to as
+// many digits as the rounding needs (MultiPrecisionElementary.c, Go's math/decimal
+// method). Either way the result is rounded once: correctly rounded in every rounding
+// direction. The exact results are log2(1 + x) = k for
 // 1 + x = 2^k, log10(1 + x) = k for 1 + x = 10^k, and 10^k - 1 for an integer k.
 
 #define LOGP1_BASE_E 0
@@ -142,12 +145,16 @@ static D128 expM1NonFinite(D128 x, Context *ctxnull) {
 
 // ln(1 + x) / ln(base) for a finite non-zero x > -1.
 static D128 logP1FNZ(D128 x, int base, Round rounding, Context *ctxnull) {
+    D128 r;
+    if (fixedPointLogOnePlus(x, base, rounding, ctxnull, &r)) { return r; }
     return roundUnroundedResult_ctxnull(multiPrecisionLogOnePlus128(unpackedFromD128(x), base), rounding, ctxnull);
 }
 
 // e^x - 1 for a finite non-zero x.
 static D128 expM1FNZ(D128 x, Round rounding, Context *ctxnull) {
     if (!d128_signFlag(x) && (d128_sciExp(x) >= 6)) { return finalizeOverflow_ctxnull(false, rounding, ctxnull); }
+    D128 r;
+    if (fixedPointExpMinusOne(x, false, rounding, ctxnull, &r)) { return r; }
     // x <= -10^6 is -1 and a little: the multiple-precision path says so without the exponential.
     D128 t = (d128_sciExp(x) >= 6) ? d128_fromInt64(-1000000) : x;
     return roundUnroundedResult_ctxnull(multiPrecisionExpMinusOne128(unpackedFromD128(t), false), rounding, ctxnull);
@@ -158,6 +165,8 @@ static D128 exp10M1FNZ(D128 x, Round rounding, Context *ctxnull) {
     if (!d128_signFlag(x) && (cmpMagFnzFnz(x, D128_EXP10M1_OVERFLOW) > 0)) {
         return finalizeOverflow_ctxnull(false, rounding, ctxnull); // x > 6200
     }
+    D128 r;
+    if (fixedPointExpMinusOne(x, true, rounding, ctxnull, &r)) { return r; }
     // x <= -10^6 is -1 and a little, as for x = -10^6.
     D128 t = (d128_sciExp(x) >= 6) ? d128_fromInt64(-1000000) : x;
     return roundUnroundedResult_ctxnull(multiPrecisionExpMinusOne128(unpackedFromD128(t), true), rounding, ctxnull);

@@ -2,9 +2,11 @@
 #ifndef DECIMAL128C_CORE_D128LOG_H
 #define DECIMAL128C_CORE_D128LOG_H
 
-// Natural log and base-10 log. A finite x above zero is computed in multiple precision to as many digits as the rounding needs
-// (MultiPrecisionElementary.c, Go's math/decimal method), then rounded once:
-// correctly rounded in every rounding direction.
+// Natural log and base-10 log. A finite x above zero is computed in fixed point
+// (FixedPointElementary.c, decimal128-c-libbid's method), which decides nearly every
+// result, or else in multiple precision to as many digits as the rounding needs
+// (MultiPrecisionElementary.c, Go's math/decimal method), then rounded once: correctly
+// rounded in every rounding direction.
 
 #include "Context.h"
 #include "D128.h"

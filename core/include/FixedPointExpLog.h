@@ -2,11 +2,13 @@
 #ifndef FIXED_POINT_EXP_LOG_H
 #define FIXED_POINT_EXP_LOG_H
 
-// Fixed-point exp and ln, for pow (D128PowFixedPoint.c). Words are least significant
-// first. Products keep the high words and drop the rest, so each is low by less than
-// one last bit. Copied from decimal128-c-libbid 7180e91 (src/bid_fixed.h and
-// src/bid_explog.h); only expFixed differs: it returns the digits, the exponent and
-// whether the fraction is above a half, which the caller rounds, instead of a BID value.
+// Fixed-point exp and ln, for pow (D128PowFixedPoint.c) and the elementary functions
+// (FixedPointElementary.c). Words are least significant first. Products keep the high
+// words and drop the rest, so each is low by less than one last bit. Copied from
+// decimal128-c-libbid 7180e91 (src/bid_fixed.h and src/bid_explog.h); only expFixed
+// differs: it returns the digits, the exponent and whether the fraction is above a half,
+// which the caller rounds, instead of a BID value. u128_div64 and fixed_unitOverTen are
+// this library's.
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -223,6 +225,23 @@ PRIM_ALWAYS_INLINE void toFixed(uint64_t o[5], u128 c, int q) {
     }
 }
 
+// floor(a / d), d nonzero
+PRIM_ALWAYS_INLINE u128 u128_div64(u128 a, uint64_t d) {
+    uint64_t r, hi = u128_hi(a) / d;
+    uint64_t lo = udiv128(u128_hi(a) % d, u128_lo(a), d, &r);
+    return u128_of(hi, lo);
+}
+
+// floor((2^128 - 1) / 10^m), m from 1 to 38: 10^-m in 128 fraction bits, low by less than a bit
+PRIM_ALWAYS_INLINE u128 fixed_unitOverTen(int m) {
+    u128 a = u128_of(UINT64_MAX, UINT64_MAX);
+    if (m > 19) {
+        a = u128_div64(a, p10lo(19));
+        m -= 19;
+    }
+    return u128_div64(a, p10lo(m));
+}
+
 // e^x for |x| = o, at most 14200, as y 10^k: y has 188 fraction bits, its error is below 6
 // of the last, and it is 1 or a last bit less, to 10. False, never in practice, when r is
 // not below ln 10 as computed.
@@ -281,12 +300,12 @@ PRIM_ALWAYS_INLINE bool expCore(uint64_t o[5], bool neg, F3 *yOut, int *kOut) {
     return true;
 }
 
-// The same times 10^n, as its 34 digits z * 10^e10 and whether the fraction after z is above a
-// half; the error is below 2^-window of a unit. False when that does not decide the rounding, or
-// near the ends of the range. (decimal128-c-libbid's expm1 also subtracts 1 here; nothing in
-// this library does.)
-PRIM_ALWAYS_INLINE bool expFixed(uint64_t o[5], bool neg, int n, int window, u128 *zOut, bool *aboveHalf,
-                                 int *e10Out) {
+// The same times 10^n or, when less1, minus 1, as its 34 digits z * 10^e10 and whether the
+// fraction after z is above a half; the error is below 2^-window of a unit. With less1 the
+// result must be at least 10^33 (x at least 77). False when that does not decide the rounding,
+// or near the ends of the range.
+PRIM_ALWAYS_INLINE bool expFixed(uint64_t o[5], bool neg, int n, bool less1, int window, u128 *zOut,
+                                 bool *aboveHalf, int *e10Out) {
     F3 y;
     int k;
     if (!expCore(o, neg, &y, &k)) return false;
@@ -294,6 +313,19 @@ PRIM_ALWAYS_INLINE bool expFixed(uint64_t o[5], bool neg, int n, int window, u12
     words_mul(w, y.w, 3, ten, 2);
     u128 z = u128_of((w[3] >> 60) | (w[4] << 4), (w[2] >> 60) | (w[3] << 4));
     u128 fr = u128_of((w[2] << 4) | (w[1] >> 60), (w[1] << 4) | (w[0] >> 60));
+    if (less1) {
+        if (k < 33) return false;
+        // 1 is 10^(33 - k) of a unit: the whole unit at k = 33, a fraction of 128 bits up to
+        // k = 71, and beyond that below the error.
+        u128 one = u128_of(0, 0);
+        if (k == 33) {
+            z = u128_sub(z, u128_of(0, 1));
+        } else if (k - 33 <= 38) {
+            one = fixed_unitOverTen(k - 33);
+        }
+        if (u128_lt(fr, one)) z = u128_sub(z, u128_of(0, 1));
+        fr = u128_sub(fr, one);
+    }
     u128 gap = u128_shl(u128_of(0, 1), 128 - window), half = u128_of(UINT64_C(1) << 63, 0);
     u128 gap2 = u128_add(gap, gap);
     if (u128_lt(u128_add(fr, gap), gap2) || u128_lt(u128_add(u128_sub(fr, half), gap), gap2)) return false;

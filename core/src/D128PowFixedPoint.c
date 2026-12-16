@@ -73,7 +73,7 @@ bool d128_powFixedPoint(D128 x, D128 y, Round rounding, Context *ctxnull, D128 *
     u128 z;
     bool aboveHalf;
     int e10;
-    if (!expFixed(o, neg, 0, 42, &z, &aboveHalf, &e10)) { return false; }
+    if (!expFixed(o, neg, 0, false, 42, &z, &aboveHalf, &e10)) { return false; }
     // The fraction after z is neither 0 nor a half (expFixed), so the residue is one of the two.
     U128 coeff = {.dw0 = (int64_t)u128_lo(z), .dw1 = (int64_t)u128_hi(z)};
     *out = finalize_128_ctxnull(false, e10, coeff, aboveHalf ? RESIDUE_GT_HALF : RESIDUE_LT_HALF, rounding,

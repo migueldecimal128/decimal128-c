@@ -4,16 +4,18 @@
 #include <stddef.h> // NULL
 
 #include "Finalize.h"                 // finalizeOverflow_ctxnull, finalizeUnderflowFullySwamped
+#include "FixedPointElementary.h"     // fixedPointExp, fixedPointExp10
 #include "MultiPrecisionElementary.h" // multiPrecisionExp128, multiPrecisionExp10_128
 #include "Verify.h"
 #include "Round05Up.h"
 
 static D128 expDispatch(D128 x, bool isExp10, Round rounding, Context *ctxnull);
 
-// exp(x) = e^x and exp10(x) = 10^x. A finite non-zero x is computed in multiple
-// precision to as many digits as the rounding needs (MultiPrecisionElementary.c, Go's
-// math/decimal method), then rounded once: correctly rounded in every rounding
-// direction.
+// exp(x) = e^x and exp10(x) = 10^x. A finite non-zero x is computed in fixed point
+// first (FixedPointElementary.c, decimal128-c-libbid's method), which decides nearly every
+// result; the rest are computed in multiple precision to as many digits as the rounding
+// needs (MultiPrecisionElementary.c, Go's math/decimal method). Either way the result is
+// rounded once: correctly rounded in every rounding direction.
 
 D128 d128_exp_tte(D128 x) { return d128_exp_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, NULL); }
 D128 d128_exp_rnd(D128 x, Round rnd) { return d128_exp_rnd_ctxnull(x, rnd, NULL); }
@@ -53,6 +55,10 @@ static D128 expDispatch(D128 x, bool isExp10, Round rounding, Context *ctxnull) 
         if (d128_sciExp(x) >= 6) {
             return (d128_signFlag(x)) ? finalizeUnderflowFullySwamped(false, rounding, ctxnull)
                                       : finalizeOverflow_ctxnull(false, rounding, ctxnull);
+        }
+        D128 fixed;
+        if (isExp10 ? fixedPointExp10(x, rounding, ctxnull, &fixed) : fixedPointExp(x, rounding, ctxnull, &fixed)) {
+            return fixed;
         }
         UnpackedDecimal d = unpackedFromD128(x);
         UnroundedResult r = (isExp10) ? multiPrecisionExp10_128(d) : multiPrecisionExp128(d);
