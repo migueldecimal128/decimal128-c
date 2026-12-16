@@ -30,6 +30,9 @@
 #include "D128LogP1ExpM1.h"
 #include "D128Parse.h"
 #include "D128Pow.h"
+#include "D128Powr.h"
+#include "D128Hypot.h"
+#include "D128RSqrt.h"
 #include "D128Pown.h"
 #include "D128Rootn.h"
 #include "D128Sqrt.h"
@@ -142,6 +145,18 @@ static D128 digestCall(const char *op, DigestRng *rng, Round mode, Context *ctx)
     if (strcmp(op, "exp10m1") == 0) {
         return d128_exp10m1_rnd_ctxnull(digestDecimal(rng), mode, ctx);
     }
+    if (strcmp(op, "exp2") == 0) {
+        return d128_exp2_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    }
+    if (strcmp(op, "exp2m1") == 0) {
+        return d128_exp2m1_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    }
+    if (strcmp(op, "log2") == 0) {
+        return d128_log2_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    }
+    if (strcmp(op, "rsqrt") == 0) {
+        return d128_rsqrt_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    }
     if (strcmp(op, "ln") == 0) {
         return d128_ln_rnd_ctxnull(digestDecimal(rng), mode, ctx);
     }
@@ -184,6 +199,12 @@ static D128 digestCall(const char *op, DigestRng *rng, Round mode, Context *ctx)
     }
     if (strcmp(op, "pow") == 0) {
         return d128_pow_rnd_ctxnull(x, y, mode, ctx);
+    }
+    if (strcmp(op, "powr") == 0) {
+        return d128_powr_rnd_ctxnull(x, y, mode, ctx);
+    }
+    if (strcmp(op, "hypot") == 0) {
+        return d128_hypot_rnd_ctxnull(x, y, mode, ctx);
     }
     if (strcmp(op, "quantize") == 0) {
         return d128_quantize_rnd_ctxnull(x, y, mode, ctx);

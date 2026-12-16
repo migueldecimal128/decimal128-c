@@ -2,7 +2,7 @@
 #ifndef DECIMAL128C_CORE_FIXEDPOINTELEMENTARY_H
 #define DECIMAL128C_CORE_FIXEDPOINTELEMENTARY_H
 
-// exp, exp10, e^x - 1, 10^x - 1, ln, log10 and ln(1 + x) in its three bases in fixed
+// exp, exp2, exp10, e^x - 1, 2^x - 1, 10^x - 1, ln, log2, log10 and ln(1 + x) in its three bases in fixed
 // point, decimal128-c-libbid's method (src/bid128_exp.c and src/bid128_log.c): e^x as
 // 10^k e^r with e^r from tables and a short series in 192 bits, ln x as k ln 10 + e ln 2 +
 // ln(1 + v) from tables and a short series in 256 bits. The error is far below a unit in
@@ -34,8 +34,11 @@ bool fixedPointExp(D128 x, Round rounding, Context *ctxnull, D128 *out);
 // exponent 0 (IEEE 754-2019 9.2.2) or as near to it as 34 digits allow.
 bool fixedPointExp10(D128 x, Round rounding, Context *ctxnull, D128 *out);
 
-// e^x - 1, or with isExp10 10^x - 1, for a finite nonzero x.
-bool fixedPointExpMinusOne(D128 x, bool isExp10, Round rounding, Context *ctxnull, D128 *out);
+// 2^x for a finite nonzero x that is not a whole number (the caller takes those: 2^n is pown).
+bool fixedPointExp2(D128 x, Round rounding, Context *ctxnull, D128 *out);
+
+// base^x - 1, for base FIXED_POINT_BASE_E, _2 or _10, for a finite nonzero x.
+bool fixedPointExpMinusOne(D128 x, int base, Round rounding, Context *ctxnull, D128 *out);
 
 // The log of x in base FIXED_POINT_BASE_*, for a finite x above zero.
 bool fixedPointLog(D128 x, int base, Round rounding, Context *ctxnull, D128 *out);

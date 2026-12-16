@@ -64,6 +64,12 @@ static const char *const OP_NAMES[OP_COUNT] = {
     "d128_log10p1_ctx",
     "d128_expm1_ctx",
     "d128_exp10m1_ctx",
+    "d128_exp2_ctx",
+    "d128_exp2m1_ctx",
+    "d128_log2_ctx",
+    "d128_rsqrt_ctx",
+    "d128_hypot_ctx",
+    "d128_powr_ctx",
     "d128_logB_ctxnull",
     "d128_nextUp_ctxnull",
     "d128_nextDown_ctxnull",
@@ -166,6 +172,7 @@ int op_arity(int op) {
     case OP_d128_quantize: case OP_d128_remainderNear_ctx: case OP_d128_remainderTrunc_ctx:
     case OP_d128_divideInteger_ctx: case OP_d128_scaleB:
     case OP_d128_pown_ctx: case OP_d128_pow_ctx: case OP_d128_rootn_ctx: case OP_d128_compound_ctx:
+    case OP_d128_hypot_ctx: case OP_d128_powr_ctx:
     case OP_d128_maximumNumber_ctx: case OP_d128_minimumNumber_ctx:
     case OP_d128_maximumMagnitudeNumber_ctx: case OP_d128_minimumMagnitudeNumber_ctx:
     case OP_d128_minimum_ctx: case OP_d128_maximum_ctx:

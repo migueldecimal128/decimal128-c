@@ -33,6 +33,9 @@
 #include "D128Parse.h"
 #include "D128Pow.h"
 #include "D128Pown.h"
+#include "D128Powr.h"
+#include "D128Hypot.h"
+#include "D128RSqrt.h"
 #include "D128Print.h"
 #include "D128Rootn.h"
 #include "D128LogP1ExpM1.h"
@@ -382,6 +385,24 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
         return decUnary(tc, d128_expm1_ctx(op0(tc, ctx), ctx));
     case OP_d128_exp10m1_ctx:
         return decUnary(tc, d128_exp10m1_ctx(op0(tc, ctx), ctx));
+    case OP_d128_exp2_ctx:
+        return decUnary(tc, d128_exp2_ctx(op0(tc, ctx), ctx));
+    case OP_d128_exp2m1_ctx:
+        return decUnary(tc, d128_exp2m1_ctx(op0(tc, ctx), ctx));
+    case OP_d128_log2_ctx:
+        return decUnary(tc, d128_log2_ctx(op0(tc, ctx), ctx));
+    case OP_d128_rsqrt_ctx:
+        return decUnary(tc, d128_rsqrt_ctx(op0(tc, ctx), ctx));
+    case OP_d128_hypot_ctx: {
+        D128 x = op(tc, ctx, 0);
+        D128 y = op(tc, ctx, 1);
+        return decBinary(tc, d128_hypot_ctx(x, y, ctx), x, y);
+    }
+    case OP_d128_powr_ctx: {
+        D128 x = op(tc, ctx, 0);
+        D128 y = op(tc, ctx, 1);
+        return decBinary(tc, d128_powr_ctx(x, y, ctx), x, y);
+    }
 
     // logB / scaleB / quantize / quantexp / sameQuantum / ieeeClass. Phase D tail.
     case OP_d128_logB:

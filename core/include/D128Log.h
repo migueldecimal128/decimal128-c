@@ -2,7 +2,7 @@
 #ifndef DECIMAL128C_CORE_D128LOG_H
 #define DECIMAL128C_CORE_D128LOG_H
 
-// Natural log and base-10 log. A finite x above zero is computed in fixed point
+// Natural log, base-2 log and base-10 log. A finite x above zero is computed in fixed point
 // (FixedPointElementary.c, decimal128-c-libbid's method), which decides nearly every
 // result, or else in multiple precision to as many digits as the rounding needs
 // (MultiPrecisionElementary.c, Go's math/decimal method), then rounded once: correctly
@@ -17,6 +17,12 @@ D128 d128_ln_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull);
 D128 d128_ln_tte(D128 x);
 D128 d128_ln_rnd(D128 x, Round rnd);
 D128 d128_ln_ctx(D128 x, Context *ctx);
+
+// IEEE 754-2019 Section 9.2 log2(x), correctly rounded: exact (k) for x = 2^k.
+D128 d128_log2_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull);
+D128 d128_log2_tte(D128 x);
+D128 d128_log2_rnd(D128 x, Round rnd);
+D128 d128_log2_ctx(D128 x, Context *ctx);
 
 D128 d128_log10_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull);
 D128 d128_log10_tte(D128 x);

@@ -28,6 +28,8 @@ add_library(core
     src/D128StripTrailingZeros.c
     src/D128HashKey.c
     src/D128Sqrt.c
+    src/D128RSqrt.c
+    src/D128Hypot.c
     src/D128TotalOrder.c
     src/D128CtxMinMax.c
     src/D128MinMax.c
@@ -38,6 +40,7 @@ add_library(core
     src/D128Exp.c
     src/D128Pown.c
     src/D128Pow.c
+    src/D128Powr.c
     src/D128PowFixedPoint.c
     src/FixedPointElementary.c
     src/D128Compound.c
