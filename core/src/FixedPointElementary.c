@@ -126,9 +126,19 @@ bool fixedPointExp(D128 x, Round rounding, Context *ctxnull, D128 *out) {
 bool fixedPointExp10(D128 x, Round rounding, Context *ctxnull, D128 *out) {
     FixedOperand a = fixedOperand(x);
     if ((a.sci > 3) || (a.sci < -35)) { return false; }
-    // A whole x is the only exact one, and there is no half way: the caller's.
-    uint64_t w;
-    if ((a.sci >= 0) && wholeNumber(a.c, a.q, &w)) { return false; }
+    // A whole x is the only exact one, and there is no half way.
+    if (a.sci >= 0) {
+        uint64_t w;
+        if (wholeNumber(a.c, a.q, &w)) {
+            int n = a.neg ? -(int)w : (int)w;
+            if ((n < -6176) || (n > 6144)) { return false; }
+            // The preferred exponent is 0 (IEEE 754-2019 9.2.2); this is as near as 34 digits allow.
+            int zeros = (n <= 0) ? 0 : ((n < 33) ? n : 33);
+            *out = d128_fromSignQExpCoeff(false, n - zeros,
+                                          (U128){.dw0 = (int64_t)p10lo(zeros), .dw1 = (int64_t)p10hi(zeros)});
+            return true;
+        }
+    }
     uint64_t o[5], p[9];
     toFixed(o, a.c, a.q);
     // x = n + the fraction, which is then at least 0

@@ -30,7 +30,8 @@
 // e^x for a finite nonzero x.
 bool fixedPointExp(D128 x, Round rounding, Context *ctxnull, D128 *out);
 
-// 10^x for a finite nonzero x.
+// 10^x for a finite nonzero x. A whole x gives its exact power of ten, with the preferred
+// exponent 0 (IEEE 754-2019 9.2.2) or as near to it as 34 digits allow.
 bool fixedPointExp10(D128 x, Round rounding, Context *ctxnull, D128 *out);
 
 // e^x - 1, or with isExp10 10^x - 1, for a finite nonzero x.
