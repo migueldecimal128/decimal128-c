@@ -13,10 +13,10 @@
 #include "Round.h"
 
 // IEEE 754-2019 Section 9.2 log(x), the natural logarithm, correctly rounded.
-D128 d128_ln_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull);
-D128 d128_ln_tte(D128 x);
-D128 d128_ln_rnd(D128 x, Round rnd);
-D128 d128_ln_ctx(D128 x, Context *ctx);
+D128 d128_log_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull);
+D128 d128_log_tte(D128 x);
+D128 d128_log_rnd(D128 x, Round rnd);
+D128 d128_log_ctx(D128 x, Context *ctx);
 
 // IEEE 754-2019 Section 9.2 log2(x), correctly rounded: exact (k) for x = 2^k.
 D128 d128_log2_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull);

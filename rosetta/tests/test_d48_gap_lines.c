@@ -73,13 +73,13 @@ static D128 evaluate(const char *op, Round mode, char **args) {
     D128 x = parseOrDie(args[0]);
     if (strcmp(op, "d128_exp_ctx") == 0) { return d128_exp_rnd(x, mode); }
     if (strcmp(op, "d128_exp10_ctx") == 0) { return d128_exp10_rnd(x, mode); }
-    if (strcmp(op, "d128_ln_ctx") == 0) { return d128_ln_rnd(x, mode); }
+    if (strcmp(op, "d128_log_ctx") == 0) { return d128_log_rnd(x, mode); }
     if (strcmp(op, "d128_log10_ctx") == 0) { return d128_log10_rnd(x, mode); }
     if (strcmp(op, "d128_pow_ctx") == 0) { return d128_pow_rnd(x, parseOrDie(args[1]), mode); }
     if (strcmp(op, "d128_pown_ctx") == 0) { return d128_pown_rnd(x, parseInt(args[1]), mode); }
     if (strcmp(op, "d128_rootn_ctx") == 0) { return d128_rootn_rnd(x, parseInt(args[1]), mode); }
     if (strcmp(op, "d128_compound_ctx") == 0) { return d128_compound_rnd(x, parseInt(args[1]), mode); }
-    if (strcmp(op, "d128_lnp1_ctx") == 0) { return d128_lnp1_rnd(x, mode); }
+    if (strcmp(op, "d128_logp1_ctx") == 0) { return d128_logp1_rnd(x, mode); }
     if (strcmp(op, "d128_log2p1_ctx") == 0) { return d128_log2p1_rnd(x, mode); }
     if (strcmp(op, "d128_log10p1_ctx") == 0) { return d128_log10p1_rnd(x, mode); }
     if (strcmp(op, "d128_expm1_ctx") == 0) { return d128_expm1_rnd(x, mode); }

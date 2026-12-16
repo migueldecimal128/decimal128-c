@@ -10,9 +10,9 @@
 #include "D128.h"
 #include "Round.h"
 
-D128 d128_rsqrt_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull);
-D128 d128_rsqrt_tte(D128 x);
-D128 d128_rsqrt_rnd(D128 x, Round rnd);
-D128 d128_rsqrt_ctx(D128 x, Context *ctx);
+D128 d128_rSqrt_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull);
+D128 d128_rSqrt_tte(D128 x);
+D128 d128_rSqrt_rnd(D128 x, Round rnd);
+D128 d128_rSqrt_ctx(D128 x, Context *ctx);
 
 #endif

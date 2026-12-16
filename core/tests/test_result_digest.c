@@ -154,14 +154,14 @@ static D128 digestCall(const char *op, DigestRng *rng, Round mode, Context *ctx)
     if (strcmp(op, "log2") == 0) {
         return d128_log2_rnd_ctxnull(digestDecimal(rng), mode, ctx);
     }
-    if (strcmp(op, "rsqrt") == 0) {
-        return d128_rsqrt_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    if (strcmp(op, "rSqrt") == 0) {
+        return d128_rSqrt_rnd_ctxnull(digestDecimal(rng), mode, ctx);
     }
-    if (strcmp(op, "ln") == 0) {
-        return d128_ln_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    if (strcmp(op, "log") == 0) {
+        return d128_log_rnd_ctxnull(digestDecimal(rng), mode, ctx);
     }
-    if (strcmp(op, "lnp1") == 0) {
-        return d128_lnp1_rnd_ctxnull(digestDecimal(rng), mode, ctx);
+    if (strcmp(op, "logp1") == 0) {
+        return d128_logp1_rnd_ctxnull(digestDecimal(rng), mode, ctx);
     }
     if (strcmp(op, "log10") == 0) {
         return d128_log10_rnd_ctxnull(digestDecimal(rng), mode, ctx);

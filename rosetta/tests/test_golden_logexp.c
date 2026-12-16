@@ -117,7 +117,7 @@ static int runGolden(const char *wantOp) {
         } else if (strcmp(op, "bid128_exp10") == 0) {
             observed = d128_exp10_ctx(x, &ctx); exp10++;
         } else if (strcmp(op, "bid128_log") == 0) {
-            observed = d128_ln_ctx(x, &ctx); ln++;
+            observed = d128_log_ctx(x, &ctx); ln++;
         } else if (strcmp(op, "bid128_log10") == 0) {
             observed = d128_log10_ctx(x, &ctx); log10++;
         } else {

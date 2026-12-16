@@ -110,12 +110,12 @@
 #include "D128RSqrt.h"    // rSqrt
 #include "D128Hypot.h"    // hypot(x, y)
 #include "D128Exp.h"      // exp / exp2 / exp10
-#include "D128Log.h"      // ln / log2 / log10
+#include "D128Log.h"      // log / log2 / log10
 #include "D128Pow.h"      // pow(x, y)
 #include "D128Powr.h"     // powr(x, y)
 #include "D128Pown.h"     // pown(x, n)
 #include "D128Rootn.h"    // rootn(x, n)
-#include "D128LogP1ExpM1.h" // lnp1, log2p1, log10p1, expm1, exp2m1, exp10m1
+#include "D128LogP1ExpM1.h" // logp1, log2p1, log10p1, expm1, exp2m1, exp10m1
 #include "D128Compound.h" // compound(x, n) = (1+x)^n
 
 // --- Formatting --------------------------------------------------------------

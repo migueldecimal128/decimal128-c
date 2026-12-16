@@ -17,10 +17,10 @@
 
 // IEEE 754-2019 Section 9.2 lnp1(x) = ln(1 + x), correctly rounded: accurate for
 // x near 0, where ln(1 + x) composed in decimal128 loses digits.
-D128 d128_lnp1_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull);
-D128 d128_lnp1_tte(D128 x);
-D128 d128_lnp1_rnd(D128 x, Round rnd);
-D128 d128_lnp1_ctx(D128 x, Context *ctx);
+D128 d128_logp1_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull);
+D128 d128_logp1_tte(D128 x);
+D128 d128_logp1_rnd(D128 x, Round rnd);
+D128 d128_logp1_ctx(D128 x, Context *ctx);
 
 D128 d128_log2p1_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull);
 D128 d128_log2p1_tte(D128 x);

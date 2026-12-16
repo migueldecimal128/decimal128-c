@@ -192,7 +192,7 @@ static void test_squareRootAndFma(void) {
 static void test_transcendentals(void) {
     CHECK(eq(d128_exp_tte(num(0)), num(1)), "e^0 = 1");
     CHECK(eq(d128_exp10_tte(num(2)), num(100)), "10^2 = 100");
-    CHECK(eq(d128_ln_tte(num(1)), num(0)), "ln 1 = 0");
+    CHECK(eq(d128_log_tte(num(1)), num(0)), "ln 1 = 0");
     CHECK(eq(d128_log10_tte(dec("1000")), num(3)), "log10 1000 = 3");
 }
 

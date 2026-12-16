@@ -37,16 +37,16 @@ static D128 exp2M1FNZ(D128 x, Round rounding, Context *ctxnull);
 
 // MARK: - Ladders
 
-D128 d128_lnp1_tte(D128 x) { return d128_lnp1_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, NULL); }
-D128 d128_lnp1_rnd(D128 x, Round rnd) { return d128_lnp1_rnd_ctxnull(x, rnd, NULL); }
-D128 d128_lnp1_ctx(D128 x, Context *ctx) { return d128_lnp1_rnd_ctxnull(x, ctx->round, ctx); }
+D128 d128_logp1_tte(D128 x) { return d128_logp1_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, NULL); }
+D128 d128_logp1_rnd(D128 x, Round rnd) { return d128_logp1_rnd_ctxnull(x, rnd, NULL); }
+D128 d128_logp1_ctx(D128 x, Context *ctx) { return d128_logp1_rnd_ctxnull(x, ctx->round, ctx); }
 
-D128 d128_lnp1_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
+D128 d128_logp1_rnd_ctxnull(D128 x, Round rounding, Context *ctxnull) {
     if (rounding == ROUND_05_UP) {
         // Cold route: toward zero, then fix the last digit (Round05Up.h).
         Flags local = flags_make();
         Context tz = context_make(ROUND_TOWARD_ZERO, &local);
-        D128 t = d128_lnp1_rnd_ctxnull(x, ROUND_TOWARD_ZERO, &tz);
+        D128 t = d128_logp1_rnd_ctxnull(x, ROUND_TOWARD_ZERO, &tz);
         return round05Up_finish_ctxnull(t, &local, ctxnull);
     }
     return logP1Dispatch(x, LOGP1_BASE_E, rounding, ctxnull);

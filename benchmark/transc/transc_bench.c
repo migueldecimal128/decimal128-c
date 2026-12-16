@@ -39,8 +39,8 @@ enum { REPS = 7, POOL_SIZE = 64, LINE_MAX_LEN = 256 };
 typedef enum { OP_EXP, OP_EXP10, OP_LN, OP_LOG10, OP_POW, OP_POWN_POS, OP_POWN_NEG, OP_COMPOUND,
                OP_LNP1, OP_LOG2P1, OP_LOG10P1, OP_EXPM1, OP_EXP10M1, OP_COUNT } Op;
 static const char *const OP_NAMES[OP_COUNT] = {
-    "exp", "exp10", "ln", "log10", "pow", "pown_pos", "pown_neg", "compound",
-    "lnp1", "log2p1", "log10p1", "expm1", "exp10m1"
+    "exp", "exp10", "log", "log10", "pow", "pown_pos", "pown_neg", "compound",
+    "logp1", "log2p1", "log10p1", "expm1", "exp10m1"
 };
 
 typedef struct {
@@ -112,11 +112,11 @@ static inline D128 apply(Op op, const Arg *a) {
     switch (op) {
     case OP_EXP: return d128_exp_tte(a->x);
     case OP_EXP10: return d128_exp10_tte(a->x);
-    case OP_LN: return d128_ln_tte(a->x);
+    case OP_LN: return d128_log_tte(a->x);
     case OP_LOG10: return d128_log10_tte(a->x);
     case OP_POW: return d128_pow_tte(a->x, a->y);
     case OP_COMPOUND: return d128_compound_tte(a->x, a->n);
-    case OP_LNP1: return d128_lnp1_tte(a->x);
+    case OP_LNP1: return d128_logp1_tte(a->x);
     case OP_LOG2P1: return d128_log2p1_tte(a->x);
     case OP_LOG10P1: return d128_log10p1_tte(a->x);
     case OP_EXPM1: return d128_expm1_tte(a->x);

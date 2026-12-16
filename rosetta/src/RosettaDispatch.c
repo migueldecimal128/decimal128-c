@@ -371,12 +371,12 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
         return decUnary(tc, d128_exp_ctx(op0(tc, ctx), ctx));
     case OP_d128_exp10_ctx:
         return decUnary(tc, d128_exp10_ctx(op0(tc, ctx), ctx));
-    case OP_d128_ln_ctx:
-        return decUnary(tc, d128_ln_ctx(op0(tc, ctx), ctx));
+    case OP_d128_log_ctx:
+        return decUnary(tc, d128_log_ctx(op0(tc, ctx), ctx));
     case OP_d128_log10_ctx:
         return decUnary(tc, d128_log10_ctx(op0(tc, ctx), ctx));
-    case OP_d128_lnp1_ctx:
-        return decUnary(tc, d128_lnp1_ctx(op0(tc, ctx), ctx));
+    case OP_d128_logp1_ctx:
+        return decUnary(tc, d128_logp1_ctx(op0(tc, ctx), ctx));
     case OP_d128_log2p1_ctx:
         return decUnary(tc, d128_log2p1_ctx(op0(tc, ctx), ctx));
     case OP_d128_log10p1_ctx:
@@ -391,8 +391,8 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
         return decUnary(tc, d128_exp2m1_ctx(op0(tc, ctx), ctx));
     case OP_d128_log2_ctx:
         return decUnary(tc, d128_log2_ctx(op0(tc, ctx), ctx));
-    case OP_d128_rsqrt_ctx:
-        return decUnary(tc, d128_rsqrt_ctx(op0(tc, ctx), ctx));
+    case OP_d128_rSqrt_ctx:
+        return decUnary(tc, d128_rSqrt_ctx(op0(tc, ctx), ctx));
     case OP_d128_hypot_ctx: {
         D128 x = op(tc, ctx, 0);
         D128 y = op(tc, ctx, 1);
