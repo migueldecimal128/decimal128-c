@@ -72,9 +72,15 @@ bool d128_isSameQuantum(D128 x, D128 other);
 int64_t d128_quantumInt_ctxnull(D128 x, Context *ctxnull);
 
 // quantize(x, y): x rescaled to the quantum (encoded exponent) of y, keeping
-// x's sign (IEEE 754-2019 Section 5.3.2). The general body, out of line: every
-// case the one-word entry below does not take.
+// x's sign (IEEE 754-2019 Section 5.3.2), out of line: every case the one-word
+// entry below does not take. Both operands finite and y's exponent 1 to 34
+// places above x's -- a computed value rounded to its unit -- is decided by an
+// exact division by 10^d; the rest is the general body's.
 D128 d128_quantize_slow_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
+
+// The general body of quantize, with no coarser-quantum path: what
+// d128_quantize_slow_rnd_ctxnull falls back on, and what tests compare it with.
+D128 d128_quantize_general_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull);
 
 // quantize(x, y), its one-word entry inline in the caller as the add and multiply
 // entries are. It takes x finite with a coefficient below 2^64 (which excludes the

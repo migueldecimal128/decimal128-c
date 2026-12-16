@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: MIT
+#include <inttypes.h>
+#include <stdio.h>
+
+#include "Context.h"
+#include "D128LogBScaleB.h"
+#include "core_test.h"
+
+// quantize to a coarser quantum (d128_quantize_slow_rnd_ctxnull's exact-division
+// path, and the inline one-word entry ahead of it) against the general body,
+// bit for bit with the same flags, in every direction but Round05Up and with no
+// context. Coefficients of 0 to 34 digits, with ties and runs of nines and
+// zeros below the cut made likely, at exponents near zero and near both ends.
+
+static bool sameBits(D128 a, D128 b) { return a.ubdLo64 == b.ubdLo64 && a.ubdHi64 == b.ubdHi64; }
+
+static uint64_t rngState = 0x9E3779B97F4A7C15u;
+static uint64_t rnd64(void) { // splitmix64
+    uint64_t z = (rngState += 0x9E3779B97F4A7C15u);
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9u;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBu;
+    return z ^ (z >> 31);
+}
+static int rndN(int n) { return (int)(rnd64() % (uint64_t)n); }
+
+static void test_matchesGeneral(void) {
+    static const Round dirs[] = {
+        ROUND_TIES_TO_EVEN, ROUND_TIES_TO_AWAY, ROUND_TOWARD_ZERO,
+        ROUND_TOWARD_POSITIVE, ROUND_TOWARD_NEGATIVE, ROUND_AWAY_FROM_ZERO,
+    };
+    char s[64], t[32];
+    for (int i = 0; i < 300000; i++) {
+        int n = rndN(35), qx = rndN(80) - 40;
+        switch (rndN(8)) {
+        case 0: qx = -6176 + rndN(40); break;
+        case 1: qx = 6111 - rndN(40); break;
+        }
+        int qy = qx + rndN(40) - 3;
+        if (qy < -6176 || qy > 6111) continue;
+        int len = 0;
+        if (rndN(2)) s[len++] = '-';
+        if (n == 0) s[len++] = '0';
+        for (int j = 0; j < n; j++) {
+            int r = rndN(4);
+            s[len++] = r == 0 ? '0' : r == 1 ? '9' : r == 2 ? '5' : (char)('0' + rndN(10));
+        }
+        snprintf(s + len, sizeof s - (size_t)len, "E%d", qx);
+        snprintf(t, sizeof t, "%dE%d", rndN(1000), qy);
+        D128 x = dec(s), y = dec(t);
+        CHECK(d128_qExp(x) == qx && d128_qExp(y) == qy, "operands %s %s", s, t);
+        for (int k = 0; k < 6; k++) {
+            Flags gotFl = flags_make(), wantFl = flags_make();
+            Context got = context_make(dirs[k], &gotFl), want = context_make(dirs[k], &wantFl);
+            D128 a = d128_quantize_rnd_ctxnull(x, y, dirs[k], &got);
+            D128 b = d128_quantize_general_rnd_ctxnull(x, y, dirs[k], &want);
+            CHECK(sameBits(a, b) && flags_eq(&gotFl, &wantFl),
+                  "quantize(%s, %s) direction %d: %s flags %" PRId64 ", general %s flags %" PRId64,
+                  s, t, dirs[k], fmt(a, FORMAT_AUTO), flags_raw(&gotFl), fmt(b, FORMAT_AUTO), flags_raw(&wantFl));
+            CHECK(sameBits(d128_quantize_rnd_ctxnull(x, y, dirs[k], NULL),
+                           d128_quantize_general_rnd_ctxnull(x, y, dirs[k], NULL)),
+                  "quantize(%s, %s) direction %d with a NULL context", s, t, dirs[k]);
+        }
+    }
+}
+
+int main(void) {
+    test_matchesGeneral();
+    return finish("test_quantize_coarser");
+}
