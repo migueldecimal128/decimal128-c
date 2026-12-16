@@ -39,6 +39,25 @@ D128 d128_logB_ctxnull(D128 x, Context *ctxnull);
 // Infinities pass through unchanged; sNaNs signal `invalid_operation`.
 D128 d128_scaleB_ctxnull(D128 x, int pow10Delta, Context *ctxnull);
 
+// Returns `n * 10^qExp`: n is the signed coefficient and qExp the quantum
+// exponent, as a Parquet or SQL DECIMAL(p, s) value gives them with qExp = -s.
+// Every int64 fits in the 34-digit coefficient, so a qExp in -6176..6111 packs
+// the two fields exactly, keeping qExp as the quantum, and signals nothing. A
+// qExp outside that range gives `scaleB(n, qExp)`: the value rounded in ctx's
+// rounding direction (ties to even when ctxnull is NULL), with overflow,
+// underflow and inexact signaled as scaleB signals them. A zero n gives +0,
+// never -0.
+PRIM_ALWAYS_INLINE D128 d128_fromInt64QExp_ctxnull(int64_t n, int qExp, Context *ctxnull) {
+    // Unsigned arithmetic, so INT64_MIN gives the magnitude 2^63.
+    uint64_t mask = (uint64_t)(n >> 63);
+    uint64_t magnitude = ((uint64_t)n ^ mask) - mask;
+    uint64_t signBit = mask & (UINT64_C(1) << 49);
+    if (qExp >= -6176 && qExp <= 6111) {
+        return d128_make((int64_t)magnitude, (int64_t)(((uint64_t)(int64_t)qExp << 50) | signBit));
+    }
+    return d128_scaleB_ctxnull(d128_make((int64_t)magnitude, (int64_t)signBit), qExp, ctxnull);
+}
+
 // Returns `true` if `x` and `other` share the same *quantum* (same
 // encoded exponent `qExp`), per IEEE 754-2019 Section 5.7.3.
 //
