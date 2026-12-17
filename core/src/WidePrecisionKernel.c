@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: MIT
+#include "WidePrecisionKernel.h"
+
+#include <math.h> // floor, frexp, ldexp, log, sqrt
+
+#include "Finalize.h" // finalize_128_ctxnull
+#include "Residue.h"
+#include "WidePrecisionTables.h"
+
+#define BN 6
+#include "WidePrecisionKernelBody.h"
+#undef BN
+#define BN 12
+#include "WidePrecisionKernelBody.h"
+#undef BN
+
+D128 widePrecisionHyperbolic(WideHyperbolic fn, bool neg, u128 c, int q, Round rounding, Context *ctxnull) {
+    D128 r;
+    if (hyperbolic_6(fn, neg, c, q, rounding, ctxnull, &r)) { return r; }
+    if (hyperbolic_12(fn, neg, c, q, rounding, ctxnull, &r)) { return r; }
+    verify("12 words round every result", false);
+    return D128_QNAN0;
+}

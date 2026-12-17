@@ -64,7 +64,7 @@ static D128 roundFixed(bool neg, u128 z, bool aboveHalf, int e10, Round rounding
 
 // A result very slightly above (or, when !above, below) c * 10^q in magnitude, by less than a
 // tenth of a unit in the 34th digit: d128bid_nudge (decimal128-c-libbid src/bid_wide.c).
-static D128 fixedNudge(bool neg, u128 c, int q, bool above, Round rounding, Context *ctxnull) {
+D128 fixedNudge(bool neg, u128 c, int q, bool above, Round rounding, Context *ctxnull) {
     int pad = 34 - digitLen_u128(u128_lo(c), u128_hi(c));
     for (int k = pad; k > 0; k -= 19) { // c * 10^pad < 10^34, so no step overflows
         uint64_t t = p10lo((k < 19) ? k : 19);

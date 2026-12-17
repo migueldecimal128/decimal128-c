@@ -20,6 +20,7 @@
 
 #include "Context.h"
 #include "D128.h"
+#include "FixedPointExpLog.h" // u128
 #include "Round.h"
 
 // The bases of the logarithms. They are the values D128LogP1ExpM1.c's LOGP1_BASE_* use.
@@ -45,5 +46,10 @@ bool fixedPointLog(D128 x, int base, Round rounding, Context *ctxnull, D128 *out
 
 // The log of 1 + x in base FIXED_POINT_BASE_*, for a finite nonzero x above -1.
 bool fixedPointLogOnePlus(D128 x, int base, Round rounding, Context *ctxnull, D128 *out);
+
+// A result very slightly above (or, when !above, below) c * 10^q in magnitude, c nonzero, by less
+// than a tenth of a unit in the 34th digit, rounded (inexact): for an f(x) that differs from x, or
+// from 1, by far less than that.
+D128 fixedNudge(bool neg, u128 c, int q, bool above, Round rounding, Context *ctxnull);
 
 #endif
