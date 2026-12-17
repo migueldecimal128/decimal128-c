@@ -8,6 +8,7 @@
 #include "Finalize.h"             // finalizeOverflow_ctxnull
 #include "FixedPointElementary.h" // fixedNudge
 #include "FixedPointExpLog.h"     // u128, fixed_ten
+#include "FixedPointHyperbolic.h" // fixedPointHyperbolic
 #include "InvalidCause.h"
 #include "Round05Up.h"
 #include "WidePrecisionKernel.h"  // widePrecisionHyperbolic
@@ -15,8 +16,9 @@
 // sinh, cosh, tanh, asinh, acosh and atanh, ported from decimal128-c-libbid 648b420
 // (src/bid128_trig.c, hyper): the special values of IEEE 754-2019 9.2.1; for |x| below 10^-20,
 // x (or 1 for cosh) nudged by the next term of the series; tanh of |x| from 100 up, 1 nudged
-// down; sinh and cosh of |x| from 10^5 up, overflow; the rest in the wide-precision kernel
-// (WidePrecisionKernel.c), correctly rounded. None of these values is exact: a function of a
+// down; sinh and cosh of |x| from 10^5 up, overflow; the rest in fixed point
+// (FixedPointHyperbolic.c) or, when its error bound does not decide the rounding, in the
+// wide-precision kernel (WidePrecisionKernel.c): correctly rounded. None of these values is exact: a function of a
 // nonzero algebraic number with a transcendental value (Lindemann-Weierstrass).
 
 static D128 hyperbolic(WideHyperbolic fn, D128 x, Round rounding, Context *ctxnull) {
@@ -63,6 +65,8 @@ static D128 hyperbolic(WideHyperbolic fn, D128 x, Round rounding, Context *ctxnu
     if ((fn == WIDE_TANH) && (q + n > 2)) { return fixedNudge(neg, u128_of(0, 1), 0, false, rounding, ctxnull); } // 1 - 2e^-2|x|
     if (fn == WIDE_COSH) { neg = false; }
     if (((fn == WIDE_SINH) || (fn == WIDE_COSH)) && (q + n > 5)) { return finalizeOverflow_ctxnull(neg, rounding, ctxnull); }
+    D128 r;
+    if (fixedPointHyperbolic(fn, neg, c, q, rounding, ctxnull, &r)) { return r; }
     return widePrecisionHyperbolic(fn, neg, c, q, rounding, ctxnull);
 }
 

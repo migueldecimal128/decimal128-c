@@ -21,7 +21,7 @@
 // guess being the power of ten of the first digit, tried and corrected up to three times,
 // and whether the fraction after z is above a half. False when the fraction is within
 // 2^-window of 0 or of a half, so that the error might change the rounding.
-static bool fixedDecimal(const uint64_t *m, int n, int sh, int *guess, int window, u128 *zOut, bool *aboveHalf) {
+bool fixedDecimal(const uint64_t *m, int n, int sh, int *guess, int window, u128 *zOut, bool *aboveHalf) {
     int d = *guess;
     uint64_t p[14] = {0}, o[7]; // o: 256 fraction bits, then 192 integer bits
     u128 z;
@@ -57,7 +57,7 @@ static bool fixedDecimal(const uint64_t *m, int n, int sh, int *guess, int windo
 }
 
 // z * 10^e10 and a fraction after it that is neither 0 nor a half, rounded.
-static D128 roundFixed(bool neg, u128 z, bool aboveHalf, int e10, Round rounding, Context *ctxnull) {
+D128 roundFixed(bool neg, u128 z, bool aboveHalf, int e10, Round rounding, Context *ctxnull) {
     U128 coeff = {.dw0 = (int64_t)u128_lo(z), .dw1 = (int64_t)u128_hi(z)};
     return finalize_128_ctxnull(neg, e10, coeff, aboveHalf ? RESIDUE_GT_HALF : RESIDUE_LT_HALF, rounding, ctxnull);
 }

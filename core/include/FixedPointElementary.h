@@ -47,6 +47,15 @@ bool fixedPointLog(D128 x, int base, Round rounding, Context *ctxnull, D128 *out
 // The log of 1 + x in base FIXED_POINT_BASE_*, for a finite nonzero x above -1.
 bool fixedPointLogOnePlus(D128 x, int base, Round rounding, Context *ctxnull, D128 *out);
 
+// m / 2^sh (m has n words, at most 9, sh at least 192) as its 34 digits z * 10^(*guess - 33),
+// *guess being the power of ten of the first digit, tried and corrected up to three times, and
+// whether the fraction after z is above a half. False when the fraction is within 2^-window
+// (window at most 256) of 0 or of a half, so that an error below that might change the rounding.
+bool fixedDecimal(const uint64_t *m, int n, int sh, int *guess, int window, u128 *zOut, bool *aboveHalf);
+
+// z * 10^e10 and a fraction after it that is neither 0 nor a half, rounded.
+D128 roundFixed(bool neg, u128 z, bool aboveHalf, int e10, Round rounding, Context *ctxnull);
+
 // A result very slightly above (or, when !above, below) c * 10^q in magnitude, c nonzero, by less
 // than a tenth of a unit in the 34th digit, rounded (inexact): for an f(x) that differs from x, or
 // from 1, by far less than that.

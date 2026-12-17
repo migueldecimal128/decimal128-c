@@ -31,6 +31,7 @@ add_library(core
     src/D128RSqrt.c
     src/D128Hypot.c
     src/D128Hyperbolic.c
+    src/FixedPointHyperbolic.c
     src/WidePrecisionKernel.c
     src/D128TotalOrder.c
     src/D128CtxMinMax.c
