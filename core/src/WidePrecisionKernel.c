@@ -23,3 +23,11 @@ D128 widePrecisionHyperbolic(WideHyperbolic fn, bool neg, u128 c, int q, Round r
     verify("12 words round every result", false);
     return D128_QNAN0;
 }
+
+D128 widePrecisionTrigPi(WideTrigPi fn, bool neg, u128 n, int k, int a, Round rounding, Context *ctxnull) {
+    D128 r;
+    if (trigPi_w6(fn, neg, n, k, a, rounding, ctxnull, &r)) { return r; }
+    if (trigPi_w12(fn, neg, n, k, a, rounding, ctxnull, &r)) { return r; }
+    verify("12 words round every result", false);
+    return D128_QNAN0;
+}

@@ -107,6 +107,25 @@ static bool W(hyperbolic)(WideHyperbolic fn, bool neg, u128 c, int q, Round roun
     return W(round)(v, safe, rounding, ctxnull, out);
 }
 
+// sin a, for 0 <= a <= pi/2
+static wf W(sin)(wf a) {
+    wf q = W(mul)(a, a), s = W(of)(1);
+    for (int n = 12 * BN + 12; n >= 1; n--) { s = W(sub)(W(of)(1), W(divw)(W(mul)(q, s), (uint64_t)(2 * n * (2 * n + 1)))); }
+    return W(mul)(a, s);
+}
+
+// fn of pi g, g = n 10^-k / 2^a in (0, 1/4]: sin pi g, and cos pi g as sin pi (1/2 - g).
+static bool W(trigPi)(WideTrigPi fn, bool neg, u128 n, int k, int a, Round rounding, Context *ctxnull, D128 *out) {
+    wf g = W(scale)(W(pow10)(W(of128)(n), -k), -a), pi = W(load)(WIDE_PI, 2);
+    wf sn = W(sin)(W(mul)(pi, g)), v = sn;
+    if (fn != WIDE_SIN_PI) {
+        wf cs = W(sin)(W(mul)(pi, W(sub)(W(scale)(W(of)(1), -1), g)));
+        v = (fn == WIDE_COS_PI) ? cs : (fn == WIDE_TAN_PI) ? W(div)(sn, cs) : W(div)(cs, sn);
+    }
+    v.neg = neg;
+    return W(round)(v, WIDE_SAFE, rounding, ctxnull, out);
+}
+
 #undef wf
 #undef W
 #undef WIDE_CAT
