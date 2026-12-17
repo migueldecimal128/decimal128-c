@@ -116,7 +116,7 @@ static wf atanhOverX(wf x2) {
 // leave out less than 2^-224: R is above 244, so the window can be 130. It must be that wide for
 // a short x, whose first terms can be exact in 34 digits: cosh 4E-16 = 1 + 8E-32 + 6.7E-64.
 static bool nearZero(WideHyperbolic fn, bool neg, wf x, Round rounding, Context *ctxnull, D128 *out) {
-    wf x2 = W(mul)(x, x), v;
+    wf x2 = W(sqr)(x), v;
     switch (fn) {
     case WIDE_SINH: v = W(mul)(x, sinhOverX(x2)); break;
     case WIDE_COSH: v = coshSeries(x2); break;
@@ -187,7 +187,7 @@ static bool lnBased(WideHyperbolic fn, bool neg, u128 c, int q, Round rounding, 
     wf x = decimalValue(c, q), one = W(of)(1);
     if ((fn != WIDE_ACOSH) && (x.e <= -16)) { return nearZero(fn, neg, x, rounding, ctxnull, out); } // below 2^-16
     if (fn == WIDE_ASINH) {
-        lnOfValue(W(add)(x, W(sqrt)(W(add)(W(mul)(x, x), one))), s); // ln(|x| + sqrt(x^2 + 1))
+        lnOfValue(W(add)(x, W(sqrt)(W(add)(W(sqr)(x), one))), s); // ln(|x| + sqrt(x^2 + 1))
         return roundLog(s, false, neg, rounding, ctxnull, out);
     }
     // |x - 1|, exactly when q is from -34 to 0

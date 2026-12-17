@@ -16,7 +16,7 @@ static wf W(exp)(wf a) { // |a| below 2^20
     r.e -= 12;
     wf s = W(of)(1);
     for (int n = 64 * BN / 12; n >= 1; n--) { s = W(add)(W(of)(1), W(divw)(W(mul)(s, r), (uint64_t)n)); }
-    for (int i = 0; i < 12; i++) { s = W(mul)(s, s); }
+    for (int i = 0; i < 12; i++) { s = W(sqr)(s); }
     return W(scale)(s, k);
 }
 
@@ -98,7 +98,7 @@ static bool W(hyperbolic)(WideHyperbolic fn, bool neg, u128 c, int q, Round roun
         if (fn == WIDE_ATANH) {
             v = W(scale)(W(ln)(W(div)(W(add)(one, x), less)), -1);
         } else {
-            wf sq = (fn == WIDE_ACOSH) ? W(mul)(less, W(add)(x, one)) : W(add)(W(mul)(x, x), one);
+            wf sq = (fn == WIDE_ACOSH) ? W(mul)(less, W(add)(x, one)) : W(add)(W(sqr)(x), one);
             v = W(ln)(W(add)(x, W(sqrt)(sq)));
         }
         if (v.e < 0) { safe += v.e - 1; } // the logarithm of a value near 1
@@ -109,7 +109,7 @@ static bool W(hyperbolic)(WideHyperbolic fn, bool neg, u128 c, int q, Round roun
 
 // sin a, for 0 <= a <= pi/2
 static wf W(sin)(wf a) {
-    wf q = W(mul)(a, a), s = W(of)(1);
+    wf q = W(sqr)(a), s = W(of)(1);
     for (int n = 12 * BN + 12; n >= 1; n--) { s = W(sub)(W(of)(1), W(divw)(W(mul)(q, s), (uint64_t)(2 * n * (2 * n + 1)))); }
     return W(mul)(a, s);
 }
@@ -176,7 +176,7 @@ static wf W(atan)(wf t) {
         t = W(div)(W(sub)(W(mul)(t, cs), sn), W(add)(cs, W(mul)(t, sn)));
     }
     if (W(isZero)(&t)) { return y; }
-    wf q = W(mul)(t, t), s = W(of)(0); // t is below 2^-45
+    wf q = W(sqr)(t), s = W(of)(0); // t is below 2^-45
     for (int n = 64 * BN / (-2 * t.e) + 2; n >= 0; n--) { s = W(sub)(W(divw)(W(of)(1), (uint64_t)(2 * n + 1)), W(mul)(q, s)); }
     return W(add)(y, W(mul)(t, s));
 }

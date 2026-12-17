@@ -98,7 +98,7 @@ static bool rootExact(uint64_t r[3], const uint64_t n[6]) {
     F3 quarter = {{0, 0, UINT64_C(1) << 62}};
     uint64_t none;
     for (int i = 0; i < 2; i++) {
-        F3 u = f3_mul(f3_mul(q, q), a); // near 1/4
+        F3 u = f3_mul(f3_sqr(q), a); // near 1/4
         bool low = u.w[2] < quarter.w[2];
         F3 t = low ? f3_sub(quarter, u) : f3_sub(u, quarter);
         t = f3_mul(t, q);

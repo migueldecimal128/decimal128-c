@@ -58,6 +58,13 @@ static inline wf W(mul)(wf a, wf b) {
     return W(norm)(p, 2 * BN, a.e + b.e, a.neg != b.neg);
 }
 
+// a^2, the same as W(mul)(a, a): the exact square, normalized.
+static inline wf W(sqr)(wf a) {
+    uint64_t p[2 * BN];
+    words_sqr(p, a.w, BN);
+    return W(norm)(p, 2 * BN, 2 * a.e, false);
+}
+
 static inline wf W(mulw)(wf a, uint64_t m) {
     uint64_t p[BN + 1];
     words_mul(p, &m, 1, a.w, BN);
@@ -140,7 +147,7 @@ static inline wf W(pow10)(wf a, int j) {
     wf r = W(of)(1), p = W(of)(10);
     for (; n > 0; n >>= 1) {
         if ((n & 1) != 0) { r = W(mul)(r, p); }
-        p = W(mul)(p, p);
+        p = W(sqr)(p);
     }
     return (j < 0) ? W(div)(a, r) : W(mul)(a, r);
 }
@@ -151,7 +158,7 @@ static inline wf W(sqrt)(wf a) { // a >= 0
     a.e &= 1;
     wf r = W(ofDouble)(1 / sqrt(W(toDouble)(a)));
     for (int bits = 50; bits < 64 * BN; bits *= 2) {
-        wf t = W(sub)(W(of)(1), W(mul)(a, W(mul)(r, r)));
+        wf t = W(sub)(W(of)(1), W(mul)(a, W(sqr)(r)));
         r = W(add)(r, W(scale)(W(mul)(r, t), -1));
     }
     return W(scale)(W(mul)(a, r), half);
