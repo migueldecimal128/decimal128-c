@@ -94,9 +94,11 @@ static void rotate(const uint64_t sinA[3], const uint64_t versA[3], F3 *sn, F3 *
 }
 
 // m / 2^sh times 10^e10, m three words, rounded: sh at least 0 is made at least 192 by three words
-// below m.
+// below m. A negative sh (from a large tan or cot) leaves m / 2^sh a whole number, with no fraction
+// bits to round by: fixedDecimal, which cannot take that shift, would decline it, below 10^34 as
+// within any window of 0 and above it as more than 34 digits. It is declined here.
 static bool roundWords(F3 m, int sh, int e10, int window, bool neg, Round rounding, Context *ctxnull, D128 *out) {
-    if (sh < -192) { return false; } // a tan or cot above 2^192
+    if (sh < 0) { return false; }
     uint64_t w[6] = {0, 0, 0, m.w[0], m.w[1], m.w[2]};
     int top = (m.w[2] != 0) ? 128 + bitLen_u64(m.w[2]) : (m.w[1] != 0) ? 64 + bitLen_u64(m.w[1]) : bitLen_u64(m.w[0]);
     int guess = (int)floor((double)(top - sh - 1) * 0.30102999566398120);
