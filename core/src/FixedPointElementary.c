@@ -9,7 +9,8 @@
 // expm1Near0 (src/bid128_exp.c); logAny, logNear1, firstDigit, d128bid_log1p, divideByLn2 and
 // divideByLn10 (src/bid128_log.c); d128bid_fixed_decimal and d128bid_fixed_round
 // (src/bid_fixed.c). Where c-libbid goes on to its 512-bit series or its wide path, or nudges
-// a short number, these return false and the caller's multiple-precision path decides. 2^x is
+// a short number, these return false and the caller's multiple-precision path decides, except
+// that the log of 1 + x nudges a tiny x as d128bid_log1p does (d128bid_nudge, src/bid_wide.c). 2^x is
 // d128bid_exp2 (src/bid128_exp.c, 7180e91) without its whole numbers, which the caller takes. 2^x
 // - 1, 10^x - 1 and the logs of 1 + x in bases 2 and 10, which c-libbid does not have, are its
 // e^x - 1 on x ln 2 and x ln 10 and its ln(1 + x) divided as its log2 and log10 divide ln x.
@@ -59,6 +60,24 @@ static bool fixedDecimal(const uint64_t *m, int n, int sh, int *guess, int windo
 static D128 roundFixed(bool neg, u128 z, bool aboveHalf, int e10, Round rounding, Context *ctxnull) {
     U128 coeff = {.dw0 = (int64_t)u128_lo(z), .dw1 = (int64_t)u128_hi(z)};
     return finalize_128_ctxnull(neg, e10, coeff, aboveHalf ? RESIDUE_GT_HALF : RESIDUE_LT_HALF, rounding, ctxnull);
+}
+
+// A result very slightly above (or, when !above, below) c * 10^q in magnitude, by less than a
+// tenth of a unit in the 34th digit: d128bid_nudge (decimal128-c-libbid src/bid_wide.c).
+static D128 fixedNudge(bool neg, u128 c, int q, bool above, Round rounding, Context *ctxnull) {
+    int pad = 34 - digitLen_u128(u128_lo(c), u128_hi(c));
+    for (int k = pad; k > 0; k -= 19) { // c * 10^pad < 10^34, so no step overflows
+        uint64_t t = p10lo((k < 19) ? k : 19);
+        c = u128_add(u128_mul64(u128_lo(c), t), u128_of(u128_hi(c) * t, 0));
+    }
+    q -= pad;
+    if (above) { return roundFixed(neg, c, false, q, rounding, ctxnull); }
+    // 10^33 less a little is 10^34 - 1 tenths and a little
+    if ((u128_hi(c) == p10hi(33)) && (u128_lo(c) == p10lo(33))) {
+        c = fixed_ten(34);
+        q--;
+    }
+    return roundFixed(neg, u128_sub(c, u128_of(0, 1)), true, q, rounding, ctxnull);
 }
 
 // fixedDecimal, then rounded.
@@ -375,7 +394,11 @@ bool fixedPointLog(D128 x, int base, Round rounding, Context *ctxnull, D128 *out
 
 bool fixedPointLogOnePlus(D128 x, int base, Round rounding, Context *ctxnull, D128 *out) {
     FixedOperand a = fixedOperand(x);
-    if (a.sci < -35) { return false; }
+    if (a.sci < -35) { // ln(1 + x) is x - x^2 / 2: x nudged; in base 2 or 10 it is not
+        if (base != FIXED_POINT_BASE_E) { return false; }
+        *out = fixedNudge(a.neg, a.c, a.q, a.neg, rounding, ctxnull);
+        return true;
+    }
     int q = a.q;
     uint64_t w[7] = {u128_lo(a.c), u128_hi(a.c), 0, 0, 0, 0, 0}; // 1 + x = w * 10^q, exactly
     if (q < -38) { // so |x| is below 10^-5
