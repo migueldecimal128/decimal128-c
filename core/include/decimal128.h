@@ -110,6 +110,7 @@
 #include "D128RSqrt.h"    // rSqrt
 #include "D128Hypot.h"    // hypot(x, y)
 #include "D128Hyperbolic.h" // sinh, cosh, tanh, asinh, acosh, atanh
+#include "D128Trig.h"       // sin, cos, tan
 #include "D128TrigPi.h"     // sinPi, cosPi, tanPi
 #include "D128Exp.h"      // exp / exp2 / exp10
 #include "D128Log.h"      // log / log2 / log10

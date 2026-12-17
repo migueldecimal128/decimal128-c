@@ -31,3 +31,11 @@ D128 widePrecisionTrigPi(WideTrigPi fn, bool neg, u128 n, int k, int a, Round ro
     verify("12 words round every result", false);
     return D128_QNAN0;
 }
+
+D128 widePrecisionTrig(WideTrig fn, bool xneg, u128 c, int q, Round rounding, Context *ctxnull) {
+    D128 r;
+    if (trig_w6(fn, xneg, c, q, rounding, ctxnull, &r)) { return r; }
+    if (trig_w12(fn, xneg, c, q, rounding, ctxnull, &r)) { return r; }
+    verify("12 words round every result", false);
+    return D128_QNAN0;
+}

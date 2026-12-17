@@ -7,6 +7,8 @@
 #include <stdint.h>
 // pi / 4
 static const uint64_t TRIG_PI_OVER_4[3] = {0x29024e088a67cc74u, 0xc4c6628b80dc1cd1u, 0xc90fdaa22168c234u};
+// 1/pi, 512 fraction bits, rounded down
+static const uint64_t TRIG_INV_PI[8] = {0x74411afa975da242u, 0x7f0ef58e5894d39fu, 0x0324977504e8c90eu, 0xdb92371d2126e970u, 0xff28b1d5ef5de2b0u, 0x6db14acc9e21c820u, 0xfe13abe8fa9a6ee0u, 0x517cc1b727220a94u};
 // sin(pi j / 1024), j from 0 to 256
 static const uint64_t TRIG_SIN[257][3] = {
     {0x0000000000000000u, 0x0000000000000000u, 0x0000000000000000u},

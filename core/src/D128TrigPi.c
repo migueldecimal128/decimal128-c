@@ -33,20 +33,6 @@ static D128 kernel(WideTrigPi fn, bool neg, u128 n, int k, int a, Round rounding
 
 static D128 one(bool neg, Context *ctxnull) { return d128_fromInt64QExp_ctxnull(neg ? -1 : 1, 0, ctxnull); }
 
-// c mod 10^k, and whether c / 10^k, rounded down, is odd: k from 1 to 34, c below 10^34.
-static u128 fractionOfTen(u128 c, int k, bool *odd) {
-    uint64_t t = p10lo((k < 19) ? k : 19);
-    u128 q = u128_div64(c, t);
-    uint64_t r = u128_lo(c) - u128_lo(q) * t; // below t, so its low word is all of it
-    if (k <= 19) {
-        *odd = (u128_lo(q) & 1) != 0;
-        return u128_of(0, r);
-    }
-    uint64_t u = p10lo(k - 19), q2 = u128_lo(q) / u; // q is below 10^15
-    *odd = (q2 & 1) != 0;
-    return u128_add64(u128_mul64(u128_lo(q) - q2 * u, t), r);
-}
-
 static D128 trigPi(TrigPi fn, D128 x, Round rounding, Context *ctxnull) {
     if (rounding == ROUND_05_UP) {
         // Cold route: toward zero, then fix the last digit (Round05Up.h).
@@ -72,7 +58,7 @@ static D128 trigPi(TrigPi fn, D128 x, Round rounding, Context *ctxnull) {
     }
     // |x| = m + lo / 10^k, m odd or even
     bool odd;
-    u128 d = fixed_ten(k), lo = fractionOfTen(c, k, &odd);
+    u128 d = fixed_ten(k), lo = fixedFractionOfTen(c, k, &odd);
     if (u128_is0(lo)) {
         if (fn == TRIG_COS_PI) { return one(odd, ctxnull); }
         return d128_zero((fn == TRIG_TAN_PI) ? (xneg != odd) : xneg, 0);

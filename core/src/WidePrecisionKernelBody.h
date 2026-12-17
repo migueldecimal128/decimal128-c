@@ -126,6 +126,46 @@ static bool W(trigPi)(WideTrigPi fn, bool neg, u128 n, int k, int a, Round round
     return W(round)(v, WIDE_SAFE, rounding, ctxnull, out);
 }
 
+// x / pi, plus 1/2 if asked, is k + f. Returns f's distance to the nearest integer, whether k is
+// odd, whether f is above 1/2, and 1/2 less that distance. |x| = c 10^q at least 10^-21. The 7
+// words beyond BN cover 126 bits that a distance can lose, 70 for a small x, and c's 113.
+static wf W(turns)(u128 c, int q, bool plusHalf, bool *odd, bool *above, wf *toHalf) {
+    uint64_t w[WIDE_INV_PI_WORDS + 2], cw[2] = {u128_lo(c), u128_hi(c)};
+    int n = BN + 7 + ((q > 0) ? q * 10 / 192 + 1 : 0); // log2(10) / 64 is below 10 / 192
+    words_mul(w, WIDE_INV_PI + WIDE_INV_PI_WORDS - n, n, cw, 2);
+    for (; q < 0; q += 19) {
+        uint64_t t = p10lo((q > -19) ? -q : 19), r = 0;
+        for (int i = n + 1; i >= 0; i--) { w[i] = udiv128(r, w[i], t, &r); }
+        if (q > -19) { break; }
+    }
+    for (; q > 0; q -= 19) { // only the lowest word of the integer is kept
+        uint64_t t = p10lo((q < 19) ? q : 19), carry = 0;
+        for (int i = 0; i <= n; i++) {
+            u128 v = u128_add64(u128_mul64(w[i], t), carry);
+            w[i] = u128_lo(v);
+            carry = u128_hi(v);
+        }
+    }
+    if (plusHalf) { w[n] += addCarry64(0, w[n - 1], UINT64_C(1) << 63, &w[n - 1]); }
+    *odd = (w[n] & 1) != 0;
+    *above = (w[n - 1] >> 63) != 0;
+    if (*above) { words_negate(w, n); }
+    wf d = W(norm)(w, n, 0, false);
+    words_negate(w, n);
+    w[n - 1] ^= UINT64_C(1) << 63;
+    *toHalf = W(norm)(w, n, 0, false);
+    return d;
+}
+
+// sin, cos or tan of x = (-1)^xneg c 10^q: decimal128-c-libbid's trig.
+static bool W(trig)(WideTrig fn, bool xneg, u128 c, int q, Round rounding, Context *ctxnull, D128 *out) {
+    bool odd, above;
+    wf toHalf, pi = W(load)(WIDE_PI, 2), v = W(sin)(W(mul)(pi, W(turns)(c, q, fn == WIDE_COS, &odd, &above, &toHalf)));
+    if (fn == WIDE_TAN) { v = W(div)(v, W(sin)(W(mul)(pi, toHalf))); }
+    v.neg = (fn == WIDE_SIN) ? (xneg != odd) : (fn == WIDE_COS) ? odd : (xneg != above);
+    return W(round)(v, WIDE_SAFE, rounding, ctxnull, out);
+}
+
 #undef wf
 #undef W
 #undef WIDE_CAT

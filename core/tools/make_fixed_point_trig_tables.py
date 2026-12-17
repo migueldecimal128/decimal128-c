@@ -35,6 +35,12 @@ def table(name, comment, values):
     print("};")
 
 
+def floor_words(v, frac_bits, n):
+    """v rounded down, as n words, least significant first."""
+    k = int((v * flint.arb(2) ** frac_bits).floor().unique_fmpz())
+    return [(k >> (64 * i)) & ((1 << 64) - 1) for i in range(n)]
+
+
 pi = flint.arb.pi()
 print("// SPDX-License-Identifier: MIT")
 print("// Fixed-point constants of the half-revolution functions (FixedPointTrig.c), least")
@@ -45,6 +51,8 @@ print("#define FIXED_POINT_TRIG_TABLES_H")
 print("#include <stdint.h>")
 print("// pi / 4")
 print("static const uint64_t TRIG_PI_OVER_4[3] = " + row(words(pi / 4, 192, 3)) + ";")
+print("// 1/pi, 512 fraction bits, rounded down")
+print("static const uint64_t TRIG_INV_PI[8] = " + row(floor_words(1 / pi, 512, 8)) + ";")
 table("TRIG_SIN", "sin(pi j / 1024), j from 0 to 256", [(pi * j / 1024).sin() for j in range(257)])
 table("TRIG_VERS", "1 - cos(pi j / 1024), j from 0 to 256", [ONE - (pi * j / 1024).cos() for j in range(257)])
 print("#endif")
