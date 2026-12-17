@@ -6,7 +6,7 @@
 #include "CalcBitLenDigitLen.h"       // digitLen_u128
 #include "D128StripTrailingZeros.h"   // d128_stripTrailingZeros
 #include "Finalize.h"                 // finalize_256_ctxnull
-#include "FixedPointExpLog.h"         // u128, words_mul, pow10_4, udiv128
+#include "FixedPointExpLog.h"         // u128, words_mul, words_sqr, pow10_4, udiv128
 #include "InvalidCause.h"
 #include "MultiPrecisionElementary.h" // divideWordStrings
 #include "Residue.h"
@@ -100,7 +100,7 @@ static D128 rSqrtFnz(D128 x, Round rounding, Context *ctxnull) {
     uint64_t s[4] = {(uint64_t)sU.dw0, (uint64_t)sU.dw1, (uint64_t)sU.dw2, (uint64_t)sU.dw3};
     // rem = R - s^2, at most 2s
     uint64_t sq[8], rem[4], b = 0;
-    words_mul(sq, s, 4, s, 4);
+    words_sqr(sq, s, 4);
     for (int i = 0; i < 4; i++) { b = subBorrow64(b, r[i], sq[i], &rem[i]); }
     // N / c - s^2 = rem + f, with f = (N mod c) / c in [0, 1). Against (s + 1/2)^2 - s^2 = s + 1/4:
     // rem < s is below a half, rem > s above; at rem = s it is f against 1/4.

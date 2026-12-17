@@ -6,7 +6,7 @@
 
 #include "CalcBitLenDigitLen.h" // digitLen_u128
 #include "Finalize.h"           // finalize_128_ctxnull
-#include "FixedPointExpLog.h"   // u128, F3, f3_*, words_mul, words_shr
+#include "FixedPointExpLog.h"   // u128, F3, f3_*, words_mul, words_sqr, words_shr
 #include "Residue.h"
 #include "Verify.h"
 #include "Round05Up.h"
@@ -109,7 +109,7 @@ static bool rootExact(uint64_t r[3], const uint64_t n[6]) {
     words_shr(r, 3, s.w, 3, sh / 2 - 1);
     uint64_t p[6];
     for (;;) { // r is right, or off by one
-        words_mul(p, r, 3, r, 3);
+        words_sqr(p, r, 3);
         uint64_t b = 0, e[6], any = 0;
         for (int i = 0; i < 6; i++) {
             b = subBorrow64(b, n[i], p[i], &e[i]);
@@ -169,8 +169,8 @@ static D128 hypotFnzFnz(D128 x, D128 y, Round rounding, Context *ctxnull) {
     uint64_t u[4], v[4], p[6], s[6], r[3], c = 0;
     timesPow10(u, a, qa - e);
     timesPow10(v, b, qb - e);
-    words_mul(p, u, 3, u, 3);
-    words_mul(s, v, 3, v, 3);
+    words_sqr(p, u, 3);
+    words_sqr(s, v, 3);
     for (int i = 0; i < 6; i++) { c = addCarry64(c, p[i], s[i], &s[i]); }
     bool exact = rootExact(r, s);
     int drop = sa - e - 36; // the root has sa - e or sa - e + 1 digits; keep 36 or 37
