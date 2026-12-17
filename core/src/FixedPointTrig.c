@@ -93,8 +93,9 @@ static void rotate(const uint64_t sinA[3], const uint64_t versA[3], F3 *sn, F3 *
     *vs = v;
 }
 
-// m / 2^sh, m three words, rounded: sh at least 0 is made at least 192 by three words below m.
-static bool roundWords(F3 m, int sh, int window, bool neg, Round rounding, Context *ctxnull, D128 *out) {
+// m / 2^sh times 10^e10, m three words, rounded: sh at least 0 is made at least 192 by three words
+// below m.
+static bool roundWords(F3 m, int sh, int e10, int window, bool neg, Round rounding, Context *ctxnull, D128 *out) {
     if (sh < -192) { return false; } // a tan or cot above 2^192
     uint64_t w[6] = {0, 0, 0, m.w[0], m.w[1], m.w[2]};
     int top = (m.w[2] != 0) ? 128 + bitLen_u64(m.w[2]) : (m.w[1] != 0) ? 64 + bitLen_u64(m.w[1]) : bitLen_u64(m.w[0]);
@@ -102,7 +103,7 @@ static bool roundWords(F3 m, int sh, int window, bool neg, Round rounding, Conte
     u128 z;
     bool aboveHalf;
     if (!fixedDecimal(w, 6, sh + 192, &guess, window, &z, &aboveHalf)) { return false; }
-    *out = roundFixed(neg, z, aboveHalf, guess - 33, rounding, ctxnull);
+    *out = roundFixed(neg, z, aboveHalf, guess - 33 + e10, rounding, ctxnull);
     return true;
 }
 
@@ -176,13 +177,13 @@ static bool trigPiOfWords(WideTrigPi fn, bool neg, const uint64_t *o, int no, in
     // 1 - vers; for a g below about 2^-96 vers is 0 in 192 bits, and 1 - 2^-192 stands for 1
     F3 c = ((vs.w[0] | vs.w[1] | vs.w[2]) == 0) ? (F3){{UINT64_MAX, UINT64_MAX, UINT64_MAX}} : f3_sub((F3){{0, 0, 0}}, vs);
     switch (fn) {
-    case WIDE_SIN_PI: return roundWords(sn, 192 + zs, (cap < 62) ? cap : 62, neg, rounding, ctxnull, out);
-    case WIDE_COS_PI: return roundWords(c, 192, (cap < 72) ? cap : 72, neg, rounding, ctxnull, out);
+    case WIDE_SIN_PI: return roundWords(sn, 192 + zs, 0, (cap < 62) ? cap : 62, neg, rounding, ctxnull, out);
+    case WIDE_COS_PI: return roundWords(c, 192, 0, (cap < 72) ? cap : 72, neg, rounding, ctxnull, out);
     case WIDE_TAN_PI: // sin / cos = 2 sin (1/(2 cos))
-        return roundWords(f3_mul(sn, halfReciprocal(c)), 191 + zs, (cap < 62) ? cap : 62, neg, rounding, ctxnull, out);
+        return roundWords(f3_mul(sn, halfReciprocal(c)), 191 + zs, 0, (cap < 62) ? cap : 62, neg, rounding, ctxnull, out);
     default: { // cos / sin, sin normalized to [1/2, 1) by z
         int z = 64 - bitLen_u64(sn.w[2]);
-        return roundWords(f3_mul(c, halfReciprocal(f3_shl(sn, z))), 191 - z - zs, (cap < 62) ? cap : 62, neg, rounding, ctxnull, out);
+        return roundWords(f3_mul(c, halfReciprocal(f3_shl(sn, z))), 191 - z - zs, 0, (cap < 62) ? cap : 62, neg, rounding, ctxnull, out);
     }
     }
 }
@@ -300,4 +301,211 @@ bool fixedPointTrigNearZero(WideTrig fn, bool xneg, u128 c, int q, Round roundin
     default: v = W(div)(W(mul)(x, sinOverT(x2)), cosSeries(x2)); break;
     }
     return roundValue(v, 0, 130, (fn == WIDE_COS) ? false : xneg, rounding, ctxnull, out);
+}
+
+// ---- The inverse functions: the angle of a point (x, y), from atan((2j + 1)/128) and one division.
+
+// The terms of the arctangent series: for r below 2^-6.9 (the table's steps), 14 leave out below
+// r^31/31 < 2^-216 of r; for t below 2^-11 (the small arguments), 9 leave out below t^20 < 2^-220.
+#define ATAN_TABLE_TERMS 14
+#define ATAN_SMALL_TERMS 9
+
+// atan r = r - r r^2 (1/3 - r^2/5 + ...), from r and r^2, low by below 4 last bits.
+static F3 atanSeries(F3 r, F3 r2, int terms) {
+    F3 p = f3_load(TRIG_ODD_INV[terms]);
+    for (int k = terms - 1; k >= 1; k--) { p = f3_sub(f3_load(TRIG_ODD_INV[k]), f3_mul(r2, p)); }
+    return f3_sub(r, f3_mul(r, f3_mul(r2, p)));
+}
+
+static F3 f3_shr(F3 a, int s) { // s at least 0
+    F3 r;
+    words_shr(r.w, 3, a.w, 3, s);
+    return r;
+}
+
+// c 10^q, c nonzero and q from -80 to 76, as m 2^(e - 192), m's top bit set: within 2^-189 of it.
+static void decimalToBinary(u128 c, int q, F3 *m, int *e) {
+    if (q < 0) { // c 10^q = p / 2^sh, p at least 2^255 (c at least 1, 10^q's words normalized)
+        uint64_t p[7];
+        int sh = words_decimal(p, c, q), top = 6;
+        while (p[top] == 0) { top--; }
+        int bits = 64 * top + bitLen_u64(p[top]);
+        words_shr(m->w, 3, p, 7, bits - 192);
+        *e = bits - sh;
+        return;
+    }
+    if ((q == 0) && (u128_hi(c) == 0) && (u128_lo(c) == 1)) { // 1, as atan's x
+        *m = (F3){{0, 0, UINT64_C(1) << 63}};
+        *e = 1;
+        return;
+    }
+    uint64_t w[9] = {0}; // the value is w / 2^192: three zero words, then c 10^q
+    u128 t = fixed_ten((q < 38) ? q : 38);
+    uint64_t cw[2] = {u128_lo(c), u128_hi(c)}, tw[2] = {u128_lo(t), u128_hi(t)};
+    words_mul(w + 3, cw, 2, tw, 2);
+    if (q > 38) {
+        uint64_t u[4] = {w[3], w[4], w[5], w[6]};
+        t = fixed_ten(q - 38);
+        tw[0] = u128_lo(t);
+        tw[1] = u128_hi(t);
+        words_mul(w + 3, u, 4, tw, 2);
+    }
+    int top = 8;
+    while (w[top] == 0) { top--; }
+    int bits = 64 * top + bitLen_u64(w[top]);
+    words_shr(m->w, 3, w, 9, bits - 192);
+    *e = bits - 192;
+}
+
+// atan(y/x) for y/x from 2^-12 to 1 (and a little beyond, from a rounded y or x), x in [1/4, 1/2)
+// and y at most x, in 192 fraction bits: j from the doubles of y/x, c = (2j + 1)/128 and
+// atan(y/x) = atan c + atan r, r = (y - c x)/(x + c y), |r| at most 1/128 and a little.
+static F3 atanOfTable(F3 y, F3 x) {
+    double t = ((double)y.w[2] + (double)y.w[1] * 0x1p-64) / ((double)x.w[2] + (double)x.w[1] * 0x1p-64);
+    unsigned j = (unsigned)(t * 64);
+    if (j > 63) { j = 63; }
+    F3 c = {{0, 0, (uint64_t)(2 * j + 1) << 57}};
+    F3 num = f3_sub(y, f3_mul(c, x));
+    bool below = (num.w[2] >> 63) != 0; // y/x below c
+    if (below) { num = f3_sub((F3){{0, 0, 0}}, num); }
+    uint64_t none;
+    F3 den = f3_add(x, f3_mul(c, y), &none); // in [1/4, 1)
+    int s = 1;
+    if ((den.w[2] >> 63) == 0) {
+        den = f3_shl1(den);
+        s = 2;
+    }
+    F3 r = f3_shl(f3_mul(num, halfReciprocal(den)), s), a = atanSeries(r, f3_sqr(r), ATAN_TABLE_TERMS);
+    return below ? f3_sub(f3_load(TRIG_ATAN_MID[j]), a) : f3_add(f3_load(TRIG_ATAN_MID[j]), a, &none);
+}
+
+// The angle of the point (x, y) or, if left, (-x, y), x = xm 2^(ex - 192) and y = ym 2^(ey - 192)
+// above 0, xm and ym with their top bits set, each within 2^-186 of it; in radians, or divided by
+// pi if pi; times 10^e10, with the sign neg, rounded.
+static bool angleRound(bool pi, bool neg, bool left, F3 ym, int ey, F3 xm, int ex, int e10, Round rounding,
+                       Context *ctxnull, D128 *out) {
+    bool swap = (ey > ex) || ((ey == ex) && ((ym.w[2] > xm.w[2]) || ((ym.w[2] == xm.w[2]) && ((ym.w[1] > xm.w[1]) ||
+                                                                      ((ym.w[1] == xm.w[1]) && (ym.w[0] > xm.w[0]))))));
+    if (swap) { // the angle is pi/2 less atan(x/y)
+        F3 tm = ym;
+        ym = xm;
+        xm = tm;
+        int te = ey;
+        ey = ex;
+        ex = te;
+    }
+    int d = ey - ex, zt; // y/x below 2^(d + 1)
+    F3 phi;              // atan(y/x) = phi 2^-(192 + zt)
+    if (d <= -12) {      // below 2^-11: the series alone, on y/x normalized
+        F3 t = f3_mul(ym, halfReciprocal(xm)); // ym / (2 xm) in (1/4, 1)
+        int s = ((t.w[2] >> 63) != 0) ? 0 : 1;
+        t = f3_shl(t, s);
+        zt = s - d - 1; // y/x = t 2^-zt, zt at least 11
+        phi = atanSeries(t, f3_shr(f3_sqr(t), 2 * zt), ATAN_SMALL_TERMS);
+    } else {
+        phi = atanOfTable(f3_shr(ym, 1 - d), f3_shr(xm, 1));
+        zt = 0;
+    }
+    F3 v;
+    int sh;
+    if (!swap && !left) {
+        v = phi;
+        sh = 192 + zt;
+    } else { // 190 fraction bits: TRIG_PI_OVER_4 is pi in them
+        F3 pi190 = f3_load(TRIG_PI_OVER_4), p = f3_shr(phi, zt + 2);
+        v = swap ? f3_sub(f3_shr(pi190, 1), p) : p;
+        if (left) { v = f3_sub(pi190, v); }
+        sh = 190;
+    }
+    if (pi) { v = f3_mul(v, f3_load(TRIG_INV_PI + 5)); } // 1/pi in 192 bits, low by below 1
+    // Error. y/x is within 2^-185 of it (each part within 2^-186), and atan changes relatively less
+    // than its argument; the series and the reductions add below 8 last bits of 2^-192 and of the
+    // table value, and phi is at least atan 2^-12 on the table: phi is within 2^-172.9 of it. After
+    // a subtraction from pi/2 or pi, at least pi/4, below 2^-185; the product by 1/pi adds 2^-189:
+    // R is at least 172, and the window, R - 114, 56 leaves a margin.
+    return roundWords(v, sh, e10, 56, neg, rounding, ctxnull, out);
+}
+
+bool fixedPointAngle(bool pi, bool neg, bool left, u128 yc, u128 xc, int q, int e10, Round rounding, Context *ctxnull,
+                     D128 *out) {
+    F3 ym, xm;
+    int ey, ex;
+    decimalToBinary(yc, q, &ym, &ey);
+    decimalToBinary(xc, 0, &xm, &ex);
+    return angleRound(pi, neg, left, ym, ey, xm, ex, e10, rounding, ctxnull, out);
+}
+
+// 1/(2 sqrt v) for v in [1/4, 1), in (1/2, 1]: two Newton steps from a double, 53 -> 106 -> 212 bits,
+// s += 2 s (1/4 - v s^2). Within 4 last bits.
+static F3 halfRootReciprocal(F3 v) {
+    double y = 0.5 / sqrt((double)v.w[2] * 0x1p-64 + (double)v.w[1] * 0x1p-128);
+    F3 s = {{0, 0, (y >= 1) ? UINT64_MAX : (uint64_t)(y * 0x1p64)}}, quarter = {{0, 0, UINT64_C(1) << 62}};
+    uint64_t none;
+    for (int i = 0; i < 2; i++) {
+        F3 e = f3_sub(f3_mul(v, f3_sqr(s)), quarter); // v s^2 - 1/4, small
+        if ((e.w[2] >> 63) != 0) {
+            s = f3_add(s, f3_shl1(f3_mul(s, f3_sub((F3){{0, 0, 0}}, e))), &none);
+        } else {
+            s = f3_sub(s, f3_shl1(f3_mul(s, e)));
+        }
+    }
+    return s;
+}
+
+bool fixedPointArcSinCos(bool acos, bool pi, bool neg, u128 c, int q, Round rounding, Context *ctxnull, D128 *out) {
+    F3 am, vm;
+    int ea, ev;
+    decimalToBinary(c, q, &am, &ea);
+    // 1 - a^2 = vm 2^(ev - 192)
+    if (q + digitLen_u128(u128_lo(c), u128_hi(c)) == 0) { // a from 1/10 to 1: (1 - a)(1 + a), 1 - a exact
+        u128 one = fixed_ten(-q);
+        F3 um, wm;
+        int eu, ew;
+        decimalToBinary(u128_sub(one, c), q, &um, &eu);
+        decimalToBinary(u128_add(one, c), q, &wm, &ew);
+        vm = f3_mul(um, wm);
+        ev = eu + ew;
+        if ((vm.w[2] >> 63) == 0) {
+            vm = f3_shl1(vm);
+            ev--;
+        }
+    } else { // a below 1/10, a^2 below 1/100; for an a below about 2^-96, a^2 is 0 in 192 bits, and
+             // 1 - 2^-192 stands for 1
+        F3 a2 = f3_shr(f3_sqr(am), -2 * ea);
+        vm = ((a2.w[0] | a2.w[1] | a2.w[2]) == 0) ? (F3){{UINT64_MAX, UINT64_MAX, UINT64_MAX}} : f3_sub((F3){{0, 0, 0}}, a2);
+        ev = 0;
+    }
+    // its root, rm 2^(er - 192): v in [1/4, 1) times 2^(an even power)
+    if ((ev & 1) != 0) {
+        vm = f3_shr(vm, 1);
+        ev++;
+    }
+    F3 rm = f3_shl1(f3_mul(vm, halfRootReciprocal(vm))); // 2 v / (2 sqrt v), in [1/2, 1)
+    int er = ev / 2;
+    if ((rm.w[2] >> 63) == 0) { // only for a v of 1/4 less its last bits
+        rm = f3_shl1(rm);
+        er--;
+    }
+    // asin a = atan2(a, root), acos a = atan2(root, a)
+    if (acos) { return angleRound(pi, false, neg, rm, er, am, ea, 0, rounding, ctxnull, out); }
+    return angleRound(pi, neg, false, am, ea, rm, er, 0, rounding, ctxnull, out);
+}
+
+bool fixedPointArcNearZero(bool asin, bool neg, u128 yc, u128 xc, int q, Round rounding, Context *ctxnull, D128 *out) {
+    // As fixedPointTrigNearZero: the series in t = y/x itself, for a short t whose first terms can
+    // be exact in 34 digits (asin 6E-16 = 6E-16 + 3.6E-47 + ...). t below 10^-3: 13 terms leave out
+    // below t^28 < 2^-279 of it; each 4-word step is within 2^-252, so R is above 244 and the window
+    // 130.
+    wf t = W(div)(W(pow10)(W(of128)(yc), q), W(of128)(xc)), t2 = W(mul)(t, t), one = W(of)(1), s;
+    if (asin) { // asin t = t (1 + t^2/6 (1 + 9 t^2/20 (1 + ...))), the ratios (2k - 1)^2 / (2k (2k + 1))
+        s = one;
+        for (uint64_t k = 13; k >= 1; k--) { s = W(add)(one, W(divw)(W(mulw)(W(mul)(t2, s), (2 * k - 1) * (2 * k - 1)), (2 * k) * (2 * k + 1))); }
+    } else { // atan t = t (1 - t^2/3 + t^4/5 - ...)
+        s = W(divw)(one, 27);
+        for (uint64_t k = 12;; k--) {
+            s = W(sub)(W(divw)(one, 2 * k + 1), W(mul)(t2, s));
+            if (k == 0) { break; }
+        }
+    }
+    return roundValue(W(mul)(t, s), 0, 130, neg, rounding, ctxnull, out);
 }

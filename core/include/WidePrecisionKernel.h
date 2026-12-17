@@ -34,4 +34,14 @@ D128 widePrecisionTrigPi(WideTrigPi fn, bool neg, u128 n, int k, int a, Round ro
 // with every flag.
 D128 widePrecisionTrig(WideTrig fn, bool xneg, u128 c, int q, Round rounding, Context *ctxnull);
 
+typedef enum { WIDE_ATAN2, WIDE_ASIN, WIDE_ACOS } WideArc;
+
+// The angle of the point (x, y), x = (-1)^left xc 10^xq and y = yc 10^yq, in radians, or in
+// half-revolutions if pi, with the sign neg, correctly rounded, with every flag: atan2 (atan is
+// atan2(y, 1)); for asin, y = c 10^q is the argument and x the root of 1 - y^2; for acos, x is
+// |argument| and y the root of 1 - x^2. Not both of x and y are 0; asin and acos of an argument
+// below 1 in magnitude; never an exact result.
+D128 widePrecisionAngle(WideArc fn, bool pi, bool neg, bool left, u128 yc, int yq, u128 xc, int xq, Round rounding,
+                        Context *ctxnull);
+
 #endif

@@ -34,6 +34,7 @@ add_library(core
     src/FixedPointHyperbolic.c
     src/D128Trig.c
     src/D128TrigPi.c
+    src/D128InverseTrig.c
     src/FixedPointTrig.c
     src/WidePrecisionKernel.c
     src/D128TotalOrder.c

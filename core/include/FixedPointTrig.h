@@ -35,4 +35,22 @@ bool fixedPointTrigNearZero(WideTrig fn, bool xneg, u128 c, int q, Round roundin
 // c mod 10^k, and whether c / 10^k, rounded down, is odd: k from 1 to 34, c below 10^34.
 u128 fixedFractionOfTen(u128 c, int k, bool *odd);
 
+// The inverse functions: the angle of a point (x, y) from a table of atan((2j + 1)/128), j from 0
+// to 63, one division and a short series; for y/x below 2^-11 the series alone; asin and acos
+// through the root of 1 - a^2 by a Newton reciprocal root.
+
+// The angle of the point (xc, yc 10^q) or, if left, (-xc, yc 10^q), yc and xc nonzero, in
+// radians or, if pi, in half-revolutions, times 10^e10, with the sign neg. q from -73 to 73.
+bool fixedPointAngle(bool pi, bool neg, bool left, u128 yc, u128 xc, int q, int e10, Round rounding, Context *ctxnull,
+                     D128 *out);
+
+// asin (or acos, if acos) of a = (-1)^neg c 10^q, |a| from 10^-74 to below 1, in radians or, if pi,
+// in half-revolutions.
+bool fixedPointArcSinCos(bool acos, bool pi, bool neg, u128 c, int q, Round rounding, Context *ctxnull, D128 *out);
+
+// asin (if asin) or atan of t = (yc / xc) 10^q, |t| from 10^-41 to below 10^-3, with the sign neg,
+// in a 4-word binary floating point and a window of 130 bits, for the short t that leave the
+// result too near a rounding boundary for fixedPointAngle and fixedPointArcSinCos.
+bool fixedPointArcNearZero(bool asin, bool neg, u128 yc, u128 xc, int q, Round rounding, Context *ctxnull, D128 *out);
+
 #endif

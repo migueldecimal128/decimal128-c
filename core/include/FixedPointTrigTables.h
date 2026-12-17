@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Fixed-point constants of the half-revolution functions (FixedPointTrig.c), least
+// Fixed-point constants of the trigonometric functions (FixedPointTrig.c), least
 // significant word first, 192 fraction bits, rounded to nearest: written by
 // core/tools/make_fixed_point_trig_tables.py (python-flint 0.9.0, 640 bits).
 #ifndef FIXED_POINT_TRIG_TABLES_H
@@ -529,4 +529,99 @@ static const uint64_t TRIG_VERS[257][3] = {
     {0x675f41668ca71748u, 0x8c822d7db49f72edu, 0x4a6d189680eb22b5u},
     {0xe2909f4576c457b3u, 0xa682764c8ab54160u, 0x4afb0ccc06219b7bu},
 };
+// atan((2j + 1) / 128), j from 0 to 63: the arctangents of the midpoints of the steps of 1/64
+static const uint64_t TRIG_ATAN_MID[64][3] = {
+    {0x8ed0ad402e345e00u, 0xd00c46a3f77cc15eu, 0x01fffd555bbba972u},
+    {0x8dd4fb816aaedaa3u, 0xce7603f5cab5251bu, 0x05ffb80612970d6bu},
+    {0x184ecc9b220db88cu, 0x918538b230da72f6u, 0x09feb2f8b4e4ec8bu},
+    {0x9a51f29e95a4be50u, 0xc03969ab00b0ebacu, 0x0dfc6ef89ce221ceu},
+    {0x529d558c1e15a475u, 0xd447119a20fdb0feu, 0x11f86dbf082d58deu},
+    {0x735fa0c51c0afac2u, 0xa3691004c637eaceu, 0x15f2324fd2d7b262u},
+    {0x9fa90ca2727fec4bu, 0xccb875a711f8151eu, 0x19e94153cfdcf168u},
+    {0x910b169af3435b29u, 0x3bff35dbf95fab59u, 0x1ddd21701eba6e65u},
+    {0x4d87af78f8091429u, 0x72e7223397963968u, 0x21cd5b99e8110314u},
+    {0xb40fd271ac3c6139u, 0xca1c155854d14fcau, 0x25b97b65f743fe63u},
+    {0x85f820a0a602974fu, 0x991f8d6f8abcc1f7u, 0x29a10f53b49e2e8fu},
+    {0xb4ffb8c879083c3eu, 0xaad627f0ef6549a0u, 0x2d83a9131267b1b5u},
+    {0xa797d90c339400beu, 0x39967e7b9d85f2c5u, 0x3160ddc50f385177u},
+    {0x6909c14513c78e66u, 0x45df44e6542a8758u, 0x353846368064f287u},
+    {0x969f79c2c23af573u, 0x908be5f45766d521u, 0x39097f14e85cdb9au},
+    {0x33bf6daf4bff91cfu, 0x3591014fbb281a07u, 0x3cd4291d2dd89ac3u},
+    {0x129d011dace22cefu, 0xd2097cd05b85a52fu, 0x4097e9441996d698u},
+    {0x979d9a18ba0a243eu, 0x37236f884613c81au, 0x445468d890c726b2u},
+    {0xf2adf0aea06064a1u, 0xe6e6b85eb78ccc11u, 0x4809559f91f25773u},
+    {0x4f9e3ef24c2b9c5fu, 0x892c7500964d0de3u, 0x4bb661ea08f3f8dcu},
+    {0x98e65edf2b34e36bu, 0x7ca41cc9589e8ce1u, 0x4f5b44a49c44d113u},
+    {0x0148a6da0866191fu, 0x91c41eeac549d5fau, 0x52f7b961a2439b0du},
+    {0x4eda313c6dd4ab0bu, 0xb7a8f82e45741debu, 0x568b805d783d3913u},
+    {0xb58574b2d95a515bu, 0x50fd65ca4ac7b49au, 0x5a165e7d7e9bf7dbu},
+    {0xe3d8a98698a66691u, 0x5dd0dc6713fffa13u, 0x5d981d4a05d407c4u},
+    {0x8175a01c88d4dc13u, 0x6a0299b41b5c3a3bu, 0x61108ae37e575dd7u},
+    {0x37d321248b92df5bu, 0x74188054b536bec6u, 0x647f79f343198910u},
+    {0x995f498a03790b36u, 0xd8fb836bc6581a7bu, 0x67e4c1985a000637u},
+    {0x0a43580c014ae9c3u, 0x4c33891d2e7eef7eu, 0x6b403d5088162dfcu},
+    {0xc1897ca0d14d7353u, 0x9a1b46e4afe929ceu, 0x6e91ccde18929551u},
+    {0xbf8b16e66ae7e566u, 0x474008fbc1b87ea7u, 0x71d9542ab5c7e28bu},
+    {0x69ae94166ac52490u, 0xa108b1f7c969a4a3u, 0x7516bb27b218acc4u},
+    {0xc787457ef5fe0764u, 0x3d9e719cad55185bu, 0x7849edac1d12bfb5u},
+    {0x2c085d461b2d1a23u, 0xda2733ddec71326eu, 0x7b72db50fe10d380u},
+    {0xe6b4f66cb5412874u, 0xa9c23d7274b5310eu, 0x7e91774c0a496235u},
+    {0xc9474f20630bb75cu, 0x9b38d85540ff5431u, 0x81a5b8492824418fu},
+    {0xaea472105c56d4c6u, 0xe4df5ea560d2aaeau, 0x84af98430d2c7eedu},
+    {0x9bdd6bf9f150f32cu, 0x988d8bf64c868142u, 0x87af145b3f14a800u},
+    {0xfe76f7eccfbbf3d7u, 0xb0756e81879e8439u, 0x8aa42cb1bb234d68u},
+    {0xdfc2b8615cb6dba3u, 0x0b9ba88386b8a2ccu, 0x8d8ee43c8214276fu},
+    {0x99f0a484419afea7u, 0xc515828917850ab5u, 0x906f409f411d8d0du},
+    {0xc4db4f92c291b97eu, 0x4d228131cf31c981u, 0x93454a034b6d3074u},
+    {0x49af3b9194878366u, 0x8fde4b8b683e2686u, 0x96110af012232fd6u},
+    {0xfdcc108f999fc0dau, 0x9570f4f584892a42u, 0x98d2902443a5f281u},
+    {0xc5daac0edab7679bu, 0x21d87f3a7e4b6dd3u, 0x9b89e86fb6281facu},
+    {0x394f7ac857c9913fu, 0x75ed605e8b128b9cu, 0x9e37248e3c6e243du},
+    {0x39662ecbf7c63704u, 0xb052993bb28ec568u, 0xa0da57037f52089eu},
+    {0x8377a1ec574756dbu, 0x232723dd99b9efd3u, 0xa37393f7f238af63u},
+    {0x464264c5c916e8e9u, 0xa7c1ec1a242451d4u, 0xa602f116f4a7247eu},
+    {0xe17ab4a5af4bc661u, 0xdcd6832a63de1ee8u, 0xa888856e2f6c0923u},
+    {0xfa1db9e78e69e271u, 0x739e1bd011000fd4u, 0xab04694e3861a332u},
+    {0x529f4f435ac7f639u, 0x25ee295286cdb591u, 0xad76b62c84a8bae6u},
+    {0x7e411319f25347b5u, 0xcc0bffd23aa0ae62u, 0xafdf8686ae624f92u},
+    {0xb2a3bdca53734ceau, 0xd7eff716b8c33242u, 0xb23ef5c7105c7f84u},
+    {0x7426f3bb8e5b3e75u, 0x972b51d45971ca78u, 0xb495202ab7db53b2u},
+    {0x0ad7a1ec73b3fd16u, 0x1de72a31f5c86498u, 0xb6e222a8aa9d7790u},
+    {0x05fde833f28bcf2au, 0x22ccb6cd266bc460u, 0xb9261ada7d73d865u},
+    {0x1342deff6f8d6c66u, 0xa4aa35b907915ae6u, 0xbb6126e636360232u},
+    {0x89fb1e26c726f313u, 0xfe419f7dc09b1791u, 0xbd9365697287ec62u},
+    {0xce2085df53934558u, 0xb9501d5a441a24b5u, 0xbfbcf565cbc4c3fau},
+    {0x1812b904e3b003f2u, 0x838827fe361448e7u, 0xc1ddf62e6f711098u},
+    {0xce4aa623cab62fb5u, 0xf5ad957f4bc61565u, 0xc3f68756e2d1510au},
+    {0x6f74b5da8a15c194u, 0x480edb8866516455u, 0xc606c8a2e7a4eb7du},
+    {0x3b7d29bec708214du, 0xccbcac0791ef71d4u, 0xc80ed9f7778c3ad0u},
+};
+// 1/(2k + 1), k from 0 to 14 (entry 0 unused)
+static const uint64_t TRIG_ODD_INV[15][3] = {
+    {0x0000000000000000u, 0x0000000000000000u, 0x0000000000000000u},
+    {0x5555555555555555u, 0x5555555555555555u, 0x5555555555555555u},
+    {0x3333333333333333u, 0x3333333333333333u, 0x3333333333333333u},
+    {0x9249249249249249u, 0x4924924924924924u, 0x2492492492492492u},
+    {0x71c71c71c71c71c7u, 0xc71c71c71c71c71cu, 0x1c71c71c71c71c71u},
+    {0x45d1745d1745d174u, 0x745d1745d1745d17u, 0x1745d1745d1745d1u},
+    {0xb13b13b13b13b13bu, 0x3b13b13b13b13b13u, 0x13b13b13b13b13b1u},
+    {0x1111111111111111u, 0x1111111111111111u, 0x1111111111111111u},
+    {0x0f0f0f0f0f0f0f0fu, 0x0f0f0f0f0f0f0f0fu, 0x0f0f0f0f0f0f0f0fu},
+    {0x35e50d79435e50d8u, 0xe50d79435e50d794u, 0x0d79435e50d79435u},
+    {0x30c30c30c30c30c3u, 0xc30c30c30c30c30cu, 0x0c30c30c30c30c30u},
+    {0x90b21642c8590b21u, 0x42c8590b21642c85u, 0x0b21642c8590b216u},
+    {0x3d70a3d70a3d70a4u, 0xa3d70a3d70a3d70au, 0x0a3d70a3d70a3d70u},
+    {0x25ed097b425ed098u, 0xed097b425ed097b4u, 0x097b425ed097b425u},
+    {0xdcb08d3dcb08d3ddu, 0xd3dcb08d3dcb08d3u, 0x08d3dcb08d3dcb08u},
+};
+// pi/2, 3pi/4 and pi as c * 10^-33 and pi/4 as c * 10^-34, c their first 34 digits, and whether the rest
+// is above a half of the last digit: the special values of atan and atan2 (fixedNudge rounds them)
+#define TRIG_DEC_PI_OVER_4_C u128_of(0x0001833b2f5af8a3u, 0x52dbd57c41610ee5u)
+#define TRIG_DEC_PI_OVER_4_ABOVE_HALF false
+#define TRIG_DEC_PI_OVER_2_C u128_of(0x00004d723cabcb53u, 0xdd5f2ab27379cfc7u)
+#define TRIG_DEC_PI_OVER_2_ABOVE_HALF false
+#define TRIG_DEC_3PI_OVER_4_C u128_of(0x0000742b5b01b0fdu, 0xcc0ec00bad36b7abu)
+#define TRIG_DEC_3PI_OVER_4_ABOVE_HALF false
+#define TRIG_DEC_PI_C u128_of(0x00009ae4795796a7u, 0xbabe5564e6f39f8eu)
+#define TRIG_DEC_PI_ABOVE_HALF true
 #endif

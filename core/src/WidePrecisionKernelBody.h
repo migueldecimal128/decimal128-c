@@ -2,8 +2,8 @@
 // The wide-precision kernel in BN-word binary floating point: simple and slow, for what the
 // fixed-point paths do not decide. Included by WidePrecisionKernel.c once for each BN (6 and 12),
 // after WidePrecisionArithmeticBody.h. Ported from decimal128-c-libbid 648b420
-// (src/bid_wide_impl.h): exp, ln, the rounding test and the hyperbolic functions; its trig
-// functions follow with their own step.
+// (src/bid_wide_impl.h): exp, ln, the rounding test, the hyperbolic functions, its trig functions
+// and its inverse trig functions (angle), to which the half-revolution forms are added.
 // Each operation is right to a few last bits; WIDE_SAFE leaves 80 bits for all of them.
 
 #define WIDE_SAFE (64 * BN - 80)
@@ -163,6 +163,53 @@ static bool W(trig)(WideTrig fn, bool xneg, u128 c, int q, Round rounding, Conte
     wf toHalf, pi = W(load)(WIDE_PI, 2), v = W(sin)(W(mul)(pi, W(turns)(c, q, fn == WIDE_COS, &odd, &above, &toHalf)));
     if (fn == WIDE_TAN) { v = W(div)(v, W(sin)(W(mul)(pi, toHalf))); }
     v.neg = (fn == WIDE_SIN) ? (xneg != odd) : (fn == WIDE_COS) ? odd : (xneg != above);
+    return W(round)(v, WIDE_SAFE, rounding, ctxnull, out);
+}
+
+// atan t, for 0 <= t <= 1: y + atan((t cos y - sin y) / (cos y + t sin y)), y = atan t in double.
+// A t below 2^-64 BN is its own arctangent to more than BN words (atan t = t - t^3/3 + ...).
+static wf W(atan)(wf t) {
+    if (W(isZero)(&t) || (t.e < -64 * BN)) { return t; }
+    wf y = W(ofDouble)(atan(W(toDouble)(t)));
+    if (!W(isZero)(&y)) {
+        wf sn = W(sin)(y), cs = W(sin)(W(sub)(W(load)(WIDE_PI, 1), y));
+        t = W(div)(W(sub)(W(mul)(t, cs), sn), W(add)(cs, W(mul)(t, sn)));
+    }
+    if (W(isZero)(&t)) { return y; }
+    wf q = W(mul)(t, t), s = W(of)(0); // t is below 2^-45
+    for (int n = 64 * BN / (-2 * t.e) + 2; n >= 0; n--) { s = W(sub)(W(divw)(W(of)(1), (uint64_t)(2 * n + 1)), W(mul)(q, s)); }
+    return W(add)(y, W(mul)(t, s));
+}
+
+// The angle of the point (xc 10^xq, yc 10^yq), or of (-xc 10^xq, yc 10^yq) if left, in radians, or
+// divided by pi if pi. Not both are 0. For asin and acos, where one of them is at most 1 (the
+// other's c and q are not used), the other is the root of 1 less its square, which is exact for an
+// argument near 1.
+static bool W(angle)(WideArc fn, bool pi, bool neg, bool left, u128 yc, int yq, u128 xc, int xq, Round rounding,
+                     Context *ctxnull, D128 *out) {
+    wf y = W(pow10)(W(of128)(yc), yq), x = W(pow10)(W(of128)(xc), xq), one = W(of)(1);
+    if (fn != WIDE_ATAN2) {
+        wf a = (fn == WIDE_ASIN) ? y : x;
+        u128 c = (fn == WIDE_ASIN) ? yc : xc;
+        int q = (fn == WIDE_ASIN) ? yq : xq;
+        wf less = W(sub)(one, a);
+        if ((q <= 0) && (q >= -34)) { less = W(pow10)(W(of128)(u128_sub(fixed_ten(-q), c)), q); } // exact, near 1
+        wf root = W(sqrt)(W(mul)(less, W(add)(one, a)));
+        if (fn == WIDE_ASIN) {
+            x = root;
+        } else {
+            y = root;
+        }
+    }
+    wf d = W(sub)(x, y), v, half = W(load)(WIDE_PI, 1);
+    if (d.neg) {
+        v = W(sub)(half, W(atan)(W(div)(x, y)));
+    } else {
+        v = W(atan)(W(div)(y, x));
+    }
+    if (left) { v = W(sub)(W(load)(WIDE_PI, 2), v); }
+    if (pi) { v = W(div)(v, W(load)(WIDE_PI, 2)); }
+    v.neg = neg;
     return W(round)(v, WIDE_SAFE, rounding, ctxnull, out);
 }
 
