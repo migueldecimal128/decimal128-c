@@ -117,6 +117,7 @@ typedef enum {
     OP_d128_toEngString,
     OP_d128_toExpString,
     OP_d128_toRawString,
+    OP_d128_toIntelLibbidString,
     OP_d128_sameQuantum,
     OP_d128_to_uint64_rnint,
     OP_d128_to_uint64_rninta,

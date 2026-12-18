@@ -478,6 +478,11 @@ DispatchResult rdisp_run(const RosettaCase *tc, Context *ctx) {
         d128_format(op0(tc, ctx), FORMAT_COEFFICIENT_QEXP, buf);
         return strResult(tc, buf);
     }
+    case OP_d128_toIntelLibbidString: {
+        char buf[64];
+        d128_format(op0(tc, ctx), FORMAT_INTEL_LIBBID, buf);
+        return strResult(tc, buf);
+    }
 
     // totalOrder -> Bool / Comparison. Phase F.
     case OP_d128_totalOrder: {

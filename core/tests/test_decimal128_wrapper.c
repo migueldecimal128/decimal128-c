@@ -101,6 +101,11 @@ static void test_formatStyles(void) {
     CHECK(strcmp(str(v, FORMAT_AUTO), "1500") == 0, "auto");
     CHECK(strcmp(str(v, FORMAT_EXPONENTIAL), "1.500E+3") == 0, "exponential");
     CHECK(strcmp(str(v, FORMAT_COEFFICIENT_QEXP), "1500E+0") == 0, "coefficient-exponent");
+    CHECK(strcmp(str(v, FORMAT_INTEL_LIBBID), "+1500E+0") == 0, "Intel libbid");
+    CHECK(strcmp(str(dec("-0.050"), FORMAT_INTEL_LIBBID), "-50E-3") == 0, "Intel libbid negative");
+    CHECK(strcmp(str(dec("-Infinity"), FORMAT_INTEL_LIBBID), "-Inf") == 0, "Intel libbid infinity");
+    CHECK(strcmp(str(dec("NaN12"), FORMAT_INTEL_LIBBID), "+NaN") == 0, "Intel libbid NaN, no payload");
+    CHECK(strcmp(str(dec("-sNaN"), FORMAT_INTEL_LIBBID), "-SNaN") == 0, "Intel libbid sNaN");
     // Engineering keeps a value within plain range as-is (it only forces an
     // exponent -- a multiple of 3 -- once out of plain range).
     CHECK(strcmp(str(v, FORMAT_ENGINEERING), "1500") == 0, "engineering");

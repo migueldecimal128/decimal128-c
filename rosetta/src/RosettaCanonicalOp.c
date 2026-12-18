@@ -112,6 +112,7 @@ static const char *const OP_NAMES[OP_COUNT] = {
     "d128_toEngString",
     "d128_toExpString",
     "d128_toRawString",
+    "d128_toIntelLibbidString",
     "d128_sameQuantum",
     "d128_to_uint64_rnint",
     "d128_to_uint64_rninta",

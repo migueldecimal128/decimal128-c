@@ -6,7 +6,8 @@
 // are the canonical package-boundary values, consistent with the Int-only Core
 // boundary: FORMAT_AUTO, the GDAS to-scientific form (plain when the exponent is <= 0
 // and the adjusted exponent is >= -6, scientific otherwise); FORMAT_EXPONENTIAL;
-// FORMAT_ENGINEERING; and FORMAT_COEFFICIENT_QEXP, the raw coefficient and qExp.
+// FORMAT_ENGINEERING; FORMAT_COEFFICIENT_QEXP, the raw coefficient and qExp; and
+// FORMAT_INTEL_LIBBID, the text of Intel libbid's bid128_to_string.
 
 #include "D128.h"
 
@@ -15,6 +16,7 @@
 #define FORMAT_EXPONENTIAL 1      // always exponential
 #define FORMAT_ENGINEERING 2      // GDAS engineering (exponent multiple of 3)
 #define FORMAT_COEFFICIENT_QEXP 3 // raw "coefficient E qExp" cohort form
+#define FORMAT_INTEL_LIBBID 4     // bid128_to_string's text: +123E-2, +Inf, +NaN, +SNaN
 
 // Renders `x` as text in `formatStyle`, one of the `FORMAT_*` styles. Writes into
 // `out` (NUL-terminated; `out` must hold >= 64 bytes) and returns the string

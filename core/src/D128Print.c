@@ -23,12 +23,19 @@ static int toExponentialString(bool sign, int eExp, U128 u128, int digitLen,
 static int toEngineeringString(bool sign, int eExp, U128 u128, int digitLen,
                                uint8_t *ascii);
 static int toCoefficientQExpString(bool sign, int qExp, U128 u128, int digitLen, uint8_t *ascii);
+static int toIntelLibbidString(bool sign, int qExp, U128 u128, int digitLen, uint8_t *ascii);
+static int toIntelLibbidNonFinite(D128 x, uint8_t *ascii);
 
 static int imax(int a, int b) { return (a > b) ? a : b; }
 static int imin(int a, int b) { return (a < b) ? a : b; }
 
 static const char *const SPECIAL_VALUE_STRINGS[6] = {
     "Infinity", "-Infinity", "NaN", "-NaN", "sNaN", "-sNaN",
+};
+
+// FORMAT_INTEL_LIBBID's non-finite values: a sign always, and no payload.
+static const char *const INTEL_LIBBID_SPECIAL_STRINGS[6] = {
+    "+Inf", "-Inf", "+NaN", "-NaN", "+SNaN", "-SNaN",
 };
 
 static const char *const SMALL_INTEGER_STRINGS[32] = {
@@ -282,6 +289,8 @@ static PRIM_NOINLINE int d128ToString(D128 x, int formatStyle, char *out) {
     int len;
     if (d128_isFIN(x)) {
         len = toFiniteString(d128_signFlag(x), d128_qExp(x), d128_u128(x), formatStyle, ascii);
+    } else if (formatStyle == FORMAT_INTEL_LIBBID) {
+        len = toIntelLibbidNonFinite(x, ascii);
     } else {
         len = toNonFiniteString(x, ascii);
     }
@@ -333,6 +342,9 @@ static int toFiniteString(bool sign, int qExp, U128 u128, int formatStyle, uint8
     int eExp = qExp + ((digitLen == 0) ? 0 : digitLen - 1);
     if (formatStyle == FORMAT_COEFFICIENT_QEXP) {
         return toCoefficientQExpString(sign, qExp, u128, digitLen, ascii);
+    }
+    if (formatStyle == FORMAT_INTEL_LIBBID) {
+        return toIntelLibbidString(sign, qExp, u128, digitLen, ascii);
     }
     if (formatStyle != FORMAT_EXPONENTIAL) {
         if (qExp == 0) {
@@ -531,4 +543,19 @@ static int toCoefficientQExpString(bool sign, int qExp, U128 u128, int digitLen,
     i += expDigitLen;
     verify("", i == totalLen);
     return totalLen;
+}
+
+// FORMAT_INTEL_LIBBID, the text of Intel libbid's bid128_to_string: the coefficient and
+// qExp form with a sign always, + or -.
+static int toIntelLibbidString(bool sign, int qExp, U128 u128, int digitLen, uint8_t *ascii) {
+    ascii[0] = (sign) ? ascii_minus : ascii_plus;
+    return 1 + toCoefficientQExpString(false, qExp, u128, digitLen, ascii + 1);
+}
+
+// FORMAT_INTEL_LIBBID's infinities and NaNs: +Inf, -Inf, +NaN, -NaN, +SNaN, -SNaN. A NaN's
+// payload is not shown, as bid128_to_string does not show it.
+static int toIntelLibbidNonFinite(D128 x, uint8_t *ascii) {
+    int signBit = d128_signBit(x);
+    int index = (d128_isINF(x)) ? 0 : ((d128_isNotSNAN(x)) ? 2 : 4);
+    return copyLiteral(ascii, INTEL_LIBBID_SPECIAL_STRINGS[index + signBit]);
 }

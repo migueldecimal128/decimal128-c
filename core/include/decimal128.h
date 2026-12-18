@@ -124,7 +124,7 @@
 
 // --- Formatting --------------------------------------------------------------
 // int d128_format(x, style, out) with FORMAT_AUTO / EXPONENTIAL / ENGINEERING /
-// COEFFICIENT_QEXP.
+// COEFFICIENT_QEXP / INTEL_LIBBID.
 #include "D128Print.h"
 
 // --- Interchange formats (128-bit encodings) ---------------------------------
