@@ -178,8 +178,9 @@ static D128 hypotFnzFnz(D128 x, D128 y, Round rounding, Context *ctxnull) {
         // Back to the exponent 10^low, or as near as 34 digits allow
         u128 z = u128_of(r[1], r[0]);
         while (e < low) {
-            u128 q10 = u128_div64(z, 10);
-            if (!u128_is0(u128_sub(z, u128_add(u128_shl(q10, 3), u128_shl(q10, 1))))) { break; }
+            uint64_t r10;
+            u128 q10 = u128_divPow10(z, 1, &r10);
+            if (r10 != 0) { break; }
             z = q10;
             e++;
         }
@@ -187,8 +188,9 @@ static D128 hypotFnzFnz(D128 x, D128 y, Round rounding, Context *ctxnull) {
     }
     uint64_t sticky = !exact;
     for (; drop > 0; drop -= 18) {
-        uint64_t t = p10lo((drop < 18) ? drop : 18), rem = 0;
-        for (int i = 2; i >= 0; i--) { r[i] = udiv128(rem, r[i], t, &rem); }
+        int t = (drop < 18) ? drop : 18;
+        uint64_t rem = 0;
+        for (int i = 2; i >= 0; i--) { r[i] = udiv128_pow10(rem, r[i], t, &rem); }
         sticky |= rem;
         e += (drop < 18) ? drop : 18;
     }

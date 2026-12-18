@@ -118,7 +118,7 @@ bool fixedPointTrigPi(WideTrigPi fn, bool neg, u128 n, int k, int a, Round round
         if (fn != WIDE_SIN_PI && fn != WIDE_TAN_PI) { return false; } // not taken: see the caller
         // pi n / 2^a / 100, times 10^(2 - k), below 10^33 for fixedDecimal: sin a little below,
         // tan a little above
-        wf v = W(divw)(W(scale)(W(mul)(W(load)(WIDE_PI, 2), W(of128)(n)), -a), 100);
+        wf v = W(divPow10w)(W(scale)(W(mul)(W(load)(WIDE_PI, 2), W(of128)(n)), -a), 2);
         return roundValue(v, 2 - k, 130, neg, rounding, ctxnull, out);
     }
     uint64_t o[7];
@@ -192,16 +192,15 @@ static bool trigPiOfWords(WideTrigPi fn, bool neg, const uint64_t *o, int no, in
 
 // c mod 10^k, and whether c / 10^k, rounded down, is odd: k from 1 to 34, c below 10^34.
 u128 fixedFractionOfTen(u128 c, int k, bool *odd) {
-    uint64_t t = p10lo((k < 19) ? k : 19);
-    u128 q = u128_div64(c, t);
-    uint64_t r = u128_lo(c) - u128_lo(q) * t; // below t, so its low word is all of it
+    uint64_t t = p10lo((k < 19) ? k : 19), r, r2;
+    u128 q = u128_divPow10(c, (k < 19) ? k : 19, &r);
     if (k <= 19) {
         *odd = (u128_lo(q) & 1) != 0;
         return u128_of(0, r);
     }
-    uint64_t u = p10lo(k - 19), q2 = u128_lo(q) / u; // q is below 10^15
+    uint64_t q2 = udiv128_pow10(0, u128_lo(q), k - 19, &r2); // q is below 10^15
     *odd = (q2 & 1) != 0;
-    return u128_add64(u128_mul64(u128_lo(q) - q2 * u, t), r);
+    return u128_add64(u128_mul64(r2, t), r);
 }
 
 // Ten-word numbers, least significant word first.

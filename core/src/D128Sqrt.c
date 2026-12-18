@@ -6,7 +6,7 @@
 #include "D128StripTrailingZeros.h" // d128_stripTrailingZeros
 #include "Finalize.h"               // finalize_256_ctxnull
 #include "U128Arith.h"              // isZero_bool_128
-#include "U256Div.h"                // u256DivRem128
+#include "DivPow10WordReciprocal.h" // udiv128_pow10
 #include "U256Sqrt.h"               // sqrtFloorScaled, SqrtFloor
 #include "Verify.h"
 #include "Round05Up.h"
@@ -74,7 +74,7 @@ static D128 sqrtMagnitudeFnz_ctxnull(D128 x, Round rounding, Context *ctxnull) {
 // True iff `s` is divisible by 10^4. Since `s` is always exactly 38 digits,
 // this holds exactly when its root reduces to <=34 significant digits.
 static bool isMultipleOfPow10_4(U256 s) {
-    U128 tenK = {.dw0 = 10000, .dw1 = 0};
-    Quot256Rem128 qr = u256DivRem128(s, tenK);
-    return isZero_bool_128(qr.remDw0, qr.remDw1);
+    uint64_t w[4] = {(uint64_t)s.dw0, (uint64_t)s.dw1, (uint64_t)s.dw2, (uint64_t)s.dw3}, rem = 0;
+    for (int i = 3; i >= 0; i--) { (void)udiv128_pow10(rem, w[i], 4, &rem); }
+    return rem == 0;
 }

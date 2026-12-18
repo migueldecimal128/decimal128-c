@@ -66,8 +66,8 @@ static int wordCount(const uint64_t *w, int n) {
 
 // Whether w (n words) is a multiple of 10^k, k at most 19.
 static bool multipleOfPow10(const uint64_t *w, int n, int k) {
-    uint64_t d = p10lo(k), rem = 0;
-    for (int i = n - 1; i >= 0; i--) { (void)udiv128(rem, w[i], d, &rem); }
+    uint64_t rem = 0;
+    for (int i = n - 1; i >= 0; i--) { (void)udiv128_pow10(rem, w[i], k, &rem); }
     return rem == 0;
 }
 

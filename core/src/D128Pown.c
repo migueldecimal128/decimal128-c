@@ -12,7 +12,7 @@
 #include "PrimitiveTables.h" // pow10_128_dw0/dw1, pow10_64
 #include "U128Arith.h"       // fromLoHi_128_64x64
 #include "Round05Up.h"
-#include "Native128.h"       // udiv128 (stripping trailing zeros)
+#include "DivPow10WordReciprocal.h" // udiv128by64_pow10 (stripping trailing zeros)
 
 // IEEE 754-2019 §9.2 pown(x, n) = x^n, Go's math/decimal Pown: the special
 // cases and the exact powers decided from the coefficients, and the rest
@@ -130,9 +130,8 @@ static bool pownByExactPower(D128 x, int n, Round rounding, Context *ctxnull, D1
     // Without trailing zeros, the power has none either, so a power longer than
     // the kept digits is never exact.
     for (;;) {
-        uint64_t remainder;
-        uint64_t high = coefficient[1] / 10;
-        uint64_t low = udiv128(coefficient[1] % 10, coefficient[0], 10, &remainder);
+        uint64_t remainder, high, low;
+        udiv128by64_pow10(coefficient[1], coefficient[0], 1, &high, &low, &remainder);
         if (remainder != 0) {
             break;
         }

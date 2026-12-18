@@ -9,6 +9,7 @@
 #include "FinalizeTte.h" // mul64, add64, sub64, bitLen_u64
 #include "Residue.h"
 #include "U128Arith.h"   // fromLoHi_128_64x64
+#include "DivPow10WordReciprocal.h" // udiv128by64_pow10
 #include "Native128.h"   // udiv128
 #include "PrimitiveTables.h" // pow10_64
 #include "Tier0.h"       // clz_int_64
@@ -519,10 +520,8 @@ static MultiWordFloat subtractFloats(WordArena *a, int n, MultiWordFloat x, Mult
 }
 
 // wordReciprocal (Go's reciprocal) returns floor((2^128-1)/d) - 2^64 for d with its top bit set.
-static uint64_t wordReciprocal(uint64_t d) {
-    uint64_t r;
-    return divide128By64(~d, ~(uint64_t)0, d, &r);
-}
+// In C: without Go's 128/64 divide, by Moller and Granlund's table seed and Newton steps.
+static uint64_t wordReciprocal(uint64_t d) { return vReciprocal_64_64_mgNewton(d); }
 
 // divideByReciprocal (Go's divRecip) returns the quotient and remainder of
 // hi*2^64 + lo by d, whose top bit is set and whose reciprocal is inv, for hi <
@@ -971,6 +970,28 @@ static const uint64_t LN10_WORDS[LOG_CONSTANT_WORDS] = {
 static const uint64_t POWER_OF_TEN_RECIPROCALS[MAX_POWER_OF_TEN_RECIPROCAL][3] = {
 #include "PowerOfTenReciprocals192.inc"
 };
+// divideFloatByPowerOfTen is divideFloatByWord(a, n, x, 10^k), k from 0 to 19, with reciprocal
+// multiplies in place of the divides: the same quotient words.
+static MultiWordFloat divideFloatByPowerOfTen(WordArena *a, int n, MultiWordFloat x, int k) {
+    if (x.wordCount == 0) {
+        return MULTI_WORD_FLOAT_ZERO;
+    }
+    uint64_t *r = arenaTakeWords(a, n);
+    int m = arenaCurrentMark(a);
+    int kw = maxInt(n - x.wordCount, 0) + 1;
+    int lq = x.wordCount + kw;
+    uint64_t *q = arenaTakeWords(a, lq);
+    uint64_t rem = 0;
+    for (int i = x.wordCount - 1; i >= 0; i--) {
+        q[i + kw] = udiv128_pow10(rem, x.words[i], k, &rem);
+    }
+    for (int i = kw - 1; i >= 0; i--) {
+        q[i] = udiv128_pow10(rem, 0, k, &rem);
+    }
+    MultiWordFloat z = normalizeIntoWords(r, n, q, lq, x.binaryExponent - 64 * kw, x.negative);
+    arenaReleaseToMark(a, m);
+    return z;
+}
 
 // The functions below never write the words of an operand, so the constant
 // tables can be operands: the casts drop const only for the MultiWordFloat type.
@@ -988,7 +1009,7 @@ static MultiWordFloat powerOfTenFloat(WordArena *a, int n, int e) {
     if (u < 20) {
         if (e < 0) {
             return arenaReleaseKeeping(
-                a, m0, divideFloatByWord(a, n, floatFromWord(a, n, 1), pow10_64(u)));
+                a, m0, divideFloatByPowerOfTen(a, n, floatFromWord(a, n, 1), (int)u));
         }
         return floatFromWord(a, n, pow10_64(u));
     }
@@ -1058,7 +1079,7 @@ static MultiWordFloat floatFromDecimal(WordArena *a, int n, bool neg, UnsignedIn
     if (e > 0 && e < 20) {
         v = multiplyFloatByWord(a, n, v, pow10_64(e));
     } else if (e < 0 && -e < 20) {
-        v = divideFloatByWord(a, n, v, pow10_64(-e));
+        v = divideFloatByPowerOfTen(a, n, v, -e);
     } else if (e > 0 && e <= MAX_EXACT_POWER_OF_TEN) {
         v = multiplyFloats(a, n, v, exactPowerOfTenFloat(a, e));
     } else if (e < 0 && -e <= MAX_EXACT_POWER_OF_TEN) {
@@ -1864,7 +1885,7 @@ static UnsignedInt128 divideUnsigned128ByPowerOfTen(UnsignedInt128 a, int k, boo
     while (k > 0) {
         int j = minInt(k, 19);
         uint64_t r;
-        a = divideUnsigned128ByWord(a, pow10_64(j), &r);
+        udiv128by64_pow10(a.hi, a.lo, j, &a.hi, &a.lo, &r);
         *exact = *exact && r == 0;
         k -= j;
     }

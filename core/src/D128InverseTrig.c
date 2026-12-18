@@ -46,8 +46,9 @@ static bool quotient(u128 yc, int yq, u128 xc, int xq, u128 *zOut, int *eOut) {
     unsigned digits[34];
     int ny = 0;
     for (u128 t = yc; !u128_is0(t); ny++) {
-        u128 q = u128_div64(t, 10);
-        digits[ny] = (unsigned)(u128_lo(t) - u128_lo(q) * 10);
+        uint64_t r;
+        u128 q = u128_divPow10(t, 1, &r);
+        digits[ny] = (unsigned)r;
         t = q;
     }
     u128 z = u128_of(0, 0), r = u128_of(0, 0), limit = fixed_ten(35);

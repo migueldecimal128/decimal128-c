@@ -77,6 +77,13 @@ static inline wf W(divw)(wf a, uint64_t d) {
     return W(norm)(q, BN + 2, a.e, a.neg);
 }
 
+// a / 10^k, k from 0 to 19: W(divw) by 10^k with reciprocal multiplies, no divide
+static inline wf W(divPow10w)(wf a, int k) {
+    uint64_t q[BN + 2], r = 0;
+    for (int i = BN + 1; i >= 0; i--) { q[i] = udiv128_pow10(r, (i >= 2) ? a.w[i - 2] : 0, k, &r); }
+    return W(norm)(q, BN + 2, a.e, a.neg);
+}
+
 static inline wf W(negate)(wf a) {
     a.neg = !a.neg;
     return a;
@@ -139,8 +146,8 @@ static inline wf W(pow10)(wf a, int j) {
     int n = (j < 0) ? -j : j;
     if (n <= 76) {
         for (; n > 0; n -= 19) {
-            uint64_t t = p10lo((n < 19) ? n : 19);
-            a = (j < 0) ? W(divw)(a, t) : W(mulw)(a, t);
+            int t = (n < 19) ? n : 19;
+            a = (j < 0) ? W(divPow10w)(a, t) : W(mulw)(a, p10lo(t));
         }
         return a;
     }

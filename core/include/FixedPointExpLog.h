@@ -7,7 +7,7 @@
 // words and drop the rest, so each is low by less than one last bit. Copied from
 // decimal128-c-libbid 7180e91 (src/bid_fixed.h and src/bid_explog.h); only expFixed
 // differs: it returns the digits, the exponent and whether the fraction is above a half,
-// which the caller rounds, instead of a BID value. u128_div64 and fixed_unitOverTen are
+// which the caller rounds, instead of a BID value. u128_divPow10 and fixed_unitOverTen are
 // this library's.
 
 #include <stdbool.h>
@@ -16,6 +16,7 @@
 #include "Compiler.h"           // PRIM_ALWAYS_INLINE
 #include "FinalizeTte.h"        // p10lo, p10hi, pow10_4, bitLen_u64, digitLen_u128
 #include "FixedPointTables.h"
+#include "DivPow10WordReciprocal.h" // udiv128_pow10, udiv128by64_pow10
 #include "Native128.h"          // DECIMAL128_NATIVE_UINT128, umulFull_64_64x64, addCarry64, subBorrow64
 
 // u128: unsigned 128-bit arithmetic modulo 2^128. With a native __int128 each helper is the
@@ -251,21 +252,22 @@ PRIM_ALWAYS_INLINE void toFixed(uint64_t o[5], u128 c, int q) {
     }
 }
 
-// floor(a / d), d nonzero
-PRIM_ALWAYS_INLINE u128 u128_div64(u128 a, uint64_t d) {
-    uint64_t r, hi = u128_hi(a) / d;
-    uint64_t lo = udiv128(u128_hi(a) % d, u128_lo(a), d, &r);
+// floor(a / 10^k), k from 0 to 19, with a mod 10^k in *rem: reciprocal multiplies, no divide
+PRIM_ALWAYS_INLINE u128 u128_divPow10(u128 a, int k, uint64_t *rem) {
+    uint64_t hi, lo;
+    udiv128by64_pow10(u128_hi(a), u128_lo(a), k, &hi, &lo, rem);
     return u128_of(hi, lo);
 }
 
 // floor((2^128 - 1) / 10^m), m from 1 to 38: 10^-m in 128 fraction bits, low by less than a bit
 PRIM_ALWAYS_INLINE u128 fixed_unitOverTen(int m) {
     u128 a = u128_of(UINT64_MAX, UINT64_MAX);
+    uint64_t r;
     if (m > 19) {
-        a = u128_div64(a, p10lo(19));
+        a = u128_divPow10(a, 19, &r);
         m -= 19;
     }
-    return u128_div64(a, p10lo(m));
+    return u128_divPow10(a, m, &r);
 }
 
 // e^x for |x| = o, at most 14200, as y 10^k: y has 188 fraction bits, its error is below 6

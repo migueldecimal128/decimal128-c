@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "D128CodecDpd.h"
 
-#include "U128DivRem.h" // divRem_q128r64_128x64, Quot128Rem64
+#include "DivPow10WordReciprocal.h" // udiv128_pow10
 
 static const int64_t EIGHTEEN_NINES = INT64_C(999999999999999999);  // 10^18 - 1
 static const int64_t TEN_POW_15_U64 = INT64_C(1000000000000000);
@@ -113,10 +113,11 @@ U128 dpd128Encode(D128 d) {
 
     if (dlen > 18) {
         // Peel off the low 18 digits into binLo.
-        Quot128Rem64 qr = divRem_q128r64_128x64(coeff.dw0, coeff.dw1, TEN_POW_18_U64);
-        binLo = qr.remDw0;
-        verify("", qr.quotDw1 == 0);
-        int64_t binHi = qr.quotDw0;
+        // The coefficient is below 10^34, so its high word is below 10^18 and the quotient fits
+        // one word.
+        uint64_t rem18;
+        int64_t binHi = (int64_t)udiv128_pow10((uint64_t)coeff.dw1, (uint64_t)coeff.dw0, 18, &rem18);
+        binLo = (int64_t)rem18;
         // qHi holds the upper (dlen - 18) digits, at most 16; if >= 16 digits
         // peel the top digit into mostSigBcd4.
         if (ucmp_int_64x64(binHi, TEN_POW_15_U64) >= 0) {

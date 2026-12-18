@@ -119,10 +119,10 @@ static bool wholeNumber(u128 c, int q, uint64_t *w) {
     if ((u128_lo(c) & ((UINT64_C(1) << ((-q < 31) ? -q : 31)) - 1)) != 0) { return false; } // 2^-q divides c
     for (int k = -q; k > 0;) { // c / 10^-q, 19 digits at a time, while nothing is left over
         int step = (k < 19) ? k : 19;
-        uint64_t d = p10lo(step), r, hi = u128_hi(c) / d;
-        uint64_t lo = udiv128(u128_hi(c) % d, u128_lo(c), d, &r);
+        uint64_t r;
+        u128 q = u128_divPow10(c, step, &r);
         if (r != 0) { return false; }
-        c = u128_of(hi, lo);
+        c = q;
         k -= step;
     }
     *w = u128_lo(c);
