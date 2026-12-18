@@ -119,13 +119,17 @@ PRIM_ALWAYS_INLINE int d128_compareOneWord(D128 x, D128 y) {
     return (int)((order & ~signsDiffer) | (signOrder & signsDiffer));
 }
 
-// The entries without a context, split as add is: inline, only the same sign and
-// exponent with one-word coefficients; every other pair calls the out-of-line core,
-// which takes the other one-word pairs first (a zero or differing signs decide at once,
-// else d128_compareOneWord) and then the general compare.
+// The entries without a context, split as add is: inline, the same sign and exponent
+// with one-word coefficients, then any other pair of one-word coefficients
+// (d128_compareOneWord); every other pair calls the out-of-line general compare. Taking
+// the second one-word case inline keeps POWER9 from paying a call for it (taxi_trips,
+// tax_preparation); the out-of-line core still handles it for its other callers.
 PRIM_ALWAYS_INLINE Comparison754 comparePartialQuiet754WithWordPath(D128 x, D128 y) {
     if (d128_sameHighWordOneWord(x, y)) {
         return (Comparison754)(d128_compareSameHighWord(x, y) + 1); // CMP754_LT, _EQ or _GT
+    }
+    if (d128_bothOneWord(x, y)) {
+        return (Comparison754)(d128_compareOneWord(x, y) + 1); // CMP754_LT, _EQ or _GT
     }
     return comparePartialQuiet754(x, y);
 }
@@ -133,6 +137,9 @@ PRIM_ALWAYS_INLINE Comparison754 comparePartialQuiet754WithWordPath(D128 x, D128
 PRIM_ALWAYS_INLINE Comparison754 comparePartialSignaling754WithWordPath(D128 x, D128 y) {
     if (d128_sameHighWordOneWord(x, y)) {
         return (Comparison754)(d128_compareSameHighWord(x, y) + 1); // CMP754_LT, _EQ or _GT
+    }
+    if (d128_bothOneWord(x, y)) {
+        return (Comparison754)(d128_compareOneWord(x, y) + 1); // CMP754_LT, _EQ or _GT
     }
     return comparePartialSignaling754(x, y);
 }
