@@ -10,6 +10,11 @@ endif()
 
 # The root project declares only C; the benchmark TU is C++.
 enable_language(CXX)
+# The C++ Release flags take -flto here, after enable_language(CXX) has given them
+# CMake's default "-O3 -DNDEBUG" (appending before that left them at -O0).
+if(NOT DECIMAL128C_NO_LTO AND NOT MSVC)
+    string(APPEND CMAKE_CXX_FLAGS_RELEASE " -flto")
+endif()
 
 # --- libbid archive (built separately in the matching config) ----------------
 # Build it with:  CALL_BY_REF=0 GLOBAL_RND=0 GLOBAL_FLAGS=0 CFLAGS_OPT="-O2 ..."

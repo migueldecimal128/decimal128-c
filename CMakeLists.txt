@@ -50,9 +50,12 @@ option(DECIMAL128C_NO_LTO "Disable Link-Time Optimization in Release builds" OFF
 # -flto is the GCC/Clang spelling; skip on MSVC (its LTO is /GL + /LTCG).
 if(NOT DECIMAL128C_NO_LTO AND NOT MSVC)
     string(APPEND CMAKE_C_FLAGS_RELEASE " -flto")
-    string(APPEND CMAKE_CXX_FLAGS_RELEASE " -flto")
     string(APPEND CMAKE_EXE_LINKER_FLAGS_RELEASE " -flto")
 endif()
+# Not CMAKE_CXX_FLAGS_RELEASE here: the root project declares only C, and setting
+# that variable before enable_language(CXX) hides CMake's default "-O3 -DNDEBUG",
+# so the C++ benchmark compiled at -O0. benchmark/CMakeLists.txt appends -flto
+# after it enables C++.
 
 add_subdirectory(primitive)
 add_subdirectory(core)
