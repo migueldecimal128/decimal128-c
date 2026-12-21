@@ -185,13 +185,16 @@ static int toDecimalPointString64(int s, uint64_t u, int n, int f, char *out) {
 // and go-decimal's putShort128, and no branch depends on the value. render8Lane gives
 // all eight digits, zeros on the left, the last in the top byte. The head of the output,
 // its first bytes left-aligned, is the lane shifted down past the digits not shown, with
-// the digits after the point moved up a byte. The result is at most nine bytes after the
-// sign: one 8-byte store of the head gives the first eight, and one byte store the last,
-// which is always the last digit (the lane's top byte). The head's bytes past the result
-// are scratch inside the 64 bytes out must hold. This replaced exact-length stores (three
-// bytes and three 4-byte words of head and tail, with a scratch buffer for results
-// shorter than four), which cost a stack frame and a stack-protector check: 4.1 -> 2.6 ns
-// on the short rows (M3 Pro). The masks on the offsets change no value.
+// the digits after the point moved up a byte. The head word holds eight bytes: up to
+// eight ASCII digits, or the point and up to seven. One 8-byte store writes it at
+// out + s; the sign, at out[0], only moves where it lands. The point goes inside the
+// digits, so with eight digits shown it pushes the last digit off the top of the word,
+// and one byte store writes the last digit again (the lane's top byte). The head's bytes
+// past the result are scratch inside the 64 bytes out must hold. This replaced
+// exact-length stores (three bytes and three 4-byte words of head and tail, with a
+// scratch buffer for results shorter than four), which cost a stack frame and a
+// stack-protector check: 4.1 -> 2.6 ns on the short rows (M3 Pro). The masks on the
+// offsets change no value.
 
 #define SHORT_COEFF UINT64_C(100000000) // 10^8
 
