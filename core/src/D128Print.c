@@ -267,7 +267,9 @@ static inline int toTwoLaneIntegerString(unsigned s, uint64_t c, char *out) {
 static PRIM_NOINLINE int formatPastShortPath(D128 x, int formatStyle, char *out);
 
 int d128_format(D128 x, int formatStyle, char *out) {
-    if ((formatStyle == FORMAT_AUTO || formatStyle == FORMAT_ENGINEERING) && d128_isFIN(x)) {
+    // No finite test: a non-finite value has NON_FINITE_BIAS in its coefficient's high
+    // bits (and a qExp above the finite range), so both fast-path tests reject it.
+    if (formatStyle == FORMAT_AUTO || formatStyle == FORMAT_ENGINEERING) {
         U128 c = d128_u128(x);
         int qExp = d128_qExp(x);
         if (c.dw1 == 0 && (uint64_t)c.dw0 < SHORT_COEFF &&
