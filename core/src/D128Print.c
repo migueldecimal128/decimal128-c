@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 #include "D128Print.h"
 
+#include "Ascii4Digits.h"       // ascii4Digits
 #include "CalcBitLenDigitLen.h" // digitLen_int_128, digitLen_int_32
 #include "Compiler.h"           // PRIM_NOINLINE
 #include "D128Constants.h"      // ascii_*
 #include "IntegerParsePrint.h"  // u128ToASCII
-#include "QuadTab.h"            // quadTab
 #include "PrimitiveTables.h"    // pow10_128_dw0
 #include "Tier0.h"              // umulHi_64_64x64
 #include "U128Arith.h"          // isZero_bool_128, cmp_int_128x128
@@ -76,7 +76,7 @@ static int copyLiteral(uint8_t *ascii, const char *s) {
 #define LANE_ZERO_POINT_ZEROS UINT64_C(0x3030303030302E30) // "0.000000"
 #define M_U64_DIV_1E4_LANE UINT64_C(0x346DC5D63886594B)
 #define M_U64_DIV_1E8_LANE UINT64_C(0xABCC77118461CEFD)
-#define LANE_1E8 UINT64_C(100000000)
+#define U64_1E8 UINT64_C(100000000)
 
 // Writes the 8 bytes of `lane` to p[0..7], low byte first, on any host byte order.
 static inline void storeLane(char *p, uint64_t lane) {
@@ -87,10 +87,10 @@ static inline void storeLane(char *p, uint64_t lane) {
 }
 
 // v < 1e8 -> its 8 decimal digits as one lane: v / 1e4 by multiply-high, then one
-// QUAD_TAB entry for each half.
-static inline uint64_t render8Lane(uint64_t v) {
+// ASCII_4_DIGITS entry for each half.
+static inline uint64_t ascii8Digits(uint64_t v) {
     uint64_t hi = (uint64_t)umulHi_64_64x64((int64_t)v, (int64_t)M_U64_DIV_1E4_LANE) >> 11;
-    return (uint64_t)quadTab(hi) | ((uint64_t)quadTab(v - hi * 10000) << 32);
+    return (uint64_t)ascii4Digits(hi) | ((uint64_t)ascii4Digits(v - hi * 10000) << 32);
 }
 
 typedef struct {
@@ -102,18 +102,18 @@ typedef struct {
 // Builds only the lanes `u` needs: one below 1e8, two below 1e16, else three.
 static inline Lanes64 u64ToLanes(uint64_t u) {
     Lanes64 r = { 0, 0, 0 };
-    if (u < LANE_1E8) {
-        r.l2 = render8Lane(u);
-    } else if (u < LANE_1E8 * LANE_1E8) {
+    if (u < U64_1E8) {
+        r.l2 = ascii8Digits(u);
+    } else if (u < U64_1E8 * U64_1E8) {
         uint64_t q1 = (uint64_t)umulHi_64_64x64((int64_t)u, (int64_t)M_U64_DIV_1E8_LANE) >> 26;
-        r.l2 = render8Lane(u - q1 * LANE_1E8);
-        r.l1 = render8Lane(q1);
+        r.l2 = ascii8Digits(u - q1 * U64_1E8);
+        r.l1 = ascii8Digits(q1);
     } else {
         uint64_t q1 = (uint64_t)umulHi_64_64x64((int64_t)u, (int64_t)M_U64_DIV_1E8_LANE) >> 26;
-        r.l2 = render8Lane(u - q1 * LANE_1E8);
+        r.l2 = ascii8Digits(u - q1 * U64_1E8);
         uint64_t q2 = (uint64_t)umulHi_64_64x64((int64_t)q1, (int64_t)M_U64_DIV_1E8_LANE) >> 26;
-        r.l1 = render8Lane(q1 - q2 * LANE_1E8);
-        r.l0 = render8Lane(q2);
+        r.l1 = ascii8Digits(q1 - q2 * U64_1E8);
+        r.l0 = ascii8Digits(q2);
     }
     return r;
 }
@@ -178,11 +178,11 @@ static int toDecimalPointString64(int s, uint64_t u, int n, int f, char *out) {
     return s + 2 + f;
 }
 
-// ---- Short path: coefficient below 10^8, qExp from -6 to 0 ----
+// ---- 8-digit path: coefficient below 10^8, qExp from -6 to 0 ----
 //
 // Every style d128_format takes it for writes these values in plain notation: the
 // digits, with a point inside them or after "0." and zeros. The layout is decimal128-go's
-// and go-decimal's putShort128, and no branch depends on the value. render8Lane gives
+// and go-decimal's putShort128, and no branch depends on the value. ascii8Digits gives
 // all eight digits as ASCII digits, zeros on the left, the last in the top byte. Two
 // overlapping 8-byte stores write the result. The first, at out + s, is the shown digits,
 // contiguous: the lane shifted down past the digits not shown. The second, at the point's
@@ -194,10 +194,8 @@ static int toDecimalPointString64(int s, uint64_t u, int n, int f, char *out) {
 //
 // This replaced building the result in one register (the digits after the point moved up
 // a byte by masks, the point ORed in, and a byte store for the last digit when the point
-// pushed it off the word), 2.6 -> 2.2 ns on the short rows; that had replaced
+// pushed it off the word), 2.6 -> 2.2 ns on the 8-digit rows; that had replaced
 // exact-length stores with a scratch buffer, 4.1 -> 2.6 ns (M3 Pro).
-
-#define SHORT_COEFF UINT64_C(100000000) // 10^8
 
 // Writes the 4 bytes of `w` to p[0..3], low byte first, on any host byte order.
 static inline void storeFour(char *p, uint32_t w) {
@@ -209,8 +207,8 @@ static inline void storeFour(char *p, uint32_t w) {
 
 // Plain output of c < 10^8 with f = -qExp (0..6) digits after the point, after a sign
 // of length s (0 or 1): writes out and the NUL, returns the length.
-static inline int toShortString(unsigned s, unsigned f, uint64_t c, char *out) {
-    uint64_t w = render8Lane(c);
+static inline int renderDecimal8Digits(unsigned s, unsigned f, uint64_t c, char *out) {
+    uint64_t w = ascii8Digits(c);
     uint64_t c1 = c | 1;
     unsigned t = (unsigned)(64 - clz_int_64((int64_t)c1)) * 1233 >> 12;
     unsigned n = t + (c1 >= (uint64_t)pow10_128_dw0((int)t)); // digits, 1 for zero
@@ -234,37 +232,37 @@ static inline int toShortString(unsigned s, unsigned f, uint64_t c, char *out) {
     return (int)(s + total);
 }
 
-// ---- Two-lane integer path: coefficient from 10^8 to below 10^16, qExp 0 ----
+// ---- 16-digit integer path: coefficient from 10^8 to below 10^16, qExp 0 ----
 //
 // Every style d128_format takes it for writes these integers in plain notation. The
 // coefficient splits into hi = c / 10^8 (1 to 8 digits, by multiply-high) and lo, its
-// last eight digits; render8Lane gives each as one lane of eight ASCII digits. The hi
+// last eight digits; ascii8Digits gives each as one lane of eight ASCII digits. The hi
 // lane, shifted down past its leading zeros, is stored at out + s; the lo lane, always
 // eight digits, is stored right after hi's digits, over the zero bytes the first store
 // left past them. Two 8-byte stores and the NUL; no branch depends on the value. The
 // bytes written stay inside the 64 bytes out must hold: the NUL, the last, is at most
 // out[17].
 
-#define TWO_LANE_COEFF (LANE_1E8 * LANE_1E8) // 10^16
+#define U64_1E16 (U64_1E8 * U64_1E8) // 10^16
 
 // Integer output of 10^8 <= c < 10^16 after a sign of length s (0 or 1): writes out
 // and the NUL, returns the length.
-static inline int toTwoLaneIntegerString(unsigned s, uint64_t c, char *out) {
+static inline int renderInteger16Digits(unsigned s, uint64_t c, char *out) {
     uint64_t hi = (uint64_t)umulHi_64_64x64((int64_t)c, (int64_t)M_U64_DIV_1E8_LANE) >> 26;
-    uint64_t lo = c - hi * LANE_1E8;
+    uint64_t lo = c - hi * U64_1E8;
     unsigned t = (unsigned)(64 - clz_int_64((int64_t)hi)) * 1233 >> 12;
     unsigned nh = t + (hi >= (uint64_t)pow10_128_dw0((int)t)); // hi's digits, 1 to 8
     out[0] = (char)ascii_minus; // overwritten by the first digit unless the sign is set
-    storeLane(out + s, render8Lane(hi) >> ((8 * (8 - nh)) & 63));
-    storeLane(out + s + nh, render8Lane(lo));
+    storeLane(out + s, ascii8Digits(hi) >> ((8 * (8 - nh)) & 63));
+    storeLane(out + s + nh, ascii8Digits(lo));
     out[s + nh + 8] = '\0';
     return (int)(s + nh + 8);
 }
 
-// d128_format's paths past the short one, in their own frame: d128_format reaches
-// them by a tail call, so the short path does not set up the frame (and save the
-// registers) that these need.
-static PRIM_NOINLINE int formatPastShortPath(D128 x, int formatStyle, char *out);
+// d128_format's paths past the 8-digit and 16-digit integer paths, in their own frame:
+// d128_format reaches them by a tail call, so the two digit paths do not set up the
+// frame (and save the registers) that these need.
+static PRIM_NOINLINE int renderDecimal(D128 x, int formatStyle, char *out);
 
 int d128_format(D128 x, int formatStyle, char *out) {
     // No finite test: a non-finite value has NON_FINITE_BIAS in its coefficient's high
@@ -272,20 +270,20 @@ int d128_format(D128 x, int formatStyle, char *out) {
     if (formatStyle == FORMAT_AUTO || formatStyle == FORMAT_ENGINEERING) {
         U128 c = d128_u128(x);
         int qExp = d128_qExp(x);
-        if (c.dw1 == 0 && (uint64_t)c.dw0 < SHORT_COEFF &&
+        if (c.dw1 == 0 && (uint64_t)c.dw0 < U64_1E8 &&
             (unsigned)(qExp - MIN_PLAIN_EXPONENT) <= (unsigned)-MIN_PLAIN_EXPONENT) {
             unsigned s = (d128_signFlag(x)) ? 1 : 0;
-            return toShortString(s, (unsigned)-qExp, (uint64_t)c.dw0, out);
+            return renderDecimal8Digits(s, (unsigned)-qExp, (uint64_t)c.dw0, out);
         }
-        if (c.dw1 == 0 && qExp == 0 && (uint64_t)c.dw0 < TWO_LANE_COEFF) {
+        if (c.dw1 == 0 && qExp == 0 && (uint64_t)c.dw0 < U64_1E16) {
             unsigned s = (d128_signFlag(x)) ? 1 : 0;
-            return toTwoLaneIntegerString(s, (uint64_t)c.dw0, out);
+            return renderInteger16Digits(s, (uint64_t)c.dw0, out);
         }
     }
-    return formatPastShortPath(x, formatStyle, out);
+    return renderDecimal(x, formatStyle, out);
 }
 
-static PRIM_NOINLINE int formatPastShortPath(D128 x, int formatStyle, char *out) {
+static PRIM_NOINLINE int renderDecimal(D128 x, int formatStyle, char *out) {
     if ((formatStyle == FORMAT_AUTO || formatStyle == FORMAT_ENGINEERING) && d128_isFIN(x)) {
         U128 c = d128_u128(x);
         if (c.dw1 == 0) {
@@ -434,13 +432,13 @@ static int toDecimalPointString(bool sign, int qExp, U128 u128, int digitLen, ui
 }
 
 // Writes the n digits (1 to 4) of an exponent magnitude e < 10^4 to p[0..n-1]: one
-// QUAD_TAB entry, its leading zeros shifted out, in one 4-byte store. The store's last
-// 4 - n bytes land past the digits; every caller writes the exponent last, at the end
-// of the string, into d128ToString's 64-byte buffer (the longest string is 42 bytes),
-// so they are inside it and never read.
+// ASCII_4_DIGITS entry, its leading zeros shifted out, in one 4-byte store. The
+// store's last 4 - n bytes land past the digits; every caller writes the exponent last,
+// at the end of the string, into d128ToString's 64-byte buffer (the longest string is
+// 42 bytes), so they are inside it and never read.
 static inline void putExponentDigits(uint8_t *p, int e, int n) {
     verify("", e < 10000 && n >= 1 && n <= 4);
-    storeFour((char *)p, quadTab((uint64_t)e) >> (8 * (4 - n)));
+    storeFour((char *)p, ascii4Digits((uint64_t)e) >> (8 * (4 - n)));
 }
 
 static int toExponentialString(bool sign, int eExp, U128 u128, int digitLen,
