@@ -16,7 +16,7 @@ static const int64_t DIVISOR_1E8 = INT64_C(100000000);
 // Signed dword arithmetic here is intended to wrap; -fwrapv (see top-level
 // CMakeLists) makes signed +/-/* overflow defined two's-complement wrapping,
 // matching Swift's &*/&-. The one place a value can legitimately exceed the
-// signed range (the q1<<32 low-limb recombine in u128ToASCII) is spelled as an
+// signed range (the q1<<32 low-limb recombine in renderU128) is spelled as an
 // unsigned shift, which is defined everywhere independent of -fwrapv.
 
 static void render8DigitsBeforeIndex(int64_t dw, uint8_t *ascii, int offMaxx);
@@ -43,7 +43,7 @@ void u64ToASCII(int digitPrintCount, int64_t value, uint8_t *ascii, int off) {
     }
 }
 
-void u128ToASCII(int digitPrintCount, U128 value, uint8_t *ascii, int off) {
+void renderU128(int digitPrintCount, U128 value, uint8_t *ascii, int off) {
     int64_t hi = value.dw1;
     int64_t lo = value.dw0;
     int ich = off + digitPrintCount;
