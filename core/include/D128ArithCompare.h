@@ -71,14 +71,14 @@ bool d128_isLessUnorderedSignaling_ctx(D128 x, D128 y, Context *ctx);
 
 // Whether x and y have equal high words that hold no coefficient bits (the test of
 // d128_add_tte's inline entry): finite, one-word, the same sign and exponent.
-PRIM_ALWAYS_INLINE bool d128_sameHighWordOneWord(D128 x, D128 y) {
+PRIM_ALWAYS_INLINE bool d128_sameHi64_coeff64(D128 x, D128 y) {
     uint64_t xh = (uint64_t)x.ubdHi64;
     return ((xh ^ (uint64_t)y.ubdHi64) | (xh << 15)) == 0;
 }
 
-// -1, 0 or 1 for x and y that pass d128_sameHighWordOneWord: the coefficients compare
+// -1, 0 or 1 for x and y that pass d128_sameHi64_coeff64: the coefficients compare
 // as they are, reversed for a negative sign (two zeros of one sign are equal).
-PRIM_ALWAYS_INLINE int d128_cmpSameHighWord(D128 x, D128 y) {
+PRIM_ALWAYS_INLINE int d128_cmp_sameHi64(D128 x, D128 y) {
     uint64_t xCoefficient = (uint64_t)x.ubdLo64, yCoefficient = (uint64_t)y.ubdLo64;
     int order = (int)(xCoefficient > yCoefficient) - (int)(xCoefficient < yCoefficient);
     int negative = (int)(((uint64_t)x.ubdHi64 >> 49) & 1);
@@ -126,8 +126,8 @@ PRIM_ALWAYS_INLINE int d128_cmpOneWord(D128 x, D128 y) {
 // the second one-word case inline keeps POWER9 from paying a call for it (taxi_trips,
 // tax_preparation); the out-of-line core still handles it for its other callers.
 PRIM_ALWAYS_INLINE Comparison754 cmp754QuietWithWordPath(D128 x, D128 y) {
-    if (d128_sameHighWordOneWord(x, y)) {
-        return (Comparison754)(d128_cmpSameHighWord(x, y) + 1); // CMP754_LT, _EQ or _GT
+    if (d128_sameHi64_coeff64(x, y)) {
+        return (Comparison754)(d128_cmp_sameHi64(x, y) + 1); // CMP754_LT, _EQ or _GT
     }
     if (d128_bothOneWord(x, y)) {
         return (Comparison754)(d128_cmpOneWord(x, y) + 1); // CMP754_LT, _EQ or _GT
@@ -136,8 +136,8 @@ PRIM_ALWAYS_INLINE Comparison754 cmp754QuietWithWordPath(D128 x, D128 y) {
 }
 
 PRIM_ALWAYS_INLINE Comparison754 cmp754SignalingWithWordPath(D128 x, D128 y) {
-    if (d128_sameHighWordOneWord(x, y)) {
-        return (Comparison754)(d128_cmpSameHighWord(x, y) + 1); // CMP754_LT, _EQ or _GT
+    if (d128_sameHi64_coeff64(x, y)) {
+        return (Comparison754)(d128_cmp_sameHi64(x, y) + 1); // CMP754_LT, _EQ or _GT
     }
     if (d128_bothOneWord(x, y)) {
         return (Comparison754)(d128_cmpOneWord(x, y) + 1); // CMP754_LT, _EQ or _GT
