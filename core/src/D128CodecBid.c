@@ -24,12 +24,12 @@ U128 bid128Encode(D128 d) {
     //   NaN    -> raw 110-bit payload (< 10^33)
     //   Inf    -> 0 (no coefficient bits in T)
     U128 coeff;
-    if (d128_isFIN(d)) {
+    if (d128_isFinite(d)) {
         coeff = d128_u128(d);
-    } else if (d128_isNAN(d)) {
+    } else if (d128_isNaN(d)) {
         coeff = d128_nanPayload(d);
     } else {
-        verify("", d128_isINF(d));
+        verify("", d128_isInfinite(d));
         coeff.dw0 = 0;
         coeff.dw1 = 0;
     }
@@ -56,7 +56,7 @@ static int64_t encodeSignAndGCombinationFieldBid128(D128 d, int mostSigBits3) {
     int64_t signBitLong = (int64_t)((uint64_t)d128_signBit(d) << 63);
     int gCombinationField;
 
-    if (d128_isFIN(d)) {
+    if (d128_isFinite(d)) {
         int qExp = d128_qExp(d);
         verify("", qExp >= QTINY_NEG_6176 && qExp <= QMAX_6111);
         int biasedQExp = qExp - QTINY_NEG_6176; // bias is 6176
@@ -64,11 +64,11 @@ static int64_t encodeSignAndGCombinationFieldBid128(D128 d, int mostSigBits3) {
         // (reserved for non-finite tags).
         verify("", (biasedQExp & 0x3000) != 0x3000);
         gCombinationField = (biasedQExp << 3) | mostSigBits3;
-    } else if (d128_isINF(d)) {
+    } else if (d128_isInfinite(d)) {
         gCombinationField = 0x1E << 12; // G[0:4] = 11110
     } else {
-        verify("", d128_isNAN(d));
-        if (d128_isSNAN(d)) {
+        verify("", d128_isNaN(d));
+        if (d128_isSignaling(d)) {
             gCombinationField = 0x3F << 11; // G[0:5] = 111111
         } else {
             gCombinationField = 0x3E << 11; // G[0:5] = 111110

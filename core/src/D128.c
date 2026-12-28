@@ -18,11 +18,11 @@ int d128_sciExp(D128 x) {
 // MARK: - Range predicates
 
 bool d128_isSubnormal(D128 x) {
-    return d128_isFNZ(x) && d128_sciExp(x) < -6143;
+    return d128_isFiniteNonzero(x) && d128_sciExp(x) < -6143;
 }
 
 bool d128_isNormal(D128 x) {
-    return d128_isFNZ(x) && d128_sciExp(x) >= -6143;
+    return d128_isFiniteNonzero(x) && d128_sciExp(x) >= -6143;
 }
 
 bool d128_isCanonical(D128 x) {
@@ -31,18 +31,18 @@ bool d128_isCanonical(D128 x) {
 }
 
 int d128_ieeeClass(D128 x) {
-    if (d128_isSNAN(x)) { return CLASS_SIGNALING_NAN; }
-    if (d128_isQNAN(x)) { return CLASS_QUIET_NAN; }
-    if (d128_isINF(x)) {
-        return (d128_isNegative(x)) ? CLASS_NEGATIVE_INFINITY : CLASS_POSITIVE_INFINITY;
+    if (d128_isSignaling(x)) { return CLASS_SIGNALING_NAN; }
+    if (d128_isQuietNaN(x)) { return CLASS_QUIET_NAN; }
+    if (d128_isInfinite(x)) {
+        return (d128_isSignMinus(x)) ? CLASS_NEGATIVE_INFINITY : CLASS_POSITIVE_INFINITY;
     }
-    if (d128_isZER(x)) {
-        return (d128_isNegative(x)) ? CLASS_NEGATIVE_ZERO : CLASS_POSITIVE_ZERO;
+    if (d128_isZero(x)) {
+        return (d128_isSignMinus(x)) ? CLASS_NEGATIVE_ZERO : CLASS_POSITIVE_ZERO;
     }
     if (d128_isSubnormal(x)) {
-        return (d128_isNegative(x)) ? CLASS_NEGATIVE_SUBNORMAL : CLASS_POSITIVE_SUBNORMAL;
+        return (d128_isSignMinus(x)) ? CLASS_NEGATIVE_SUBNORMAL : CLASS_POSITIVE_SUBNORMAL;
     }
-    return (d128_isNegative(x)) ? CLASS_NEGATIVE_NORMAL : CLASS_POSITIVE_NORMAL;
+    return (d128_isSignMinus(x)) ? CLASS_NEGATIVE_NORMAL : CLASS_POSITIVE_NORMAL;
 }
 
 // MARK: - Non-finite factories
@@ -76,7 +76,7 @@ D128 d128_nan_64x64(bool sign, bool signaling, int64_t payloadDw0, int64_t paylo
 }
 
 U128 d128_nanPayload(D128 x) {
-    if (!d128_isNAN(x)) {
+    if (!d128_isNaN(x)) {
         U128 z = {.dw0 = 0, .dw1 = 0};
         return z;
     }

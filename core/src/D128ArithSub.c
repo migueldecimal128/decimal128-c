@@ -44,11 +44,11 @@ PRIM_NOINLINE D128 d128_subtract_slow_rnd_ctxnull(D128 x, D128 y, Round rounding
                                             fromLoHi_128_64x64(ds.diffDw0, ds.diffDw1));
         }
     }
-    if (d128_isNAN(x) || d128_isNAN(y)) {
+    if (d128_isNaN(x) || d128_isNaN(y)) {
         return ctxNanOperand2_ctxnull(ctxnull, x, y);
     }
     D128 yNeg = d128_negate(y);
-    if (d128_isNonFinite(x) || d128_isNonFinite(yNeg) || d128_isZER(x) || d128_isZER(yNeg)) {
+    if (d128_isNotFinite(x) || d128_isNotFinite(yNeg) || d128_isZero(x) || d128_isZero(yNeg)) {
         return d128_add_rnd_ctxnull(x, yNeg, rounding, ctxnull);
     }
     return addFnzFnz_rnd_ctxnull(x, yNeg, rounding, ctxnull);
@@ -56,7 +56,7 @@ PRIM_NOINLINE D128 d128_subtract_slow_rnd_ctxnull(D128 x, D128 y, Round rounding
 
 D128 subMagUnalignedFnzFnz_rnd_ctxnull(bool zSign, D128 m, D128 s, Round rounding,
                                        Context *ctxnull) {
-    verify("", d128_isFNZ(m) && d128_isFNZ(s));
+    verify("", d128_isFiniteNonzero(m) && d128_isFiniteNonzero(s));
     verify("", d128_qExp(m) != d128_qExp(s));
     verify("", cmpMagFnzFnz(m, s) > 0);
     int mQ = d128_qExp(m);

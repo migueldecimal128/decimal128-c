@@ -48,7 +48,7 @@ static const uint64_t RTI_RECIP10_WIDE[15] = {
 // Returns false for Round05Up and the specials, which the general body takes.
 PRIM_ALWAYS_INLINE bool roundToIntegralDirect(D128 x, Round rounding, Context *ctxnull,
                                               bool suppressInexact, D128 *z) {
-    if (!d128_isFIN(x)) {
+    if (!d128_isFinite(x)) {
         return false;
     }
     int qExp = d128_qExp(x);
@@ -215,17 +215,17 @@ PRIM_NOINLINE static D128 roundToIntegralGeneral(D128 x, Round rounding, Context
         round05Up_mergeFlags_ctxnull(&local, ctxnull);
         return r;
     }
-    if (d128_isNAN(x)) {
+    if (d128_isNaN(x)) {
         return ctxNanOperand1_ctxnull(ctxnull, x);
     }
     // Infinities and already-integral finites (qExp >= 0) return unchanged.
-    if (!d128_isFIN(x) || d128_qExp(x) >= 0) {
+    if (!d128_isFinite(x) || d128_qExp(x) >= 0) {
         return x;
     }
 
     bool xSign = d128_signFlag(x);
 
-    if (d128_isZER(x)) {
+    if (d128_isZero(x)) {
         return d128_zero(xSign, 0);
     }
 
@@ -320,13 +320,13 @@ int64_t d128ConvertToInt64_ctxnull(D128 x, Round rounding, bool suppressInexact,
         round05Up_mergeFlags_ctxnull(&local, ctxnull);
         return r;
     }
-    if (d128_isFIN(x)) {
+    if (d128_isFinite(x)) {
         int64_t signMask = (int64_t)d128_signMask(x); // 0 (pos) or -1 (neg)
         bool sign = d128_signFlag(x);
         int qExp = d128_qExp(x);
         int64_t dw0 = x.ubdLo64;
 
-        if (d128_isZER(x)) {
+        if (d128_isZero(x)) {
             return 0;
         }
 
@@ -423,7 +423,7 @@ bool d128_fitsUInt64(D128 x) {
     if (!d128_isFinite(x)) {
         return false;
     }
-    bool nonNegative = (d128_isZER(x) || !d128_isNegative(x));
+    bool nonNegative = (d128_isZero(x) || !d128_isSignMinus(x));
     D128 hi = d128_fromUInt64(UINT64_MAX);
     return (nonNegative && d128_isLessEqual(x, hi));
 }

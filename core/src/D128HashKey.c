@@ -37,7 +37,7 @@ static uint64_t u64StripAllTrailingZeroDigits(uint64_t c0, int *count);
 // `u64StripAllTrailingZeroDigits` (one word) or `strip_s128sc_128` (two words).
 HashKey d128_hashKey(D128 x) {
     if (!d128_isFinite(x)) {
-        if (d128_isNAN(x)) {
+        if (d128_isNaN(x)) {
             return hashKey_make(0, 0, 0, HASHKEY_NAN);
         }
         return hashKey_make(0, 0, 0, HASHKEY_POS_INF + d128_signBit(x));

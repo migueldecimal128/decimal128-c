@@ -30,8 +30,8 @@ D128 d128_nextDown_ctxnull(D128 x, Context *ctxnull) { return nextUpOrDown_ctxnu
 
 static D128 nextUpOrDown_ctxnull(D128 x, bool isUp, Context *ctxnull) {
     bool signX = d128_signFlag(x);
-    if (d128_isFIN(x)) {
-        if (d128_isZER(x)) {
+    if (d128_isFinite(x)) {
+        if (d128_isZero(x)) {
             // nextUp(+-0) -> +minFinite; nextDown(+-0) -> -minFinite.
             return minFiniteMagnitude(!isUp);
         }
@@ -41,14 +41,14 @@ static D128 nextUpOrDown_ctxnull(D128 x, bool isUp, Context *ctxnull) {
         }
         return nextFnzAwayFromZero(x);
     }
-    if (d128_isINF(x)) {
+    if (d128_isInfinite(x)) {
         if (signX == isUp) {
             return maxFiniteMagnitude(signX);
         }
         return x;
     }
-    verify("", d128_isNAN(x));
-    if (d128_isQNAN(x)) {
+    verify("", d128_isNaN(x));
+    if (d128_isQuietNaN(x)) {
         return x;
     }
     if (ctxnull != NULL) {
@@ -59,7 +59,7 @@ static D128 nextUpOrDown_ctxnull(D128 x, bool isUp, Context *ctxnull) {
 
 // Walk one ulp away from zero (increase magnitude).
 static D128 nextFnzAwayFromZero(D128 x) {
-    verify("", d128_isFNZ(x));
+    verify("", d128_isFiniteNonzero(x));
     bool signX = d128_signFlag(x);
     int qExp = d128_qExp(x);
     U128 coeff = d128_u128(x);
@@ -86,7 +86,7 @@ static D128 nextFnzAwayFromZero(D128 x) {
 
 // Walk one ulp toward zero (decrease magnitude).
 static D128 nextFnzTowardZero(D128 x) {
-    verify("", d128_isFNZ(x));
+    verify("", d128_isFiniteNonzero(x));
     bool signX = d128_signFlag(x);
     int qExp = d128_qExp(x);
     U128 coeff = d128_u128(x);

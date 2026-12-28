@@ -56,7 +56,7 @@ D128 d128_fma_rnd_ctxnull(D128 x, D128 y, D128 a, Round rounding, Context *ctxnu
     // Inf/NaN times a low-exponent zero through (CairoVectorsWorkOrder.md §3.2).
     if (((prod.dw3 | prod.dw2) == 0 && ushr_64_64(prod.dw1, 48) == 0)
         && prodQExp >= -6176 && prodQExp <= 6111
-        && d128_isFIN(x) && d128_isFIN(y) && d128_isFIN(a)) {
+        && d128_isFinite(x) && d128_isFinite(y) && d128_isFinite(a)) {
         U128 lo = {.dw0 = prod.dw0, .dw1 = prod.dw1};
         D128 product = d128_fromSignQExpCoeff(prodSignFlag, prodQExp, lo);
         return d128_add_rnd_ctxnull(product, a, rounding, ctxnull);
@@ -85,7 +85,7 @@ D128 d128_fma_tte(D128 x, D128 y, D128 a) {
     uint64_t xl = (uint64_t)x.ubdLo64, xh = (uint64_t)d128_hi49(x);
     uint64_t yl = (uint64_t)y.ubdLo64, yh = (uint64_t)d128_hi49(y);
     uint64_t al = (uint64_t)a.ubdLo64, ah = (uint64_t)d128_hi49(a);
-    if (!d128_bothFinite(x, y) || !d128_isFIN(a) || ((xl | xh) == 0) || ((yl | yh) == 0) || ((al | ah) == 0)) {
+    if (!d128_bothFinite(x, y) || !d128_isFinite(a) || ((xl | xh) == 0) || ((yl | yh) == 0) || ((al | ah) == 0)) {
         return d128_fma_rnd_ctxnull(x, y, a, ROUND_TIES_TO_EVEN, NULL);
     }
     uint64_t z;
@@ -282,15 +282,15 @@ D128 d128_fma_ctx(D128 x, D128 y, D128 a, Context *ctx) {
 }
 
 static D128 fmaSlow_rnd_ctxnull(D128 x, D128 y, D128 a, U256 prod, Round rounding, Context *ctxnull) {
-    if (d128_isNAN(x) || d128_isNAN(y) || d128_isNAN(a)) {
+    if (d128_isNaN(x) || d128_isNaN(y) || d128_isNaN(a)) {
         return fmaNanOperand_ctxnull(x, y, a, ctxnull);
     }
     // a is INF (and not NaN). Result is a unless 0*INF or opposite-signed INF.
-    if (d128_isINF(a)) {
-        if ((d128_isZER(x) && d128_isINF(y)) || (d128_isINF(x) && d128_isZER(y))) {
+    if (d128_isInfinite(a)) {
+        if ((d128_isZero(x) && d128_isInfinite(y)) || (d128_isInfinite(x) && d128_isZero(y))) {
             return ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_MUL_ZERO_BY_INFINITY, D128_QNAN0);
         }
-        if (d128_isINF(x) || d128_isINF(y)) {
+        if (d128_isInfinite(x) || d128_isInfinite(y)) {
             bool prodSign = d128_signFlag(x) != d128_signFlag(y);
             if (prodSign != d128_signFlag(a)) {
                 return ctxSignalInvalidOperation_ctxnull(
@@ -300,20 +300,20 @@ static D128 fmaSlow_rnd_ctxnull(D128 x, D128 y, D128 a, U256 prod, Round roundin
         return a;
     }
     // a is FIN past this point.
-    if ((d128_isZER(x) && d128_isINF(y)) || (d128_isINF(x) && d128_isZER(y))) {
+    if ((d128_isZero(x) && d128_isInfinite(y)) || (d128_isInfinite(x) && d128_isZero(y))) {
         return ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_MUL_ZERO_BY_INFINITY, D128_QNAN0);
     }
-    if (d128_isZER(x) || d128_isZER(y)) {
+    if (d128_isZero(x) || d128_isZero(y)) {
         return fmaZeroProd_ctxnull(x, y, a, rounding, ctxnull);
     }
-    if (d128_isINF(x) || d128_isINF(y)) {
+    if (d128_isInfinite(x) || d128_isInfinite(y)) {
         bool prodSign = d128_signFlag(x) != d128_signFlag(y);
         return fmaInfProdCtx(prodSign, a);
     }
     // x, y both FNZ; a is FIN.
     bool prodSign = d128_signFlag(x) != d128_signFlag(y);
     int prodQ = (int)d128_qExp(x) + (int)d128_qExp(y);
-    if (d128_isZER(a)) {
+    if (d128_isZero(a)) {
         return fmaFnzFnzZer_ctxnull(prodSign, prodQ, prod, a, rounding, ctxnull);
     }
     bool zeroSign = rounding == ROUND_TOWARD_NEGATIVE;
@@ -329,16 +329,16 @@ static D128 fmaSlow_rnd_ctxnull(D128 x, D128 y, D128 a, U256 prod, Round roundin
 // raised if the product would have been 0*INF, even when a NaN is being
 // propagated.
 static D128 fmaNanOperand_ctxnull(D128 x, D128 y, D128 a, Context *ctxnull) {
-    bool hasSNAN = d128_isSNAN(x) || d128_isSNAN(y) || d128_isSNAN(a);
+    bool hasSNAN = d128_isSignaling(x) || d128_isSignaling(y) || d128_isSignaling(a);
 
     D128 pickedNaN;
     if (hasSNAN) {
-        if (d128_isSNAN(x)) { pickedNaN = x; }
-        else if (d128_isSNAN(y)) { pickedNaN = y; }
+        if (d128_isSignaling(x)) { pickedNaN = x; }
+        else if (d128_isSignaling(y)) { pickedNaN = y; }
         else { pickedNaN = a; }
     } else {
-        if (d128_isNAN(x)) { pickedNaN = x; }
-        else if (d128_isNAN(y)) { pickedNaN = y; }
+        if (d128_isNaN(x)) { pickedNaN = x; }
+        else if (d128_isNaN(y)) { pickedNaN = y; }
         else { pickedNaN = a; }
     }
 
@@ -348,9 +348,9 @@ static D128 fmaNanOperand_ctxnull(D128 x, D128 y, D128 a, Context *ctxnull) {
         return ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_SNAN_OPERAND, quieted);
     }
     // No sNaN: if the NaN is only a AND the product is 0*INF, still signal.
-    bool aIsTheOnlyNaN = !d128_isNAN(x) && !d128_isNAN(y) && d128_isNAN(a);
+    bool aIsTheOnlyNaN = !d128_isNaN(x) && !d128_isNaN(y) && d128_isNaN(a);
     if (aIsTheOnlyNaN) {
-        if ((d128_isZER(x) && d128_isINF(y)) || (d128_isINF(x) && d128_isZER(y))) {
+        if ((d128_isZero(x) && d128_isInfinite(y)) || (d128_isInfinite(x) && d128_isZero(y))) {
             return ctxSignalInvalidOperation_ctxnull(ctxnull, INVALID_CAUSE_MUL_ZERO_BY_INFINITY, quieted);
         }
     }
@@ -364,7 +364,7 @@ static D128 fmaZeroProd_ctxnull(D128 x, D128 y, D128 a, Round rounding, Context 
     bool prodSign = d128_signFlag(x) != d128_signFlag(y);
     int prodQ = (int)d128_qExp(x) + (int)d128_qExp(y);
 
-    if (d128_isZER(a)) {
+    if (d128_isZero(a)) {
         bool fmaSign;
         if (prodSign == d128_signFlag(a)) {
             fmaSign = prodSign;
@@ -382,7 +382,7 @@ static D128 fmaZeroProd_ctxnull(D128 x, D128 y, D128 a, Round rounding, Context 
 // Product is infinite. a is FIN. The product dominates; result is the
 // signed infinity.
 static D128 fmaInfProdCtx(bool infSign, D128 a) {
-    verify("", !d128_isNAN(a) && d128_isFIN(a));
+    verify("", !d128_isNaN(a) && d128_isFinite(a));
     return d128_infinity(infSign);
 }
 
@@ -393,7 +393,7 @@ static D128 fmaFnzFnzZer_ctxnull(bool prodSign, int prodQ, U256 prod, D128 a, Ro
     // Round the product first (handles out-of-range exponent + > 34 digits); if
     // it stays FNZ, apply the preferred-exponent rule against a.
     D128 productD128 = finalize_256_ctxnull(prodSign, prodQ, prod, RESIDUE_EXACT, rounding, ctxnull);
-    if (d128_isFIN(productD128) && !d128_isZER(productD128)) {
+    if (d128_isFinite(productD128) && !d128_isZero(productD128)) {
         return preferMinimumQExp_exact(productD128, d128_qExp(a));
     }
     return productD128;
