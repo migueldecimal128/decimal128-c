@@ -107,7 +107,7 @@ static inline void divExactPow10_128(uint64_t lo, uint64_t hi, int s, uint64_t *
 static PRIM_NOINLINE D128 divideSlow_tte(D128 x, D128 y) {
     uint64_t a = (uint64_t)x.ubdLo64, xhi = (uint64_t)d128_hi49(x);
     uint64_t b = (uint64_t)y.ubdLo64, yhi = (uint64_t)d128_hi49(y);
-    if (!bothFinite(x, y) || (yhi == 0) || ((a | xhi) == 0)) {
+    if (!d128_bothFinite(x, y) || (yhi == 0) || ((a | xhi) == 0)) {
         return d128_divide_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
     }
     int64_t signBit = (x.ubdHi64 ^ y.ubdHi64) & (INT64_C(1) << 49);
@@ -232,7 +232,7 @@ static PRIM_NOINLINE D128 divideSlow_tte(D128 x, D128 y) {
 //     routine on arm64.
 D128 d128_divide_tte(D128 x, D128 y) {
     uint64_t a = (uint64_t)x.ubdLo64, xhi = (uint64_t)d128_hi49(x), b = (uint64_t)y.ubdLo64;
-    if (!bothFinite(x, y) || (d128_hi49(y) != 0) || (b == 0) || ((a | xhi) == 0)) {
+    if (!d128_bothFinite(x, y) || (d128_hi49(y) != 0) || (b == 0) || ((a | xhi) == 0)) {
         return divideSlow_tte(x, y);
     }
     int64_t signBit = (x.ubdHi64 ^ y.ubdHi64) & (INT64_C(1) << 49); // the quotient's sign, at bit 49
@@ -413,7 +413,7 @@ D128 d128_divide_rnd_ctxnull(D128 x, D128 y, Round rounding, Context *ctxnull) {
         return round05Up_finish_ctxnull(t, &local, ctxnull);
     }
     bool resultSign = d128_signFlag(x) != d128_signFlag(y);
-    if (bothFinite(x, y)) {
+    if (d128_bothFinite(x, y)) {
         if (d128_isNotZER(x) && d128_isNotZER(y)) {
             return divFnzFnz_rnd_ctx(x, y, resultSign, rounding, ctxnull);
         }
@@ -445,7 +445,7 @@ D128 d128_remainderTrunc_ctx(D128 x, D128 y, Context *ctx) {
 }
 
 D128 d128_remainderTrunc_ctxnull(D128 x, D128 y, Context *ctxnull) {
-    if (bothFinite(x, y)) {
+    if (d128_bothFinite(x, y)) {
         if (d128_isNotZER(x) && d128_isNotZER(y)) {
             return remainderTruncFnzFnz(x, y);
         }
@@ -470,7 +470,7 @@ D128 d128_remainderNear_ctx(D128 x, D128 y, Context *ctx) {
 }
 
 D128 d128_remainderNear_ctxnull(D128 x, D128 y, Context *ctxnull) {
-    if (bothFinite(x, y)) {
+    if (d128_bothFinite(x, y)) {
         if (d128_isNotZER(x) && d128_isNotZER(y)) {
             return remainderNearFnzFnz(x, y);
         }
@@ -489,7 +489,7 @@ D128 d128_remainderNear_ctxnull(D128 x, D128 y, Context *ctxnull) {
 }
 
 D128 d128_divideInteger_ctxnull(D128 x, D128 y, Context *ctxnull) {
-    if (bothFinite(x, y)) {
+    if (d128_bothFinite(x, y)) {
         if (d128_isNotZER(x) && d128_isNotZER(y)) {
             return divIntFnzFnz_rnd_ctx(x, y, ctxnull);
         }

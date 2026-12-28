@@ -38,14 +38,14 @@ PRIM_NOINLINE Comparison754 comparePartialQuiet754(D128 x, D128 y) {
     if (d128_bothOneWord(x, y)) { return compareOneWordPair(x, y); }
     // Tri-state cores. Quiet: signals only on sNaN; signaling: on any NaN. The non-ctx
     // forms discard flags; the _ctx forms accumulate invalidOperation.
-    if (bothFinite(x, y)) { return compareFinFin(x, y); }
+    if (d128_bothFinite(x, y)) { return compareFinFin(x, y); }
     if (d128_isNAN(x) || d128_isNAN(y)) { return CMP754_UNORDERED; }
     return compareNonFinite(x, y);
 }
 
 PRIM_NOINLINE Comparison754 comparePartialSignaling754(D128 x, D128 y) {
     if (d128_bothOneWord(x, y)) { return compareOneWordPair(x, y); }
-    if (bothFinite(x, y)) { return compareFinFin(x, y); }
+    if (d128_bothFinite(x, y)) { return compareFinFin(x, y); }
     if (d128_isNAN(x) || d128_isNAN(y)) {
         signalInvalidCompare_quiet();
         return CMP754_UNORDERED;
@@ -108,7 +108,7 @@ static int eExpFnz(int qExp, int digitLen) {
 // MARK: - Quiet Boolean predicates (no ctx)
 
 static Comparison754 compareFinFin(D128 x, D128 y) {
-    verify("", bothFinite(x, y));
+    verify("", d128_bothFinite(x, y));
     if (d128_isZER(x)) {
         if (d128_isZER(y)) { return CMP754_EQ; }
         return (d128_signFlag(y)) ? CMP754_GT : CMP754_LT;
@@ -139,7 +139,7 @@ static Comparison754 compareNonFinite(D128 x, D128 y) {
 
 Comparison754 comparePartialQuiet754_ctx(D128 x, D128 y, Context *ctx) {
     if (d128_bothOneWord(x, y)) { return compareOneWordPair(x, y); }
-    if (bothFinite(x, y)) { return compareFinFin(x, y); }
+    if (d128_bothFinite(x, y)) { return compareFinFin(x, y); }
     if (d128_isNAN(x) || d128_isNAN(y)) {
         if (d128_isSNAN(x) || d128_isSNAN(y)) {
             (void)ctxSignalInvalidOperation_ctxnull(ctx, INVALID_CAUSE_SNAN_OPERAND, D128_QNAN0);
@@ -151,7 +151,7 @@ Comparison754 comparePartialQuiet754_ctx(D128 x, D128 y, Context *ctx) {
 
 Comparison754 comparePartialSignaling754_ctx(D128 x, D128 y, Context *ctx) {
     if (d128_bothOneWord(x, y)) { return compareOneWordPair(x, y); }
-    if (bothFinite(x, y)) { return compareFinFin(x, y); }
+    if (d128_bothFinite(x, y)) { return compareFinFin(x, y); }
     if (d128_isNAN(x) || d128_isNAN(y)) {
         InvalidCause cause = (d128_isSNAN(x) || d128_isSNAN(y))
                                  ? INVALID_CAUSE_SNAN_OPERAND

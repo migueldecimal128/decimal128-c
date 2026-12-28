@@ -85,7 +85,7 @@ D128 d128_fma_tte(D128 x, D128 y, D128 a) {
     uint64_t xl = (uint64_t)x.ubdLo64, xh = (uint64_t)d128_hi49(x);
     uint64_t yl = (uint64_t)y.ubdLo64, yh = (uint64_t)d128_hi49(y);
     uint64_t al = (uint64_t)a.ubdLo64, ah = (uint64_t)d128_hi49(a);
-    if (!bothFinite(x, y) || !d128_isFIN(a) || ((xl | xh) == 0) || ((yl | yh) == 0) || ((al | ah) == 0)) {
+    if (!d128_bothFinite(x, y) || !d128_isFIN(a) || ((xl | xh) == 0) || ((yl | yh) == 0) || ((al | ah) == 0)) {
         return d128_fma_rnd_ctxnull(x, y, a, ROUND_TIES_TO_EVEN, NULL);
     }
     uint64_t z;

@@ -132,7 +132,7 @@ PRIM_ALWAYS_INLINE D128 addSub_rest_tte(D128 x, D128 y, bool isSub) {
     int64_t xh = x.ubdHi64;
     int64_t yh = (isSub) ? (y.ubdHi64 ^ ADDSUB_TTE_SIGN) : y.ubdHi64;
     uint64_t z;
-    if (bothFinite(x, y)) {
+    if (d128_bothFinite(x, y)) {
         // Coefficients of up to two words, exponents close enough that the one
         // with the larger exponent, scaled to the other's, still has at most 34
         // digits: the sum or difference is exact at the smaller exponent, the

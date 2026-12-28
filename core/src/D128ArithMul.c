@@ -32,7 +32,7 @@ PRIM_NOINLINE D128 d128_multiply_slow_rnd_ctxnull(D128 x, D128 y, Round rounding
         U128 lo = {.dw0 = prod.dw0, .dw1 = prod.dw1};
         return d128_fromSignQExpCoeff(prodSignFlag, prodQExp, lo);
     }
-    if (bothFinite(x, y)) {
+    if (d128_bothFinite(x, y)) {
         // Reuse the product computed above (no recompute) and round.
         return finalize_256_ctxnull(prodSignFlag, prodQExp, prod, RESIDUE_EXACT, rounding, ctxnull);
     }
@@ -59,7 +59,7 @@ PRIM_NOINLINE D128 d128_multiply_slow_rnd_ctxnull(D128 x, D128 y, Round rounding
 // handles those. GoUbdKernelGapWorkOrder.md L1.
 PRIM_NOINLINE D128 d128_multiply_slow_tte(D128 x, D128 y) {
     int prodQExp = d128_qExp(x) + d128_qExp(y);
-    if (!bothFinite(x, y)) {
+    if (!d128_bothFinite(x, y)) {
         return d128_multiply_slow_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, NULL);
     }
     int64_t signBit = (x.ubdHi64 ^ y.ubdHi64) & (INT64_C(1) << 49); // the product's sign, at bit 49
