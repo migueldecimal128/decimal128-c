@@ -19,6 +19,18 @@
 
 static int imin(int a, int b) { return (a < b) ? a : b; }
 
+// d128_subtract_slow_tte: the shared ties-to-even word paths (AddSubTte.h), a frameless
+// leaf.
+PRIM_NOINLINE D128 d128_subtract_slow_tte(D128 x, D128 y) {
+    return addSub_slow_tte(x, y, true);
+}
+
+// d128_subtract_rest_tte: the shared ties-to-even body past the word paths (AddSubTte.h),
+// in one frame.
+PRIM_NOINLINE D128 d128_subtract_rest_tte(D128 x, D128 y) {
+    return addSub_rest_tte(x, y, true);
+}
+
 // Slow entry: NaN operands, then everything else the fast entry did not
 // resolve, through add's non-finite, zero and finite-nonzero paths with y
 // negated (subtract(x, y) = add(x, negate(y))).
@@ -162,18 +174,6 @@ D128 subMagUnalignedFnzFnz_rnd_ctxnull(bool zSign, D128 m, D128 s, Round roundin
         zCoeff = sub_128_128x128(zCoeff.dw0, zCoeff.dw1, 1, 0);
     }
     return finalizeAddSubFnz_128_ctxnull(zSign, qAlign, zCoeff, residue, rounding, ctxnull);
-}
-
-// d128_subtract_slow_tte: the shared ties-to-even word paths (AddSubTte.h), a frameless
-// leaf.
-PRIM_NOINLINE D128 d128_subtract_slow_tte(D128 x, D128 y) {
-    return addSub_slow_tte(x, y, true);
-}
-
-// d128_subtract_rest_tte: the shared ties-to-even body past the word paths (AddSubTte.h),
-// in one frame.
-PRIM_NOINLINE D128 d128_subtract_rest_tte(D128 x, D128 y) {
-    return addSub_rest_tte(x, y, true);
 }
 
 PRIM_NOINLINE D128 d128_subtract05Up_ctxnull(D128 x, D128 y, Context *ctxnull) {

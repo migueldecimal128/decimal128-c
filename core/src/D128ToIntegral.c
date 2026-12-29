@@ -136,10 +136,6 @@ PRIM_ALWAYS_INLINE D128 roundToIntegralEntry(D128 x, Round rounding, Context *ct
     return roundToIntegralGeneral(x, rounding, ctxnull, suppressInexact);
 }
 
-D128 roundToIntegral128_ctxnull(D128 x, Round rounding, Context *ctxnull, bool suppressInexact) {
-    return roundToIntegralEntry(x, rounding, ctxnull, suppressInexact);
-}
-
 // The forms.
 
 D128 d128_roundToIntegral(D128 x) {
@@ -262,6 +258,10 @@ PRIM_NOINLINE static D128 roundToIntegralGeneral(D128 x, Round rounding, Context
 }
 
 // MARK: - convertToInteger64 core
+
+D128 roundToIntegral128_ctxnull(D128 x, Round rounding, Context *ctxnull, bool suppressInexact) {
+    return roundToIntegralEntry(x, rounding, ctxnull, suppressInexact);
+}
 
 int64_t d128_toInt64TiesToEven_ctxnull(D128 x, Context *ctxnull) {
     return d128ConvertToInt64_ctxnull(x, ROUND_TIES_TO_EVEN, true, ctxnull);

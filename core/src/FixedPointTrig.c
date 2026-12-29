@@ -52,6 +52,12 @@ static Fixed192 shl_fixed192(Fixed192 a, int z) {
     return (Fixed192){{a.w[0] << z, (a.w[1] << z) | (a.w[0] >> (64 - z)), (a.w[2] << z) | (a.w[1] >> (64 - z))}};
 }
 
+static Fixed192 shr_fixed192(Fixed192 a, int s) { // s at least 0
+    Fixed192 r;
+    shr_u64Array(r.w, 3, a.w, 3, s);
+    return r;
+}
+
 // 1/(2d) for d in [0.5, 1), in (0.5, 1): two Newton steps from a double, 53 -> 106 -> 212 bits.
 // Each step is at most the true value (1/d (1 - (1 - dY)^2)), and the products are low, so Y never
 // passes 1. The result is low by below 4 last bits.
@@ -317,12 +323,6 @@ static Fixed192 atanSeries(Fixed192 r, Fixed192 r2, int terms) {
     Fixed192 p = load_fixed192(TRIG_ODD_INV[terms]);
     for (int k = terms - 1; k >= 1; k--) { p = sub_fixed192(load_fixed192(TRIG_ODD_INV[k]), mul_fixed192(r2, p)); }
     return sub_fixed192(r, mul_fixed192(r, mul_fixed192(r2, p)));
-}
-
-static Fixed192 shr_fixed192(Fixed192 a, int s) { // s at least 0
-    Fixed192 r;
-    shr_u64Array(r.w, 3, a.w, 3, s);
-    return r;
 }
 
 // c 10^q, c nonzero and q from -80 to 76, as m 2^(e - 192), m's top bit set: within 2^-189 of it.

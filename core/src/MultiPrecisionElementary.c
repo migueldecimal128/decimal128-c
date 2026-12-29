@@ -419,6 +419,29 @@ static MultiWordFloat divideFloatByWord(WordArena *a, int n, MultiWordFloat x, u
     return z;
 }
 
+// divideFloatByPowerOfTen is divideFloatByWord(a, n, x, 10^k), k from 0 to 19, with reciprocal
+// multiplies in place of the divides: the same quotient words.
+static MultiWordFloat divideFloatByPowerOfTen(WordArena *a, int n, MultiWordFloat x, int k) {
+    if (x.wordCount == 0) {
+        return MULTI_WORD_FLOAT_ZERO;
+    }
+    uint64_t *r = arenaTakeWords(a, n);
+    int m = arenaCurrentMark(a);
+    int kw = maxInt(n - x.wordCount, 0) + 1;
+    int lq = x.wordCount + kw;
+    uint64_t *q = arenaTakeWords(a, lq);
+    uint64_t rem = 0;
+    for (int i = x.wordCount - 1; i >= 0; i--) {
+        q[i + kw] = udiv128_pow10(&rem, rem, x.words[i], k);
+    }
+    for (int i = kw - 1; i >= 0; i--) {
+        q[i] = udiv128_pow10(&rem, rem, 0, k);
+    }
+    MultiWordFloat z = normalizeIntoWords(r, n, q, lq, x.binaryExponent - 64 * kw, x.negative);
+    arenaReleaseToMark(a, m);
+    return z;
+}
+
 // shiftWordsLeft (Go's shlWords) sets r, which is zero and long enough, to w (l words) * 2^s.
 static void shiftWordsLeft(uint64_t *r, const uint64_t *w, int l, unsigned s) {
     int ws = (int)(s / 64);
@@ -971,29 +994,6 @@ static const uint64_t LN10_WORDS[LOG_CONSTANT_WORDS] = {
 static const uint64_t POWER_OF_TEN_RECIPROCALS[MAX_POWER_OF_TEN_RECIPROCAL][3] = {
 #include "PowerOfTenReciprocals192.inc"
 };
-// divideFloatByPowerOfTen is divideFloatByWord(a, n, x, 10^k), k from 0 to 19, with reciprocal
-// multiplies in place of the divides: the same quotient words.
-static MultiWordFloat divideFloatByPowerOfTen(WordArena *a, int n, MultiWordFloat x, int k) {
-    if (x.wordCount == 0) {
-        return MULTI_WORD_FLOAT_ZERO;
-    }
-    uint64_t *r = arenaTakeWords(a, n);
-    int m = arenaCurrentMark(a);
-    int kw = maxInt(n - x.wordCount, 0) + 1;
-    int lq = x.wordCount + kw;
-    uint64_t *q = arenaTakeWords(a, lq);
-    uint64_t rem = 0;
-    for (int i = x.wordCount - 1; i >= 0; i--) {
-        q[i + kw] = udiv128_pow10(&rem, rem, x.words[i], k);
-    }
-    for (int i = kw - 1; i >= 0; i--) {
-        q[i] = udiv128_pow10(&rem, rem, 0, k);
-    }
-    MultiWordFloat z = normalizeIntoWords(r, n, q, lq, x.binaryExponent - 64 * kw, x.negative);
-    arenaReleaseToMark(a, m);
-    return z;
-}
-
 // The functions below never write the words of an operand, so the constant
 // tables can be operands: the casts drop const only for the MultiWordFloat type.
 static MultiWordFloat powerOfTenReciprocal(int k) {
