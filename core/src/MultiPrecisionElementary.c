@@ -1330,15 +1330,15 @@ static uint64_t wordAtBit(MultiWordFloat x, int p) {
 }
 
 // integerPartAndNearness is Go's mpFloor.
-static bool integerPartAndNearness(uint64_t *hi, uint64_t *lo, bool *near, MultiWordFloat x, int guard) {
+static bool integerPartAndNearness(uint64_t *hi, uint64_t *lo, bool *near, MultiWordFloat x, int guardBits) {
     int fracBits = -x.binaryExponent;
-    if (x.wordCount == 0 || fracBits < guard + 2 || binaryExponentAbove(x) > 128) {
+    if (x.wordCount == 0 || fracBits < guardBits + 2 || binaryExponentAbove(x) > 128) {
         *hi = *lo = 0;
         *near = false;
         return false;
     }
     bool zeros = true, ones = true;
-    for (int p = guard; p < fracBits; p += 64) {
+    for (int p = guardBits; p < fracBits; p += 64) {
         uint64_t w = wordAtBit(x, p);
         int k = fracBits - p;
         if (k < 64) {

@@ -29,7 +29,7 @@ typedef unsigned __int128 u128;
 // whole numbers (coefficients, powers of ten).
 typedef u128 Fixed128;
 
-PRIM_ALWAYS_INLINE u128 pack_128_64x64(uint64_t hi, uint64_t lo) { return ((u128)hi << 64) | lo; }
+PRIM_ALWAYS_INLINE u128 pack_128_64x64(uint64_t high, uint64_t low) { return ((u128)high << 64) | low; }
 PRIM_ALWAYS_INLINE uint64_t u128_lo(u128 a) { return (uint64_t)a; }
 PRIM_ALWAYS_INLINE uint64_t u128_hi(u128 a) { return (uint64_t)(a >> 64); }
 PRIM_ALWAYS_INLINE u128 u128_mul64(uint64_t a, uint64_t b) { return (u128)a * b; }
@@ -56,7 +56,7 @@ typedef struct { uint64_t lo, hi; } u128;
 // whole numbers (coefficients, powers of ten).
 typedef u128 Fixed128;
 
-PRIM_ALWAYS_INLINE u128 pack_128_64x64(uint64_t hi, uint64_t lo) { return (u128){lo, hi}; }
+PRIM_ALWAYS_INLINE u128 pack_128_64x64(uint64_t high, uint64_t low) { return (u128){low, high}; }
 PRIM_ALWAYS_INLINE uint64_t u128_lo(u128 a) { return a.lo; }
 PRIM_ALWAYS_INLINE uint64_t u128_hi(u128 a) { return a.hi; }
 PRIM_ALWAYS_INLINE u128 u128_mul64(uint64_t a, uint64_t b) {
