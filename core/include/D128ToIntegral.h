@@ -25,27 +25,6 @@
 
 // MARK: - roundToIntegral core + quiet/ctx wrappers
 
-// Round `x` to an integral value in the given direction.
-//
-// - Parameters:
-//   - x: The operand. May be any `D128` (finite, zero, infinity, NaN).
-//   - rounding: The rounding direction to apply.
-//   - ctx: If non-nil, flags are signaled into `ctx.flags`.
-//     If nil, no flags are signaled (Quiet).
-//   - suppressInexact: If `true`, the `inexact` flag is not raised even
-//     when rounding discards non-zero fractional digits. Matches the
-//     IEEE 754-2019 Section 5.3.1 distinction between `roundToIntegral{Rule}`
-//     (no inexact signal) and the `Exact` variants (signals inexact).
-// - Returns: The rounded integral value, preserving the sign of `x`.
-//
-// NaN propagation honors signaling NaNs: when `ctx` is provided, an sNaN
-// operand raises `invalidOperation` and the quieted NaN is returned;
-// under Quiet, the same quieting happens but no flag is set.
-//
-// Non-finite inputs and inputs that are already integral (`qExp >= 0`)
-// are returned unchanged.
-D128 roundToIntegral128_ctxnull(D128 x, Round rounding, Context *ctxnull, bool suppressInexact);
-
 // Returns the integral value with the same sign as `x`, rounded
 // using `tiesToEven`. Equivalent to `roundToIntegral_rnd(.ROUND_TIES_TO_EVEN)`.
 //

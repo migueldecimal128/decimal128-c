@@ -38,72 +38,98 @@ static const uint64_t RTI_RECIP10_WIDE[15] = {
 };
 
 static D128 roundToIntegralGeneral(D128 x, Round rounding, Context *ctxnull, bool suppressInexact);
-PRIM_ALWAYS_INLINE D128 roundToIntegralEntry(D128 x, Round rounding, Context *ctxnull,
-                                             bool suppressInexact);
+PRIM_ALWAYS_INLINE D128 roundToIntegral128_ctxnull(D128 x, Round rounding, Context *ctxnull,
+                                                   bool suppressInexact);
+PRIM_ALWAYS_INLINE bool roundToIntegralDirect(D128 *z, D128 x, Round rounding,
+                                              Context *ctxnull, bool suppressInexact);
 
 // The forms.
 
 D128 d128_roundToIntegral(D128 x) {
-    return roundToIntegralEntry(x, ROUND_TIES_TO_EVEN, NULL, true);
+    return roundToIntegral128_ctxnull(x, ROUND_TIES_TO_EVEN, NULL, true);
 }
 D128 d128_roundToIntegral_rnd(D128 x, Round rounding) {
-    return roundToIntegralEntry(x, rounding, NULL, true);
+    return roundToIntegral128_ctxnull(x, rounding, NULL, true);
 }
 
 // IEEE 754-2019 Section 5.3.1 `roundToIntegralTiesToEven`.
 D128 d128_roundToIntegralTiesToEven(D128 x) {
-    return roundToIntegralEntry(x, ROUND_TIES_TO_EVEN, NULL, true);
+    return roundToIntegral128_ctxnull(x, ROUND_TIES_TO_EVEN, NULL, true);
 }
 D128 d128_roundToIntegralTiesToAway(D128 x) {
-    return roundToIntegralEntry(x, ROUND_TIES_TO_AWAY, NULL, true);
+    return roundToIntegral128_ctxnull(x, ROUND_TIES_TO_AWAY, NULL, true);
 }
 D128 d128_roundToIntegralTowardZero(D128 x) {
-    return roundToIntegralEntry(x, ROUND_TOWARD_ZERO, NULL, true);
+    return roundToIntegral128_ctxnull(x, ROUND_TOWARD_ZERO, NULL, true);
 }
 D128 d128_roundToIntegralTowardPositive(D128 x) {
-    return roundToIntegralEntry(x, ROUND_TOWARD_POSITIVE, NULL, true);
+    return roundToIntegral128_ctxnull(x, ROUND_TOWARD_POSITIVE, NULL, true);
 }
 D128 d128_roundToIntegralTowardNegative(D128 x) {
-    return roundToIntegralEntry(x, ROUND_TOWARD_NEGATIVE, NULL, true);
+    return roundToIntegral128_ctxnull(x, ROUND_TOWARD_NEGATIVE, NULL, true);
 }
 
 D128 d128_roundToIntegralTiesToEven_ctx(D128 x, Context *ctx) {
-    return roundToIntegralEntry(x, ROUND_TIES_TO_EVEN, ctx, true);
+    return roundToIntegral128_ctxnull(x, ROUND_TIES_TO_EVEN, ctx, true);
 }
 D128 d128_roundToIntegralTiesToAway_ctx(D128 x, Context *ctx) {
-    return roundToIntegralEntry(x, ROUND_TIES_TO_AWAY, ctx, true);
+    return roundToIntegral128_ctxnull(x, ROUND_TIES_TO_AWAY, ctx, true);
 }
 D128 d128_roundToIntegralTowardZero_ctx(D128 x, Context *ctx) {
-    return roundToIntegralEntry(x, ROUND_TOWARD_ZERO, ctx, true);
+    return roundToIntegral128_ctxnull(x, ROUND_TOWARD_ZERO, ctx, true);
 }
 D128 d128_roundToIntegralTowardPositive_ctx(D128 x, Context *ctx) {
-    return roundToIntegralEntry(x, ROUND_TOWARD_POSITIVE, ctx, true);
+    return roundToIntegral128_ctxnull(x, ROUND_TOWARD_POSITIVE, ctx, true);
 }
 D128 d128_roundToIntegralTowardNegative_ctx(D128 x, Context *ctx) {
-    return roundToIntegralEntry(x, ROUND_TOWARD_NEGATIVE, ctx, true);
+    return roundToIntegral128_ctxnull(x, ROUND_TOWARD_NEGATIVE, ctx, true);
 }
 
 D128 d128_roundToIntegralTiesToEvenSignalInexact_ctxnull(D128 x, Context *ctxnull) {
-    return roundToIntegralEntry(x, ROUND_TIES_TO_EVEN, ctxnull, false);
+    return roundToIntegral128_ctxnull(x, ROUND_TIES_TO_EVEN, ctxnull, false);
 }
 D128 d128_roundToIntegralTiesToAwaySignalInexact_ctxnull(D128 x, Context *ctxnull) {
-    return roundToIntegralEntry(x, ROUND_TIES_TO_AWAY, ctxnull, false);
+    return roundToIntegral128_ctxnull(x, ROUND_TIES_TO_AWAY, ctxnull, false);
 }
 D128 d128_roundToIntegralTowardZeroSignalInexact_ctxnull(D128 x, Context *ctxnull) {
-    return roundToIntegralEntry(x, ROUND_TOWARD_ZERO, ctxnull, false);
+    return roundToIntegral128_ctxnull(x, ROUND_TOWARD_ZERO, ctxnull, false);
 }
 D128 d128_roundToIntegralTowardPositiveSignalInexact_ctxnull(D128 x, Context *ctxnull) {
-    return roundToIntegralEntry(x, ROUND_TOWARD_POSITIVE, ctxnull, false);
+    return roundToIntegral128_ctxnull(x, ROUND_TOWARD_POSITIVE, ctxnull, false);
 }
 D128 d128_roundToIntegralTowardNegativeSignalInexact_ctxnull(D128 x, Context *ctxnull) {
-    return roundToIntegralEntry(x, ROUND_TOWARD_NEGATIVE, ctxnull, false);
+    return roundToIntegral128_ctxnull(x, ROUND_TOWARD_NEGATIVE, ctxnull, false);
 }
 D128 d128_roundToIntegralSignalInexact(D128 x, Context *ctx) {
-    return roundToIntegralEntry(x, ctx->round, ctx, false);
+    return roundToIntegral128_ctxnull(x, ctx->round, ctx, false);
 }
 
-D128 roundToIntegral128_ctxnull(D128 x, Round rounding, Context *ctxnull, bool suppressInexact) {
-    return roundToIntegralEntry(x, rounding, ctxnull, suppressInexact);
+// Round `x` to an integral value in the given direction.
+//
+// - Parameters:
+//   - x: The operand. May be any `D128` (finite, zero, infinity, NaN).
+//   - rounding: The rounding direction to apply.
+//   - ctx: If non-nil, flags are signaled into `ctx.flags`.
+//     If nil, no flags are signaled (Quiet).
+//   - suppressInexact: If `true`, the `inexact` flag is not raised even
+//     when rounding discards non-zero fractional digits. Matches the
+//     IEEE 754-2019 Section 5.3.1 distinction between `roundToIntegral{Rule}`
+//     (no inexact signal) and the `Exact` variants (signals inexact).
+// - Returns: The rounded integral value, preserving the sign of `x`.
+//
+// NaN propagation honors signaling NaNs: when `ctx` is provided, an sNaN
+// operand raises `invalidOperation` and the quieted NaN is returned;
+// under Quiet, the same quieting happens but no flag is set.
+//
+// Non-finite inputs and inputs that are already integral (`qExp >= 0`)
+// are returned unchanged.
+PRIM_ALWAYS_INLINE D128 roundToIntegral128_ctxnull(D128 x, Round rounding, Context *ctxnull,
+                                                   bool suppressInexact) {
+    D128 z;
+    if (roundToIntegralDirect(&z, x, rounding, ctxnull, suppressInexact)) {
+        return z;
+    }
+    return roundToIntegralGeneral(x, rounding, ctxnull, suppressInexact);
 }
 
 // The direct path: a finite x with k = -qExp fraction digits is divided by 10^k once,
@@ -190,17 +216,6 @@ PRIM_ALWAYS_INLINE bool roundToIntegralDirect(D128 *z, D128 x, Round rounding,
     }
     *z = d128_fromSignQExpCoeff(sign, 0, fromLoHi_128_64x64((int64_t)q0, (int64_t)q1));
     return true;
-}
-
-// The entry of every form: the direct path inline (each wrapper passes a constant
-// direction, so its rounding switch folds), the rest out of line.
-PRIM_ALWAYS_INLINE D128 roundToIntegralEntry(D128 x, Round rounding, Context *ctxnull,
-                                             bool suppressInexact) {
-    D128 z;
-    if (roundToIntegralDirect(&z, x, rounding, ctxnull, suppressInexact)) {
-        return z;
-    }
-    return roundToIntegralGeneral(x, rounding, ctxnull, suppressInexact);
 }
 
 // The rest: Round05Up and the specials (the direct path takes every finite x in the
